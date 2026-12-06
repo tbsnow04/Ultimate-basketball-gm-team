@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import { createGame, ownClub, playRound } from '../game/game';
 import { seededRandom } from '../game/random';
 import { simulateMatch } from '../game/sim';
+import { getPlaybackSummary, playbackDurationMs, skipPlaybackToFullTime } from '../game/playback';
+import { parseSave } from '../game/save';
 import { benchmarkTeams } from '../game/benchmarks';
 
 test('simulation is deterministic, produces valid statistics and does not mutate clubs',()=>{
@@ -51,6 +53,56 @@ test('one round plays twelve fixtures with real squads and processes availabilit
     const ids=game.clubs.find(c=>c.id===r.awayId)!.squad.map(p=>p.id);
     assert.ok(r.awayPlayers.every(p=>ids.includes(p.playerId)));
   }
+});
+
+test('match playback reveals the stored result and player statistics without changing them',()=>{
+  const game=createGame(48);playRound(game);
+  const match=game.lastMatch!;
+  const before=JSON.stringify(match);
+  const presentation=getPlaybackSummary(match);
+  assert.equal(presentation.homeGoals,match.homeGoals);
+  assert.equal(presentation.awayGoals,match.awayGoals);
+  assert.equal(presentation.homeShots,match.homeShots);
+  assert.equal(presentation.awayShots,match.awayShots);
+  assert.equal(presentation.homeSOT,match.homeSOT);
+  assert.equal(presentation.awaySOT,match.awaySOT);
+  assert.equal(presentation.homePossession,match.homePossession);
+  assert.equal(presentation.awayPossession,100-match.homePossession);
+  assert.deepEqual(presentation.homePlayers,match.homePlayers);
+  assert.deepEqual(presentation.awayPlayers,match.awayPlayers);
+  assert.equal(JSON.stringify(match),before);
+});
+
+test('playback pacing stays within 60–90 seconds and doubles at 2×',()=>{
+  const game=createGame(49);playRound(game);
+  const match=game.lastMatch!;
+  const normal=playbackDurationMs(match,1),fast=playbackDurationMs(match,2);
+  assert.ok(normal>=60_000&&normal<=90_000);
+  assert.equal(fast,normal/2);
+  assert.deepEqual(skipPlaybackToFullTime(match.events.length),{
+    minute:90,eventIndex:match.events.length,phase:'fulltime',
+  });
+});
+
+test('post-match injury reports are retained in the saved match result',()=>{
+  const game=createGame(1);playRound(game);
+  const injuries=game.lastMatch!.events.filter(event=>event.type==='injury');
+  assert.ok(injuries.length>0);
+  assert.ok(injuries.every(event=>event.minute===90));
+  const restored=parseSave(JSON.stringify(game));
+  assert.deepEqual(restored.lastMatch!.events.filter(event=>event.type==='injury'),injuries);
+});
+
+test('latest match summary data survives saving and reloading unchanged',()=>{
+  const game=createGame(2026);playRound(game);
+  const result=game.lastMatch!;
+  const rng=game.rng;
+  const restored=parseSave(JSON.stringify(game));
+  assert.deepEqual(JSON.parse(JSON.stringify(restored.lastMatch)),JSON.parse(JSON.stringify(result)));
+  assert.equal(restored.rng,rng);
+  assert.ok(restored.lastMatch!.events.length>0);
+  assert.ok(restored.lastMatch!.homePlayers.length>0);
+  assert.ok(restored.lastMatch!.awayPlayers.length>0);
 });
 
 test('dismissals prevent later participation and cannot be replaced by a substitute',()=>{

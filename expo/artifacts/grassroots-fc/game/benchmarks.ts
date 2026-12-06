@@ -1,8 +1,9 @@
 import { createGame, playRound } from './game';
 import { ATTRIBUTES, overallRating } from './players';
 import { autoLineup } from './lineup';
-import { seededRandom } from './random';
+import { integer, seededRandom } from './random';
 import { simulateMatch } from './sim';
+import { tacticalFit } from './tactics';
 import { stadiumHomeBonus } from './progression';
 import { matchdayBudget } from './finances';
 import { DIVISIONS, promotionBonus, prizeMoney } from './league';
@@ -70,6 +71,52 @@ export function runTacticsMatrix(games=4000,seed=20261203) {
   }
   return {seed,gamesPerCombination:games,opponent:'balanced 60-OVR, 4-4-2 Possession; 2,000 games at each venue',rows};
 }
+
+export function runTacticalFitValidation(games=1500,seed=20261207,squadCount=24) {
+  const formations:Formation[]=['4-4-2','4-3-3','5-3-2'];
+  const styles:PlayStyle[]=['Possession','Counter-attack','High press'];
+  const rows:{squad:number;predictedBest:{formation:Formation;style:PlayStyle};measuredBest:{formation:Formation;style:PlayStyle};
+    predictedPointsPerGame:number;bestPointsPerGame:number;gap:number;withinTolerance:boolean}[]=[];
+
+  for(let squadIndex=0;squadIndex<squadCount;squadIndex++) {
+    const [team]=benchmarkTeams(60);
+    const attributeRng=seededRandom(seed+squadIndex*1009);
+    team.id=`fit-squad-${squadIndex}`;team.name=`Fit Squad ${squadIndex+1}`;
+    for(const player of team.squad) {
+      for(const attribute of ATTRIBUTES)player[attribute]=Math.max(35,Math.min(85,60+integer(attributeRng,-14,14)));
+      player.overall=overallRating(player);
+    }
+    team.lineup=autoLineup(team);
+    const opponentRating=Math.round(team.squad.reduce((sum,player)=>sum+player.overall,0)/team.squad.length);
+    const [,opponent]=benchmarkTeams(opponentRating);
+    const predicted=tacticalFit(team).best;
+    const measured:{formation:Formation;style:PlayStyle;pointsPerGame:number}[]=[];
+    for(const formation of formations)for(const style of styles) {
+      team.formation=formation;team.style=style;team.lineup=autoLineup(team);
+      let points=0;
+      for(let game=0;game<games;game++) {
+        const rng=seededRandom(seed+100_000+squadIndex*games+game);
+        const isHome=game%2===0;
+        const result=simulateMatch(isHome?team:opponent,isHome?opponent:team,rng);
+        const scored=isHome?result.homeGoals:result.awayGoals;
+        const conceded=isHome?result.awayGoals:result.homeGoals;
+        if(scored>conceded)points+=3;
+        else if(scored===conceded)points++;
+      }
+      measured.push({formation,style,pointsPerGame:points/games});
+    }
+    const best=[...measured].sort((a,b)=>b.pointsPerGame-a.pointsPerGame)[0]!;
+    const predictedResult=measured.find(item=>item.formation===predicted.formation&&item.style===predicted.style)!;
+    const gap=best.pointsPerGame-predictedResult.pointsPerGame;
+    rows.push({squad:squadIndex+1,predictedBest:predicted,measuredBest:{formation:best.formation,style:best.style},
+      predictedPointsPerGame:predictedResult.pointsPerGame,bestPointsPerGame:best.pointsPerGame,gap,
+      withinTolerance:gap<=.05});
+  }
+  return {seed,squads:squadCount,gamesPerCombination:games,combinations:formations.length*styles.length,
+    opponent:'Balanced squad at each generated squad’s rounded average OVR, 4-4-2 Possession; venues alternated evenly',
+    withinTolerance:rows.filter(row=>row.withinTolerance).length,requiredWithinTolerance:20,rows};
+}
+
 export function runStadium(games=20000,seed=20261204) {
   const [home,away]=benchmarkTeams();
   const measure=(bonus:number)=>{

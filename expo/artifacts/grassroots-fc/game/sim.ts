@@ -1,7 +1,7 @@
 import type { ChanceType, Club, MatchEvent, MatchResult, Player, PlayerMatchStats, Random } from './types';
 import { choose, clamp, integer } from './random';
 import { available, startingXI } from './lineup';
-import { tacticalProfile } from './tactics';
+import { tacticalEffects, tacticalProfile } from './tactics';
 
 // Formation changes chance creation AND defensive exposure, not a team's stored OVR.
 const CHANCE:Record<ChanceType,{weight:number;conversion:number}> = {
@@ -27,39 +27,6 @@ function units(players:Player[]) {
     keeper:gk,
   };
 }
-function tacticsFor(club:Club,other:Club,profile:ReturnType<typeof tacticalProfile>,opponentProfile:ReturnType<typeof tacticalProfile>) {
-  const roleFit=club.formation==='4-3-3'?profile.formation.fwd-profile.formation.mean:
-    club.formation==='5-3-2'?profile.formation.def-profile.formation.mean:
-    profile.formation.mid-profile.formation.mean;
-  const defensiveFit=other.formation==='5-3-2'?opponentProfile.formation.def-opponentProfile.formation.mean:
-    other.formation==='4-4-2'?opponentProfile.formation.mid-opponentProfile.formation.mean:
-    opponentProfile.formation.def-opponentProfile.formation.mean;
-  const formationSpecialty=club.formation==='4-3-3'?profile.style.counter*.14:0;
-  const shapeAttack=club.formation==='4-3-3'?.015:club.formation==='5-3-2'?-.015:0;
-  const shapeExposure=other.formation==='4-3-3'?-.015:other.formation==='5-3-2'?.015:0;
-  const shapeChanceMultiplier=Math.exp(shapeAttack-shapeExposure);
-  const formationBonus=Math.exp(clamp(roleFit*.01+formationSpecialty,-.25,.25)-
-    clamp(defensiveFit*.008,-.25,.25));
-  const styleFit=club.style==='Possession'?profile.style.possession:
-    club.style==='Counter-attack'?profile.style.counter:profile.style.press;
-  const opponentStyleFit=other.style==='Possession'?opponentProfile.style.possession:
-    other.style==='Counter-attack'?opponentProfile.style.counter:opponentProfile.style.press;
-  const controlled=club.style==='Possession',counter=club.style==='Counter-attack',pressing=club.style==='High press';
-  const chanceRate=controlled?.94:counter?.90:pressing?1:1;
-  const pressesAgainst=other.style==='High press'?1.08:1;
-  const styleOpportunity=Math.exp(clamp(styleFit*(counter?.015:.01),-.25,.25))*
-    (pressing?Math.exp(clamp(-opponentStyleFit*.002,-.05,.05)):1);
-  const conversionFit=controlled?1.05*Math.exp(clamp(styleFit*.012,-.22,.22)):
-    counter?1.10*Math.exp(clamp(styleFit*.035,-.35,.35)):
-    pressing?1.08*Math.exp(clamp(styleFit*.02,-.25,.25)):1;
-  const chanceConversion=counter?1.064:pressing?.996:controlled?1.0264:1.032;
-  return {
-    styleFit,controlled,counter,pressing,conversionFit,shapeChanceMultiplier,
-    chanceConversion,
-    impact:formationBonus*chanceRate*pressesAgainst*styleOpportunity,
-  };
-}
-
 /** Chronological possessions -> chances -> shooter/keeper contests -> score.
  * No score is sampled beforehand; shots, SOT and possession are event-derived.
  * homeBonus is the existing 0..2 ground bonus, distinct from base venue advantage.
@@ -121,8 +88,8 @@ export function simulateMatch(home:Club,away:Club,rng:Random,homeBonus=0):MatchR
       const venue=team===0?1.111111:.888889;
       const ground=Math.exp((team===0?1:-1)*clamp(homeBonus,0,2)/26);
       const profile=profiles[team]!,opponentProfile=profiles[opponent]!;
-      const tactics=tacticsFor(club,other,profile,opponentProfile);
-      const opposingTactics=tacticsFor(other,club,opponentProfile,profile);
+      const tactics=tacticalEffects(club.formation,club.style,profile,other.formation,other.style,opponentProfile);
+      const opposingTactics=tacticalEffects(other.formation,other.style,opponentProfile,club.formation,club.style,profile);
       // Symmetric matchup normalization keeps ordinary league quality gaps from
       // inflating the total number of attempts while still favouring the better
       // attacking unit with a larger share of chances.

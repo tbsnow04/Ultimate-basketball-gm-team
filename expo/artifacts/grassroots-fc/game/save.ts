@@ -18,7 +18,7 @@ const result=fixture.extend({
   homeGoals:nonnegative,awayGoals:nonnegative,homeShots:nonnegative,awayShots:nonnegative,
   homeSOT:nonnegative,awaySOT:nonnegative,homePossession:z.number(),homeCorners:nonnegative,awayCorners:nonnegative,
   homeFouls:nonnegative,awayFouls:nonnegative,
-  events:z.array(z.object({minute:nonnegative,type:z.enum(['goal','yellow','red','sub','save','wide','blocked']),
+  events:z.array(z.object({minute:nonnegative,type:z.enum(['goal','yellow','red','sub','save','wide','blocked','injury']),
     clubId:z.string(),playerId:nonnegative,text:z.string(),assistId:nonnegative.optional(),replacedPlayerId:nonnegative.optional(),
     chance:z.object({attackerId:nonnegative,assisterId:nonnegative.optional(),goalkeeperId:nonnegative.optional(),
       type:z.enum(['open_play','through_ball','cross','set_piece','counter_attack','pressing_turnover']),

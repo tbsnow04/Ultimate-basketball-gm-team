@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { useGame } from '@/context/GameContext';
-import { ownClub, playRound } from '@/game/game';
+import { ownClub } from '@/game/game';
 import { DIVISIONS, divisionState, sortedTable, prizeMoney } from '@/game/league';
 import { matchdayBudget, projectedSeasonEndBalance } from '@/game/finances';
 import { averageAge } from '@/game/players';
@@ -9,9 +9,8 @@ import { startingXI, teamStrength } from '@/game/lineup';
 import { advanceProgression, accessCapacity, desiredAttendance, PROGRESSION, progressionCost, stadiumCapacity } from '@/game/progression';
 import { Button, Line, money, Note, Panel, s } from './UI';
 import colors from '@/constants/colors';
-export function ClubPanel() {
-  const {game,act}=useGame();
-  const [details,setDetails]=useState(false);
+export function ClubPanel({onPlayMatch,onViewLatestMatch}:{onPlayMatch:()=>void;onViewLatestMatch:()=>void}) {
+  const {game}=useGame();
   if(!game) return null;
   const league=divisionState(game);
   const club=ownClub(game),fixture=league.schedule[game.round]!.find(f=>f.homeId===club.id||f.awayId===club.id)!;
@@ -30,8 +29,8 @@ export function ClubPanel() {
       <Line label="Your team / opponent rating" value={`${teamStrength(club).toFixed(0)} / ${teamStrength(opponent).toFixed(0)}`}/>
       <Line label="Selected players" value={`${startingXI(club).length} / 11`}/>
       {startingXI(club).length<11&&<Note>Your side is short because of injuries or suspensions. Change formation or recruit cover; unavailable players will not play.</Note>}
-      <Button title="Play next match" id="play-match" onPress={()=>{act(playRound);setDetails(false);}}/>
-      <Note>Simulates all 12 fixtures across three divisions and saves your progress.</Note>
+      <Button title="Play next match" id="play-match" onPress={onPlayMatch}/>
+      <Note>Computes all 12 fixtures across three divisions and saves your progress before playback begins.</Note>
     </Panel>
     <Panel title="Club overview">
       <Line label="League position" value={`${position} / 8`}/>
@@ -42,19 +41,11 @@ export function ClubPanel() {
     </Panel>
     {last&&<Panel title="Last match">
       <Text style={s.heading}>{game.clubs.find(c=>c.id===last.homeId)!.name} {last.homeGoals} – {last.awayGoals} {game.clubs.find(c=>c.id===last.awayId)!.name}</Text>
+      <Button title="Open match summary" secondary id="open-latest-match-summary" onPress={onViewLatestMatch}/>
       <Note>Scores and statistics are always shown home team first.</Note>
       <Line label="Shots / on target" value={`${last.homeShots} / ${last.homeSOT} — ${last.awayShots} / ${last.awaySOT}`}/>
       <Line label="Possession" value={`${last.homePossession}% — ${100-last.homePossession}%`}/>
       <Line label="Corners / fouls" value={`${last.homeCorners} / ${last.homeFouls} — ${last.awayCorners} / ${last.awayFouls}`}/>
-      <Button title={details?'Hide match details':'Show commentary & ratings'} secondary onPress={()=>setDetails(!details)}/>
-      {details&&<>
-        {last.events.map((e,i)=><Text key={i} style={s.text}>{e.minute}′ {e.text}</Text>)}
-        <Text style={s.heading}>Your player ratings</Text>
-        {(last.homeId===club.id?last.homePlayers:last.awayPlayers).map(p=>{
-          const player=game.clubs.flatMap(c=>c.squad).find(x=>x.id===p.playerId);
-          return <Line key={p.playerId} label={`${player?.name??'Former player'} · ${p.goals}G ${p.assists}A${p.red?' · Red':''}${p.yellow?' · Yellow':''}`} value={p.rating.toFixed(1)}/>;
-        })}
-      </>}
     </Panel>}
   </>;
 }

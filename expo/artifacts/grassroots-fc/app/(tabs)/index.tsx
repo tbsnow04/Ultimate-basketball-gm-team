@@ -3,16 +3,21 @@ import { ActivityIndicator, Platform, ScrollView, StyleSheet, Text, View } from 
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import colors from '@/constants/colors';
 import { useGame } from '@/context/GameContext';
+import { playRound } from '@/game/game';
 import { ClubPanel, FinancesPanel, GroundPanel, LeaguePanel } from '@/components/game/ClubPanels';
+import { MatchPlayback } from '@/components/game/MatchPlayback';
 import { SquadPanel, TacticsPanel, TransfersPanel } from '@/components/game/SquadPanels';
 import { DebugPanel } from '@/components/game/DebugPanel';
 import { Button, money, Note, Panel, s } from '@/components/game/UI';
 const sections=['Club','Squad','Tactics','Transfers','League','Finances','Ground','Debug'] as const;
 type Section=typeof sections[number];
 export default function GameScreen() {
-  const {game,ready,error,saveStatus,retryLoad,retrySave,newGame,restoreBackup,clearError}=useGame();
-  const [section,setSection]=useState<Section>('Club'),[confirmReset,setConfirmReset]=useState(false);
+  const {game,ready,error,saveStatus,act,retryLoad,retrySave,newGame,restoreBackup,clearError}=useGame();
+  const [section,setSection]=useState<Section>('Club'),[confirmReset,setConfirmReset]=useState(false),[showPlayback,setShowPlayback]=useState(false),[playbackAtFullTime,setPlaybackAtFullTime]=useState(false);
   const insets=useSafeAreaInsets();
+  if(ready&&game&&showPlayback&&game.lastMatch) return <View style={[styles.playbackPage,{paddingTop:Platform.OS==='web'?67:insets.top,paddingBottom:Platform.OS==='web'?34:insets.bottom}]}>
+    <View style={styles.playbackContainer}><MatchPlayback game={game} match={game.lastMatch} onClose={()=>setShowPlayback(false)} startAtFullTime={playbackAtFullTime}/></View>
+  </View>;
   return <View style={[styles.page,{paddingTop:Platform.OS==='web'?67:insets.top,paddingBottom:Platform.OS==='web'?34:insets.bottom}]}>
     <View style={styles.container}>
       <View style={styles.header}>
@@ -39,7 +44,7 @@ export default function GameScreen() {
         </Panel>}
         {!ready&&!error&&<ActivityIndicator size="large" color={colors.light.primary}/>}
         {ready&&game&&<>
-          {section==='Club'&&<ClubPanel/>}
+           {section==='Club'&&<ClubPanel onPlayMatch={()=>{if(act(playRound)){setPlaybackAtFullTime(false);setSection('Club');setShowPlayback(true);}}} onViewLatestMatch={()=>{setPlaybackAtFullTime(true);setShowPlayback(true);}}/>}
           {section==='Squad'&&<SquadPanel/>}
           {section==='Tactics'&&<TacticsPanel/>}
           {section==='Transfers'&&<TransfersPanel/>}
@@ -63,6 +68,8 @@ export default function GameScreen() {
 }
 const styles=StyleSheet.create({
   page:{flex:1,backgroundColor:colors.light.background},
+  playbackPage:{flex:1,backgroundColor:colors.light.background},
+  playbackContainer:{flex:1,width:'100%',maxWidth:900,alignSelf:'center'},
   container:{flex:1,width:'100%',maxWidth:900,alignSelf:'center'},
   header:{paddingHorizontal:20,paddingVertical:16,flexDirection:'row',justifyContent:'space-between',alignItems:'center',gap:10},
   title:{fontSize:26,fontWeight:'700',color:colors.light.foreground},

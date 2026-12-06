@@ -8,8 +8,8 @@ import { hasFacility } from '@/game/progression';
 import { gameRandom } from '@/game/random';
 import { acceptOffer, buyPlayer, canSell, listPlayer, quickSellPlayer, withdrawListing } from '@/game/transfers';
 import type { Formation, PlayStyle } from '@/game/types';
-import { recommendTactics } from '@/game/tactics';
-import { Button, Line, money, Note, Panel, s } from './UI';
+import { recommendTactics, tacticalFit } from '@/game/tactics';
+import { Button, FitNote, Line, money, Note, Panel, s } from './UI';
 export function SquadPanel() {
   const {game,act}=useGame();const [expanded,setExpanded]=useState<number|null>(null);
   if(!game) return null;
@@ -38,11 +38,17 @@ export function TacticsPanel() {
   const {game,act}=useGame();const [selectedSlot,setSelectedSlot]=useState<number|null>(null);
   if(!game) return null;
   const club=ownClub(game),slots=club.lineup.length===11?club.lineup:autoLineup(club);
+  const fit=tacticalFit(club);
+  const recommendation=recommendTactics(club);
   return <>
     <Panel title="Formation & style">
-      <View style={s.row}>{(Object.keys(FORMATIONS) as Formation[]).map(f=><Button key={f} title={`${club.formation===f?'Selected: ':''}${f}`} secondary={club.formation!==f} onPress={()=>{act(g=>{const c=ownClub(g);c.formation=f;c.lineup=autoLineup(c);});setSelectedSlot(null);}} id={`formation-${f}`}/>)}</View>
+      <View style={s.row}>{(Object.keys(FORMATIONS) as Formation[]).map(f=><View key={f}>
+        <Button title={`${club.formation===f?'Selected: ':''}${f}`} secondary={club.formation!==f} onPress={()=>{act(g=>{const c=ownClub(g);c.formation=f;c.lineup=autoLineup(c);});setSelectedSlot(null);}} id={`formation-${f}`}/>
+        <FitNote label={fit.formations[f].label}/>
+      </View>)}</View>
       <Note>4-3-3 rewards strong forwards · 5-3-2 rewards strong defenders · 4-4-2 suits strong midfield or a balanced squad.</Note>
-      <Note>Squad fit: {recommendTactics(club).formation} · {recommendTactics(club).style}.</Note>
+      <Note>Recommendation: {recommendation.formation} · {recommendation.style}.</Note>
+      <Note>Best fit estimate: {fit.best.formation} · {fit.best.style}.</Note>
       {([
         ['Possession','Rewards passing and composure; control the ball for fewer, better chances and restrict the opponent.'],
         ['Counter-attack','Rewards speed and shooting; concede some possession for more dangerous breaks.'],
@@ -50,6 +56,7 @@ export function TacticsPanel() {
       ] as [PlayStyle,string][]).map(([style,description])=><View key={style} style={s.separator}>
         <Button title={`${club.style===style?'Selected: ':''}${style}`} secondary={club.style!==style}
           onPress={()=>act(g=>{ownClub(g).style=style;})} id={`style-${style.toLowerCase().replaceAll(' ','-')}`}/>
+        <FitNote label={fit.styles[style].label}/>
         <Note>{description}</Note>
       </View>)}
       <Button title="Pick best available XI" secondary onPress={()=>act(g=>{const c=ownClub(g);c.lineup=autoLineup(c);})}/>

@@ -107,6 +107,36 @@ Balanced-team goals and shots per game (for/against), same samples:
 | 5-3-2 | Counter-attack | 1.263 / 1.324 | 8.213 / 9.019 |
 | 5-3-2 | High press | 1.306 / 1.396 | 8.663 / 9.077 |
 
+## Tactical fit hints
+
+Fit rankings use the match engine's shared positional and style multipliers.
+The seeded 24-squad comparison evaluated all nine choices in 1,500 games per
+choice against a balanced 4-4-2 Possession opponent at each generated squad's
+rounded average OVR, alternating venues.
+The predicted best was within 0.05 points per game of the measured best for
+**22 of 24 squads** (target: 20). Complete row-level output:
+`tactical-fit-validation.json`.
+
+Reproduce with:
+
+```sh
+pnpm --filter @workspace/grassroots-fc exec tsx --test --test-name-pattern='seeded fit ranking' tests/engine.test.ts
+```
+
+Balanced-team goals and shots per game (for/against), same samples:
+
+| Formation | Style | Goals F/A | Shots F/A |
+| --- | --- | --- | --- |
+| 4-4-2 | Possession | 1.289 / 1.332 | 8.700 / 8.795 |
+| 4-4-2 | Counter-attack | 1.258 / 1.330 | 8.327 / 9.161 |
+| 4-4-2 | High press | 1.305 / 1.393 | 8.808 / 9.197 |
+| 4-3-3 | Possession | 1.288 / 1.336 | 8.836 / 8.931 |
+| 4-3-3 | Counter-attack | 1.263 / 1.331 | 8.448 / 9.275 |
+| 4-3-3 | High press | 1.306 / 1.405 | 8.920 / 9.354 |
+| 5-3-2 | Possession | 1.293 / 1.322 | 8.575 / 8.652 |
+| 5-3-2 | Counter-attack | 1.263 / 1.324 | 8.213 / 9.019 |
+| 5-3-2 | High press | 1.306 / 1.396 | 8.663 / 9.077 |
+
 ## Stadium and 20-season division health
 
 Full occupancy plus tier 7 versus baseline, 20,000 paired games each, seed 20261204:

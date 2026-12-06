@@ -1,6 +1,7 @@
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import colors from '@/constants/colors';
+import type { FitLabel } from '@/game/tactics';
 const c=colors.light;
 export const money=(n:number) => `${n<0?'-':''}£${Math.abs(Math.round(n)).toLocaleString('en-GB')}`;
 export function Button({title,onPress,disabled=false,secondary=false,id}:{title:string;onPress:()=>void;disabled?:boolean;secondary?:boolean;id?:string}) {
@@ -16,6 +17,9 @@ export function Line({label,value}:{label:string;value:string|number}) {
   return <View style={s.line}><Text style={[s.text,{flex:1}]}>{label}</Text><Text style={s.value}>{value}</Text></View>;
 }
 export function Note({children}:{children:React.ReactNode}) {return <Text style={s.note}>{children}</Text>;}
+export function FitNote({label}:{label:FitLabel}) {
+  return <Text style={[s.note,{fontWeight:'600',color:colors.fit[label]}]}>Squad fit: {label}</Text>;
+}
 export const s=StyleSheet.create({
   panel:{backgroundColor:c.card,borderWidth:1,borderColor:c.border,borderRadius:colors.radius,padding:16,gap:10},
   heading:{fontSize:19,fontWeight:'600',color:c.foreground},

@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { benchmarkTeams, runDivisionHealth, runFinanceCheck, runStadium, runTacticsMatrix, tacticExpectation } from '../game/benchmarks';
+import { benchmarkTeams, runDivisionHealth, runFinanceCheck, runStadium, runTacticalFitValidation, runTacticsMatrix, tacticExpectation } from '../game/benchmarks';
 import { runDebug, runMismatch } from '../game/debug';
 import { simulateMatch } from '../game/sim';
 import { seededRandom, gameRandom } from '../game/random';
-import { autoLineup, startingXI } from '../game/lineup';
+import { assignSlot, autoLineup, startingXI } from '../game/lineup';
 import { createGame, playRound, rolloverSeason } from '../game/game';
 import { recruitAiClub } from '../game/world';
 import { parseSave } from '../game/save';
@@ -12,10 +12,11 @@ import { quickSellPlayer, buyPlayer } from '../game/transfers';
 import { advanceProgression } from '../game/progression';
 import { matchdayBudget, projectedSeasonEndBalance } from '../game/finances';
 import { prizeMoney } from '../game/league';
-import { recommendTactics } from '../game/tactics';
+import { recommendTactics, tacticalFit } from '../game/tactics';
 import { ATTRIBUTES, overallRating, playerValue } from '../game/players';
 import type { SquadArchetype } from '../game/benchmarks';
 let matrix:ReturnType<typeof runTacticsMatrix>|undefined;
+let fitValidation:ReturnType<typeof runTacticalFitValidation>|undefined;
 
 test('15-OVR quality gap wins 65–75% and loses at most 15% over 5,000 games',()=>{
   const r=runMismatch();console.info('QUALITY_MISMATCH',JSON.stringify(r));
@@ -50,6 +51,67 @@ test('formation/style that matches each squad specialty earns at least 0.10 more
     const fit=r.rows.find(row=>row.squad===squad&&row.formation===expected.formation&&row.style===expected.style)!;
     const nextBest=Math.max(...r.rows.filter(row=>row.squad===squad&&row!==fit).map(row=>row.pointsPerGame));
     assert.ok(fit.pointsPerGame>=nextBest+.10,`${squad} matching tactic ${fit.pointsPerGame} vs next ${nextBest}`);
+  }
+});
+test('seeded fit ranking stays within 0.05 PPG for at least 20 of 24 squads',()=>{
+  const r=fitValidation??(fitValidation=runTacticalFitValidation());
+  console.info('TACTICAL_FIT_VALIDATION',JSON.stringify(r));
+  assert.equal(r.squads,24);assert.equal(r.gamesPerCombination,1500);
+  assert.ok(r.withinTolerance>=20,`${r.withinTolerance}/24 predicted choices within 0.05 PPG`);
+});
+test('tactical fit recalculates from player attributes and overall ratings',()=>{
+  const [club]=benchmarkTeams(60);
+  const before=tacticalFit(club);
+  for(const player of club.squad.filter(p=>p.position==='FWD')) {
+    player.shooting+=25;player.speed+=25;player.overall=overallRating(player);
+  }
+  const afterAttributes=tacticalFit(club);
+  assert.notEqual(afterAttributes.styles['Counter-attack'].value,before.styles['Counter-attack'].value);
+  assert.notEqual(afterAttributes.styles['Counter-attack'].label,before.styles['Counter-attack'].label);
+  assert.notEqual(afterAttributes.formations['4-3-3'].label,before.formations['4-3-3'].label);
+  assert.notDeepEqual(afterAttributes, before);
+
+  for(const player of club.squad.filter(p=>p.position==='DEF'))player.overall+=25;
+  const afterRatings=tacticalFit(club);
+  assert.notEqual(afterRatings.formations['5-3-2'].value,afterAttributes.formations['5-3-2'].value);
+  assert.notEqual(afterRatings.formations['5-3-2'].label,afterAttributes.formations['5-3-2'].label);
+});
+test('manual lineup changes update the current formation label and best-fit estimate',()=>{
+  const [club]=benchmarkTeams(60),rng=seededRandom(3);
+  for(const player of club.squad) {
+    for(const attribute of ATTRIBUTES)player[attribute]=35+Math.floor(rng()*51);
+    player.overall=overallRating(player);
+  }
+  club.formation='4-4-2';club.lineup=autoLineup(club);
+  const before=tacticalFit(club);
+  const reserveForward=club.squad.filter(p=>p.position==='FWD'&&!club.lineup.includes(p.id))
+    .sort((a,b)=>b.overall-a.overall)[0]!;
+  assignSlot(club,9,reserveForward.id);
+  const after=tacticalFit(club);
+
+  assert.notEqual(after.formations[club.formation].label,before.formations[club.formation].label);
+  assert.notDeepEqual(after.best,before.best);
+});
+test('injured and suspended starters are excluded from tactical fit like match lineups',()=>{
+  const [availableClub]=benchmarkTeams(60),rng=seededRandom(3);
+  for(const player of availableClub.squad) {
+    for(const attribute of ATTRIBUTES)player[attribute]=35+Math.floor(rng()*51);
+    player.overall=overallRating(player);
+  }
+  availableClub.formation='4-4-2';availableClub.lineup=autoLineup(availableClub);
+  const starterId=availableClub.lineup[5]!;
+  const availableFit=tacticalFit(availableClub);
+
+  for(const status of ['injury','ban'] as const) {
+    const club=structuredClone(availableClub);
+    club.squad.find(player=>player.id===starterId)![status]=1;
+    const matchXI=startingXI(club);
+    const fit=tacticalFit(club);
+    const fitFromAvailableXI=tacticalFit({...club,lineup:autoLineup(club)});
+
+    assert.ok(!matchXI.some(player=>player.id===starterId),`${status} player must be omitted from the match XI`);
+    assert.deepEqual(fit,fitFromAvailableXI,`${status} fit must use the same available XI as the match`);
+    assert.notDeepEqual(fit,availableFit,`${status} player must not remain in the fit estimate`);
   }
 });
 test('tactics cannot overcome a 10-OVR squad-quality deficit',()=>{

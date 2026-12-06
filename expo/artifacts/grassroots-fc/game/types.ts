@@ -21,7 +21,7 @@ export interface ChanceData {
   type:ChanceType; outcome:'goal'|'save'|'wide'|'blocked';
 }
 export interface MatchEvent {
-  minute: number; type: 'goal' | 'yellow' | 'red' | 'sub' | 'save' | 'wide' | 'blocked';
+  minute: number; type: 'goal' | 'yellow' | 'red' | 'sub' | 'save' | 'wide' | 'blocked' | 'injury';
   clubId: string; playerId: number; text: string; assistId?: number;
   chance?:ChanceData;
   replacedPlayerId?:number;

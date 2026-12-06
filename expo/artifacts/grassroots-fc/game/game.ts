@@ -39,7 +39,10 @@ function applyPlayerAfterMatch(game:GameState,club:Club,result:MatchResult,rng:R
     p.history=[...p.history,s.rating].slice(-5);
     if(s.red) p.ban=1;
     const lateRisk=club.id===result.homeId?(result.homeLateInjuryRisk??0):(result.awayLateInjuryRisk??0);
-    if(rng()<(.035+lateRisk)*(medical?.34:1)) p.injury=integer(rng,1,medical?1:4);
+    if(rng()<(.035+lateRisk)*(medical?.34:1)) {
+      p.injury=integer(rng,1,medical?1:4);
+      result.events.push({minute:90,type:'injury',clubId:club.id,playerId:p.id,text:`${p.name} is listed with an injury after the match.`});
+    }
   }
   const scored=club.id===result.homeId?result.homeGoals:result.awayGoals;
   const conceded=club.id===result.homeId?result.awayGoals:result.homeGoals;
