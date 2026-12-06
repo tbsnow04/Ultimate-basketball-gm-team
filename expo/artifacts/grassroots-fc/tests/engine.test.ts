@@ -114,7 +114,9 @@ test('mid-table prize keeps every division within £10k and promotion prevents f
 test('negative cash blocks new purchases and all development spending',()=>{
   const game=createGame();game.cash=-1;
   assert.throws(()=>buyPlayer(game,game.market[0]!.player.id),/frozen player purchases/);
-  assert.throws(()=>advanceProgression(game),/frozen development spending/);
+  assert.throws(()=>advanceProgression(game),{
+    message:'The board has frozen development spending while the club is in debt.',
+  });
   assert.equal(parseSave(JSON.stringify(game)).cash,-1);
 });
 test('debt-season rollover sells the most valuable player at 60% and warns the board',()=>{
@@ -197,6 +199,12 @@ test('AI recruitment changes roster membership, never surviving player ratings o
   assert.ok(club.squad.filter(p=>before.some((old:{id:number})=>old.id===p.id)).length>=15);
   assert.ok(game.aiTransfers!.length>0);
 });
+test('current style saves validate and reload without legacy tempo fields',()=>{
+  const game=createGame(),raw=JSON.stringify(game),saved=JSON.parse(raw);
+  assert.ok(saved.clubs.every((club:{style?:string;tempo?:string})=>
+    ['Possession','Counter-attack','High press'].includes(club.style??'')&&!('tempo' in club)));
+  assert.deepEqual(parseSave(raw),saved);
+});
 test('new chance data survives save/load and old v3 results without it still load',()=>{
   const game=createGame();playRound(game);
   const raw=JSON.stringify(game),loaded=parseSave(raw);
@@ -208,15 +216,17 @@ test('new chance data survives save/load and old v3 results without it still loa
   }
   assert.doesNotThrow(()=>parseSave(JSON.stringify(old)));
   const legacyV3=JSON.parse(raw);
-  legacyV3.clubs=legacyV3.clubs.map((club:{style:string;[key:string]:unknown})=>{
+  const legacyTempos=['Defensive','Balanced','Attacking'] as const;
+  legacyV3.clubs=legacyV3.clubs.map((club:{style:string;[key:string]:unknown},index:number)=>{
     const {style,...rest}=club;
-    return {...rest,tempo:style==='Possession'?'Balanced':style==='Counter-attack'?'Attacking':'Defensive'};
+    return {...rest,tempo:legacyTempos[index%legacyTempos.length]};
   });
   delete legacyV3.debtWarning;
   for(const s of legacyV3.summaries) {
     delete s.prizeMoney;delete s.promotionBonus;delete s.debtWarning;delete s.forcedSale;delete s.forcedSaleAmount;
   }
-  const oldStyle=legacyV3.clubs[0]!.tempo;
-  assert.equal(parseSave(JSON.stringify(legacyV3)).clubs[0]!.style,
-    oldStyle==='Defensive'?'High press':oldStyle==='Attacking'?'Counter-attack':'Possession');
+  const migrated=parseSave(JSON.stringify(legacyV3));
+  const styleFromTempo={Defensive:'High press',Balanced:'Possession',Attacking:'Counter-attack'} as const;
+  assert.deepEqual(migrated.clubs.map(club=>club.style),
+    legacyV3.clubs.map((club:{tempo:keyof typeof styleFromTempo})=>styleFromTempo[club.tempo]));
 });

@@ -1,6 +1,6 @@
 # Automated test coverage
 
-The suite contains 44 tests. One line per test:
+The suite contains 45 tests. One line per test:
 
 1. A 14-round schedule plays one match per club per round and gives every pair both venues.
 2. League tables correctly count wins, draws, losses, goals and points.
@@ -45,4 +45,5 @@ The suite contains 44 tests. One line per test:
 41. Quick sale immediately pays 60% value and transfers the player to an AI club.
 42. Every chance event reconciles with the score, shots, shots on target, assists and possession.
 43. AI recruitment changes roster membership without rerating surviving players.
-44. New chance data and legacy v3 results survive save/load and tempo labels migrate.
+44. New chance data and legacy v3 results survive save/load, and each tempo label migrates to its equivalent style.
+45. Current style saves validate and reload without legacy tempo fields.

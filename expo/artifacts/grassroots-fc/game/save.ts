@@ -21,19 +21,29 @@ const result=fixture.extend({
   events:z.array(z.object({minute:nonnegative,type:z.enum(['goal','yellow','red','sub','save','wide','blocked']),
     clubId:z.string(),playerId:nonnegative,text:z.string(),assistId:nonnegative.optional(),replacedPlayerId:nonnegative.optional(),
     chance:z.object({attackerId:nonnegative,assisterId:nonnegative.optional(),goalkeeperId:nonnegative.optional(),
-      type:z.enum(['open_play','through_ball','cross','set_piece']),outcome:z.enum(['goal','save','wide','blocked'])}).optional()})),
+      type:z.enum(['open_play','through_ball','cross','set_piece','counter_attack','pressing_turnover']),
+      outcome:z.enum(['goal','save','wide','blocked'])}).optional()})),
   possessions:z.object({home:nonnegative,away:nonnegative}).optional(),
+  homeLateInjuryRisk:z.number().min(0).max(1).optional(),awayLateInjuryRisk:z.number().min(0).max(1).optional(),
   homePlayers:z.array(stats),awayPlayers:z.array(stats),
 });
 const matchTotals=z.object({goals:nonnegative,games:nonnegative,homeWins:nonnegative,draws:nonnegative,awayWins:nonnegative});
 const totals=matchTotals.extend({operatingNet:z.number()});
+const oldClub=z.object({
+  id:z.string(),name:z.string(),squad:z.array(player).min(1).max(30),
+  formation:z.enum(['4-4-2','4-3-3','5-3-2']),tempo:z.enum(['Defensive','Balanced','Attacking']),
+  lineup:z.array(z.number().nullable()),fanInterest:z.number().min(0).max(100),
+});
+const currentClub=oldClub.omit({tempo:true}).extend({
+  style:z.enum(['Possession','Counter-attack','High press']),division:z.number().int().min(0).max(2),
+});
+const summaryBase=totals.extend({
+  season:nonnegative,division:nonnegative,position:z.number(),cash:z.number(),averageAge:z.number(),
+  retired:nonnegative,outcome:z.string(),clubOverall:z.number().min(1).max(99).optional(),
+});
 const legacySchema=z.object({
   version:z.literal(2),rng:nonnegative,nextId:z.number().int().positive(),ownClubId:z.string(),
-  clubs:z.array(z.object({
-    id:z.string(),name:z.string(),squad:z.array(player).min(1).max(30),
-    formation:z.enum(['4-4-2','4-3-3','5-3-2']),tempo:z.enum(['Defensive','Balanced','Attacking']),
-    lineup:z.array(z.number().nullable()),fanInterest:z.number().min(0).max(100),
-  })).length(8),
+  clubs:z.array(oldClub).length(8),
   season:z.number().int().positive(),round:z.number().int().min(0).max(13),
   division:z.number().int().min(0).max(2),cash:z.number(),progressIndex:z.number().int().min(0).max(23),
   table:z.array(z.object({clubId:z.string(),p:nonnegative,w:nonnegative,d:nonnegative,l:nonnegative,gf:nonnegative,ga:nonnegative,pts:nonnegative})).length(8),
@@ -42,28 +52,30 @@ const legacySchema=z.object({
   listings:z.array(z.object({playerId:nonnegative,maxOffers:nonnegative,offers:z.array(z.object({id:nonnegative,clubId:z.string(),amount:nonnegative}))})),
   ledger:z.array(z.object({season:nonnegative,round:nonnegative,description:z.string(),amount:z.number()})),
   lastMatch:result.nullable(),lastRound:z.array(result),
-  summaries:z.array(totals.extend({season:nonnegative,division:nonnegative,position:z.number(),cash:z.number(),averageAge:z.number(),retired:nonnegative,outcome:z.string()})),
+  summaries:z.array(summaryBase),
   totals,
 });
 const aiSnapshot=z.object({clubId:z.string(),name:z.string(),division:z.number().int().min(0).max(2),overall:z.number()});
 const worldTotals=totals.extend({totalIncome:nonnegative,totalWages:nonnegative});
 const worldSchema=legacySchema.omit({table:true,schedule:true}).extend({
   version:z.literal(3),
+  debtWarning:z.boolean().optional(),
   aiQualityTargets:z.array(z.number().min(1).max(99)).length(3).optional(),
   aiTransfers:z.array(z.object({season:nonnegative,clubId:z.string(),playerId:nonnegative,replacedId:nonnegative.optional(),
     reason:z.enum(['vacancy','signing'])})).optional(),
-  clubs:legacySchema.shape.clubs.element.extend({division:z.number().int().min(0).max(2)}).array().length(24),
+  clubs:currentClub.array().length(24),
   leagues:z.object({
     division:z.number().int().min(0).max(2),table:legacySchema.shape.table,
     schedule:legacySchema.shape.schedule,totals:matchTotals,
   }).array().length(3),
   totals:worldTotals,
-  summaries:legacySchema.shape.summaries.element.extend({
-    clubOverall:z.number().min(1).max(99).optional(),
+  summaries:z.array(summaryBase.extend({
     totalIncome:nonnegative,totalWages:nonnegative,topAiClubs:aiSnapshot.array().max(3),
     aiClubs:aiSnapshot.array(),
     divisionStats:z.object({division:z.number().int().min(0).max(2),games:nonnegative,goals:nonnegative}).array(),
-  }).array(),
+    prizeMoney:nonnegative.default(0),promotionBonus:nonnegative.default(0),debtWarning:z.boolean().default(false),
+    forcedSale:z.string().nullable().default(null),forcedSaleAmount:nonnegative.default(0),
+  })),
 });
 export function parseSave(raw:string):GameState {
   const data=JSON.parse(raw);
@@ -78,6 +90,24 @@ export function parseSave(raw:string):GameState {
       throw new Error('Legacy save contains invalid clubs or fixtures. It has not been overwritten.');
     }
     return parseSave(JSON.stringify(migrateLegacyGame(legacy.data)));
+  }
+  // Earlier Expo v3 saves used tempo labels and did not persist debt or prizes.
+  // Map those values without modifying player state or requiring a new save key.
+  if(data.version===3&&Array.isArray(data.clubs)) {
+    const styleFromTempo={Defensive:'High press',Balanced:'Possession',Attacking:'Counter-attack'} as const;
+    data.clubs=data.clubs.map((club:any)=>{
+      const {tempo,...rest}=club;
+      const next={...rest,style:club.style??styleFromTempo[tempo as keyof typeof styleFromTempo]??'Possession'};
+      if(next.division===undefined)next.division=data.division;
+      return next;
+    });
+    data.debtWarning??=false;data.aiTransfers??=[];
+    if(!data.aiQualityTargets)data.aiQualityTargets=[0,1,2].map((d:number)=>{
+      const squad=data.clubs.filter((c:any)=>c.division===d&&c.id!==data.ownClubId).flatMap((c:any)=>c.squad);
+      return squad.reduce((sum:number,p:any)=>sum+p.overall,0)/Math.max(1,squad.length);
+    });
+    data.summaries=data.summaries.map((s:any)=>({...s,prizeMoney:s.prizeMoney??0,promotionBonus:s.promotionBonus??0,
+      debtWarning:s.debtWarning??false,forcedSale:s.forcedSale??null,forcedSaleAmount:s.forcedSaleAmount??0}));
   }
   const parsed=worldSchema.safeParse(data);
   if(!parsed.success) throw new Error('This save is damaged or belongs to an unsupported version. It has not been overwritten.');

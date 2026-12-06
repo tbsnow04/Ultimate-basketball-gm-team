@@ -2,6 +2,12 @@
 
 These are actual seeded outputs from the current engine, not hand-entered targets.
 
+## Fresh-clone save compatibility verification
+
+The baseline clone of branch grassroots-expo at 7661d6bc77f2445f982aec3c54766675a4a4822c reproduced the reported failures. With Node v24.22.3 and pnpm 10.26.1, frozen install passed, typecheck failed because style-based Club records were not represented in the schema, and the test suite had 40 passed and 4 failed. The failures covered current style saves, legacy save migration, and debt-message precedence.
+
+After the fix, a clean checkout passed frozen install, typecheck, and all 45 tests. Exact baseline and fixed-checkout command output is in save-fix-verification.txt.
+
 ## Commands and tests
 
 ```sh
@@ -10,7 +16,7 @@ pnpm --filter @workspace/grassroots-fc test
 pnpm --filter @workspace/grassroots-fc debug:seasons -- --save
 ```
 
-TypeScript passed. The suite passed **44 tests, 0 failed**. `test-coverage.md` lists each test on one line. The debug command does not mutate the live career; its JSON snapshot is saved under ignored `generated-artifacts/verification/engine-checks.json`.
+After the save fix, TypeScript passed and the suite passed **45 tests, 0 failed**. The baseline had one typecheck error and four test failures; exact logs are in `save-fix-verification.txt`. `test-coverage.md` lists each test on one line. The debug command does not mutate the live career; its JSON snapshot is saved under ignored `generated-artifacts/verification/engine-checks.json`.
 
 ## Ten-season career output
 

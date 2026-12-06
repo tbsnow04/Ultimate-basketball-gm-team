@@ -43,6 +43,7 @@ export function progressionCost(index:number):number {
   return entry.cost ?? Math.round(45000*Math.pow(1.6,tier)/500)*500;
 }
 export function advanceProgression(game:GameState):void {
+  if(game.cash<0) throw new Error('The board has frozen development spending while the club is in debt.');
   const index=game.progressIndex+1, entry=PROGRESSION[index];
   if(!entry) throw new Error('All club developments are complete.');
   const cost=progressionCost(index);
