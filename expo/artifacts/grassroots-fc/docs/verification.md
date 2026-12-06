@@ -2,11 +2,11 @@
 
 These are actual seeded outputs from the current engine, not hand-entered targets.
 
-## Fresh-clone save compatibility verification
+## Grassroots Expo branch verification
 
 The baseline clone of branch grassroots-expo at 7661d6bc77f2445f982aec3c54766675a4a4822c reproduced the reported failures. With Node v24.22.3 and pnpm 10.26.1, frozen install passed, typecheck failed because style-based Club records were not represented in the schema, and the test suite had 40 passed and 4 failed. The failures covered current style saves, legacy save migration, and debt-message precedence.
 
-After the fix, a clean checkout passed frozen install, typecheck, and all 45 tests. Exact baseline and fixed-checkout command output is in save-fix-verification.txt.
+After the fix, a clean checkout passed frozen install, typecheck, and all 45 tests. The fix was pushed at commit 774341f81c77c1299ef4beaefd1ede035f0acd16, and a new clone of that pushed commit passed the same checks. Exact baseline, fixed-checkout, and post-push command output is in save-fix-verification.txt.
 
 ## Commands and tests
 
