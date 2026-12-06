@@ -16,6 +16,15 @@ export const DIVISIONS = [
   {name:'Division One', multiplier:1.4},
   {name:'Premier Division', multiplier:2},
 ];
+export const POSITION_PRIZES=[15000,12000,9500,7000,1500,1300,900,500] as const;
+export function prizeMoney(division:number,position:number):number {
+  const base=POSITION_PRIZES[Math.max(0,Math.min(7,position-1))]!;
+  return Math.round(base*(DIVISIONS[division]?.multiplier??1));
+}
+export function promotionBonus(newDivision:number):number {
+  if(newDivision<=0||newDivision>=DIVISIONS.length)return 0;
+  return Math.round(12000*DIVISIONS[newDivision]!.multiplier);
+}
 export function createTable(clubIds: string[]): TableRow[] {
   return clubIds.map(clubId=>({clubId,p:0,w:0,d:0,l:0,gf:0,ga:0,pts:0}));
 }

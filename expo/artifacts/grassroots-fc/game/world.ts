@@ -3,20 +3,21 @@ import { ATTRIBUTES, createPlayer, overallRating, POSITIONS, SQUAD_COUNTS } from
 import { clamp, integer } from './random';
 import { autoLineup } from './lineup';
 import { createSchedule, createTable, emptyMatchTotals } from './league';
+import { applyRecommendedTactics } from './tactics';
 export const CLUB_NAMES=[
   'Grassroots FC','Frostgate Athletic','Ironbridge United','Redwood Town','Cobalt Rovers','Ashford Dynamo','Marlowe City','Thistledown FC',
   'Brambleford United','Eastmere Town','Kingswell Rovers','Northwick Athletic','Stonehaven FC','Westbrook City','Oakridge Albion','Harbour Vale',
   'Aldercrest City','Blackwater Athletic','Crownfield United','Dunwick Rovers','Elmstead FC','Highmoor Town','Ridgeway Albion','Silverlake City',
 ];
 export function generateClub(game:Pick<GameState,'nextId'>,rng:Random,index:number,division:number):Club {
-  const club:Club={id:`club-${index}`,name:CLUB_NAMES[index]!,division,squad:[],formation:'4-4-2',tempo:'Balanced',lineup:[],fanInterest:50};
+  const club:Club={id:`club-${index}`,name:CLUB_NAMES[index]!,division,squad:[],formation:'4-4-2',style:'Possession',lineup:[],fanInterest:50};
   for(const position of POSITIONS) for(let n=0;n<SQUAD_COUNTS[position];n++) {
     const p=createPlayer(rng,game.nextId++,position);
     ATTRIBUTES.forEach(key=>{p[key]=clamp(p[key]+division*7,1,99);});
     p.overall=overallRating(p);p.potential=clamp(p.potential+division*7,p.overall,99);
     club.squad.push(p);
   }
-  club.lineup=autoLineup(club);return club;
+  applyRecommendedTactics(club);return club;
 }
 export function freshLeagues(clubs:Club[]) {
   return [0,1,2].map(division=>{
@@ -33,9 +34,11 @@ export const DEFAULT_AI_TARGETS=[62,69,76];
  * surviving players continue their own annual development/decline.
  */
 export function recruitAiClub(game:GameState,club:Club,rng:Random,division:number):void {
-  // A small recruitment reserve covers limited turnover in newly promoted
-  // squads; the anchor itself remains the original, immutable division mean.
-  const target=(game.aiQualityTargets??DEFAULT_AI_TARGETS)[division]!+.5;
+  // Blend the immutable division anchor with the current roster so promotion
+  // and relegation change squad quality over several seasons, not in one window.
+  const divisionTarget=(game.aiQualityTargets??DEFAULT_AI_TARGETS)[division]!+.5;
+  const squadMean=club.squad.reduce((sum,p)=>sum+p.overall,0)/Math.max(1,club.squad.length);
+  const target=squadMean+(divisionTarget-squadMean)*.65;
   const log=game.aiTransfers??(game.aiTransfers=[]);
   const sign=(position:typeof POSITIONS[number],rating:number,replacedId?:number)=>{
     const p=createPlayer(rng,game.nextId++,position);
@@ -63,5 +66,5 @@ export function recruitAiClub(game:GameState,club:Club,rng:Random,division:numbe
     club.squad=club.squad.filter(p=>p.id!==out.id);
     sign(out.position,rating,out.id);
   }
-  club.lineup=autoLineup(club);
+  applyRecommendedTactics(club);
 }

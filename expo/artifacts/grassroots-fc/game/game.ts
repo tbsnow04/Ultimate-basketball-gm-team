@@ -2,19 +2,21 @@ import type { Club, GameState, LegacyGameState, MatchResult, Random, SeasonTotal
 import { gameRandom, seededRandom, clamp, choose, integer } from './random';
 import { agePlayer, averageAge, createPlayer, POSITIONS, SQUAD_COUNTS } from './players';
 import { autoLineup } from './lineup';
-import { applyTableResult, countMatch, divisionState, emptyMatchTotals, sortedTable } from './league';
+import { applyTableResult, countMatch, divisionState, emptyMatchTotals, sortedTable, prizeMoney, promotionBonus } from './league';
 import { simulateMatch } from './sim';
 import { applyFinances, STARTING_CASH } from './finances';
 import { desiredAttendance, hasFacility, stadiumCapacity, stadiumTier, stadiumHomeBonus } from './progression';
-import { refreshMarket, tickOffers } from './transfers';
+import { refreshMarket, tickOffers, transferPlayerToAi } from './transfers';
 import { CLUB_NAMES, clubSnapshot, freshLeagues, generateClub, recruitAiClub } from './world';
+import { playerValue } from './players';
 
 export const emptyTotals=():SeasonTotals=>({...emptyMatchTotals(),operatingNet:0,totalIncome:0,totalWages:0});
 export const ownClub=(game:GameState) => game.clubs.find(c=>c.id===game.ownClubId)!;
 export function createGame(seed=20261202):GameState {
   const game:GameState={
-    version:3,rng:seed>>>0||1,nextId:1,ownClubId:'club-0',clubs:[],season:1,round:0,division:0,cash:STARTING_CASH,
+  version:3,rng:seed>>>0||1,nextId:1,ownClubId:'club-0',clubs:[],season:1,round:0,division:0,cash:STARTING_CASH,
     progressIndex:0,leagues:[],market:[],listings:[],ledger:[],lastMatch:null,lastRound:[],summaries:[],totals:emptyTotals(),
+    debtWarning:false,
   };
   const rng=gameRandom(game);
   game.clubs=CLUB_NAMES.map((_,i)=>generateClub(game,rng,i,Math.floor(i/8)));
@@ -36,7 +38,8 @@ function applyPlayerAfterMatch(game:GameState,club:Club,result:MatchResult,rng:R
     if(!s) continue;
     p.history=[...p.history,s.rating].slice(-5);
     if(s.red) p.ban=1;
-    if(rng()<.035*(medical?.34:1)) p.injury=integer(rng,1,medical?1:4);
+    const lateRisk=club.id===result.homeId?(result.homeLateInjuryRisk??0):(result.awayLateInjuryRisk??0);
+    if(rng()<(.035+lateRisk)*(medical?.34:1)) p.injury=integer(rng,1,medical?1:4);
   }
   const scored=club.id===result.homeId?result.homeGoals:result.awayGoals;
   const conceded=club.id===result.homeId?result.awayGoals:result.homeGoals;
@@ -72,6 +75,7 @@ export function playRound(game:GameState):void {
   game.lastRound=results;
   game.lastMatch=results.find(r=>r.homeId===game.ownClubId||r.awayId===game.ownClubId)!;
   applyFinances(game,game.lastMatch.homeId===game.ownClubId);
+  if(game.cash<0) game.debtWarning=true;
   refreshMarket(game,rng); tickOffers(game,rng);
   game.round++;
   if(game.round===14) rolloverSeason(game);
@@ -92,7 +96,11 @@ export function rolloverSeason(game:GameState):void {
     rankings[lower+1]!.slice(-2).forEach(row=>moves.set(row.clubId,lower));
   }
   const newDivision=moves.get(game.ownClubId)??oldDivision;
-  const cash=game.cash,average=averageAge(ownClub(game).squad),clubOverall=clubSnapshot(ownClub(game)).overall;
+  const seasonDebtWarning=Boolean(game.debtWarning)||game.cash<0;
+  const prize=prizeMoney(oldDivision,position),promotion=promotionBonus(newDivision);
+  game.cash+=prize+promotion;
+  if(prize)game.ledger.push({season:game.season,round:14,description:`Division prize · ${position}${position===1?'st':position===2?'nd':position===3?'rd':'th'}`,amount:prize});
+  if(promotion)game.ledger.push({season:game.season,round:14,description:'Promotion bonus',amount:promotion});
   let retired=0;
   for(const club of game.clubs) {
     const training=club.id===game.ownClubId?Number(hasFacility(game,'trainingPitch'))+Number(hasFacility(game,'indoorTraining')):0;
@@ -133,12 +141,31 @@ export function rolloverSeason(game:GameState):void {
     }
     club.lineup=autoLineup(club);
   }
+  let forcedSale:string|null=null,forcedSaleAmount=0;
+  if(game.cash<0) {
+    const own=ownClub(game),mostValuable=[...own.squad].sort((a,b)=>playerValue(b)-playerValue(a)||a.id-b.id)[0];
+    if(mostValuable) {
+      const sale=transferPlayerToAi(game,mostValuable.id,'board');
+      forcedSaleAmount=sale.amount;
+      forcedSale=`${sale.playerName} → ${sale.buyerName} (£${sale.amount.toLocaleString('en-GB')})`;
+      // Keep the first-team positional cover playable without a game-over state.
+      for(const pos of POSITIONS) {
+        const minimum={GK:2,DEF:5,MID:4,FWD:3}[pos];
+        while(own.squad.filter(p=>p.position===pos).length<minimum)own.squad.push(createPlayer(rng,game.nextId++,pos,true));
+      }
+      while(own.squad.length<18)own.squad.push(createPlayer(rng,game.nextId++,'MID',true));
+      own.lineup=autoLineup(own);
+    }
+  }
+  const average=averageAge(ownClub(game).squad),clubOverall=clubSnapshot(ownClub(game)).overall;
   game.summaries.push({
-    season:game.season,division:oldDivision,position,cash,averageAge:average,...game.totals,topAiClubs,aiClubs,divisionStats,
-    retired,clubOverall,outcome:newDivision>oldDivision?'Promoted':newDivision<oldDivision?'Relegated':'Stayed in division',
+    season:game.season,division:oldDivision,position,cash:game.cash,averageAge:average,...game.totals,topAiClubs,aiClubs,divisionStats,
+    retired,clubOverall,prizeMoney:prize,promotionBonus:promotion,debtWarning:seasonDebtWarning,forcedSale,forcedSaleAmount,
+    outcome:newDivision>oldDivision?'Promoted':newDivision<oldDivision?'Relegated':'Stayed in division',
   });
   game.division=newDivision;game.season++;game.round=0;game.totals=emptyTotals();
   game.clubs.forEach(club=>{club.division=moves.get(club.id)??club.division;});
+  game.debtWarning=false;
   game.leagues=freshLeagues(game.clubs);
   // Unsigned market players are not persistent club members; renew the market annually.
   game.market=[];refreshMarket(game,rng);
@@ -155,10 +182,18 @@ export function migrateLegacyGame(old:LegacyGameState):GameState {
     const totalIncome=ledger.filter(e=>['Home ticket receipts','Away allocation','Sponsorship & commercial','Club Store'].includes(e.description)).reduce((s,e)=>s+e.amount,0);
     return {totalIncome,totalWages};
   };
-  const game:GameState={...rest,version:3,clubs:old.clubs.map(c=>({...c,division:old.division})),leagues:[],
+  const game:GameState={...rest,version:3,clubs:[],leagues:[],
     totals:{...old.totals,...finance(old.season)},
-    summaries:old.summaries.map(s=>({...s,...finance(s.season),topAiClubs:[],aiClubs:[],divisionStats:[{division:s.division,games:s.games,goals:s.goals}]})),
+    summaries:old.summaries.map(s=>({...s,...finance(s.season),topAiClubs:[],aiClubs:[],divisionStats:[{division:s.division,games:s.games,goals:s.goals}],
+      prizeMoney:0,promotionBonus:0,debtWarning:false,forcedSale:null,forcedSaleAmount:0})),
   };
+  const styleFromTempo={Defensive:'High press',Balanced:'Possession',Attacking:'Counter-attack'} as const;
+  game.clubs=old.clubs.map(club=>{
+    const {tempo,...rest}=club;
+    const next={...rest,division:old.division,style:styleFromTempo[tempo]};
+    return next;
+  });
+  game.debtWarning=false;
   const rng=seededRandom((old.rng^0x6a09e667)>>>0);
   const missing=[0,1,2].filter(d=>d!==old.division);
   for(let i=8;i<24;i++) game.clubs.push(generateClub(game,rng,i,missing[Math.floor((i-8)/8)]!));

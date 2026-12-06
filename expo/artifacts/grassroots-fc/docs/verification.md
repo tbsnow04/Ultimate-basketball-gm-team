@@ -1,79 +1,151 @@
 # Current verification
 
-**Superseded engine baseline:** the output below records the prior, pre-chance-engine implementation for comparison. For current commands and model details see `chance-engine.md`; current raw results are in `engine-output.txt` and `engine-test-output.txt`.
+These are actual seeded outputs from the current engine, not hand-entered targets.
 
-This supersedes the earlier one-division, 560-match report.
-
-## Commands
+## Commands and tests
 
 ```sh
 pnpm --filter @workspace/grassroots-fc typecheck
 pnpm --filter @workspace/grassroots-fc test
-pnpm --filter @workspace/grassroots-fc debug:seasons --save
+pnpm --filter @workspace/grassroots-fc debug:seasons -- --save
 ```
 
-TypeScript passed. **26 tests passed; 0 failed.** The original 19 checks are enumerated in `test-coverage.md`; seven new checks cover the three-division world, movement, financial reconciliation, persistence, save migration and mismatch setup.
+TypeScript passed. The suite passed **44 tests, 0 failed**. `test-coverage.md` lists each test on one line. The debug command does not mutate the live career; its JSON snapshot is saved under ignored `generated-artifacts/verification/engine-checks.json`.
 
-## Actual diagnostic stdout
+## Ten-season career output
 
 ```text
-THREE_DIVISION_CAREER
-seed=20261202 seasons=10 clubs=24 divisions=3 matches=1680 goals=4605
-goals_per_match=2.741071 home=43.9286% draw=23.6905% away=32.3810%
-Season | Division | Pos | Age | Cash | Income | Wages | Games D2/D1/Premier | Top 3 AI by final position (squad OVR)
-1 | Division Two | 4 | 25.83 | 78680 | 306960 | 308280 | 56/56/56 | Frostgate Athletic [club-1] 62.50; Cobalt Rovers [club-4] 62.89; Ashford Dynamo [club-5] 63.06
-2 | Division Two | 1 | 26.83 | 79863 | 309743 | 308560 | 56/56/56 | Brambleford United [club-8] 66.39; Ashford Dynamo [club-5] 63.44; Thistledown FC [club-7] 63.28
-3 | Division One | 6 | 26.83 | 74082 | 427771 | 433552 | 56/56/56 | Blackwater Athletic [club-17] 73.56; Dunwick Rovers [club-19] 78.44; Eastmere Town [club-9] 69.11
-4 | Division One | 7 | 27.83 | 63378 | 424416 | 435120 | 56/56/56 | Crownfield United [club-18] 72.89; Ashford Dynamo [club-5] 62.78; Thistledown FC [club-7] 63.78
-5 | Division Two | 8 | 28.83 | 51973 | 297995 | 309400 | 56/56/56 | Stonehaven FC [club-12] 68.72; Cobalt Rovers [club-4] 64.33; Ironbridge United [club-2] 59.00
-6 | Division Two | 2 | 29.83 | 53340 | 308807 | 307440 | 56/56/56 | Northwick Athletic [club-11] 64.50; Brambleford United [club-8] 62.00; Kingswell Rovers [club-10] 63.22
-7 | Division One | 7 | 28.67 | 50880 | 425604 | 428064 | 56/56/56 | Harbour Vale [club-15] 65.78; Cobalt Rovers [club-4] 63.17; Eastmere Town [club-9] 65.67
-8 | Division Two | 7 | 29.67 | 45307 | 298507 | 304080 | 56/56/56 | Brambleford United [club-8] 61.22; Kingswell Rovers [club-10] 62.28; Crownfield United [club-18] 64.11
-9 | Division Two | 8 | 29.72 | 45227 | 300920 | 301000 | 56/56/56 | Crownfield United [club-18] 63.72; Thistledown FC [club-7] 59.17; Marlowe City [club-6] 59.28
-10 | Division Two | 5 | 27.56 | 48020 | 304913 | 302120 | 56/56/56 | Ironbridge United [club-2] 59.00; Aldercrest City [club-16] 62.28; Northwick Athletic [club-11] 63.72
+seed=20261202 seasons=10 clubs=24 divisions=3 matches=1680 goals=4556
+goals_per_match=2.711905 home=45.7143% draw=24.1667% away=30.1190%
 ```
 
-Each division has eight clubs, four fixtures per round and 14 rounds. That is 56 games per division, 168 per season and 1,680 over ten seasons. Every match uses the same simulator. The player club plays 14 games per season, not all 168.
+Each division plays 56 matches per season (14 rounds), so all 168 games are represented below.
 
-Income and wages are the player's operating totals; no transfers or developments occur in this diagnostic. Top AI clubs are selected by their final table position, excluding the player's club. Overall is their full-squad average before annual ageing and retirement. Names/IDs are stored with each season; a different club in the top three reflects movement or results, not re-randomisation.
+| Season | Division | Pos | Income | Wages | Debt warning | Forced sale | Top three AI clubs in my division (full-squad OVR) |
+| --- | --- | ---: | ---: | ---: | --- | --- | --- |
+| 1 | Division Two | 8 | 300185 | 307720 | no | none | Cobalt Rovers [club-4] 62.89; Thistledown FC [club-7] 62.56; Frostgate Athletic [club-1] 62.50 |
+| 2 | Division Two | 8 | 297721 | 307776 | no | none | Ashford Dynamo [club-5] 63.22; Brambleford United [club-8] 63.89; Northwick Athletic [club-11] 64.89 |
+| 3 | Division Two | 8 | 296391 | 307720 | no | none | Ironbridge United [club-2] 62.28; Cobalt Rovers [club-4] 64.39; Frostgate Athletic [club-1] 62.11 |
+| 4 | Division Two | 5 | 300447 | 307272 | no | none | Redwood Town [club-3] 62.28; Frostgate Athletic [club-1] 61.89; Northwick Athletic [club-11] 62.00 |
+| 5 | Division Two | 8 | 295549 | 306096 | no | none | Stonehaven FC [club-12] 63.39; Thistledown FC [club-7] 62.28; Harbour Vale [club-15] 63.28 |
+| 6 | Division Two | 8 | 292778 | 304472 | no | none | Oakridge Albion [club-14] 64.06; Brambleford United [club-8] 64.33; Northwick Athletic [club-11] 61.94 |
+| 7 | Division Two | 8 | 292708 | 303744 | no | none | Eastmere Town [club-9] 63.22; Highmoor Town [club-21] 66.56; Ashford Dynamo [club-5] 66.56 |
+| 8 | Division Two | 8 | 292270 | 303520 | no | none | Brambleford United [club-8] 64.00; Marlowe City [club-6] 61.94; Ashford Dynamo [club-5] 63.83 |
+| 9 | Division Two | 7 | 296596 | 303128 | YES | Hugo Salgado → Northwick Athletic (£98,400) | Highmoor Town [club-21] 63.94; Ironbridge United [club-2] 61.94; Harbour Vale [club-15] 61.78 |
+| 10 | Division Two | 8 | 290651 | 302568 | no | none | Ashford Dynamo [club-5] 63.06; Marlowe City [club-6] 63.39; Northwick Athletic [club-11] 63.00 |
 
-The generated JSON retains all 23 AI club snapshots for every season, not just the top three. The command also prints the original seven clubs' full ten-season trajectories.
+AI identity and squad-rating trajectories (the first seven original clubs):
 
-## Actual mismatch stdout
+```text
+club-1 Frostgate Athletic | 62.50 D2 | 62.56 D2 | 62.11 D2 | 61.89 D2 | 65.83 D1 | 67.44 D1 | 67.83 D1 | 67.89 D1 | 67.94 D1 | 68.06 D1
+club-2 Ironbridge United | 63.78 D2 | 63.17 D2 | 62.28 D2 | 65.89 D1 | 63.50 D2 | 63.06 D2 | 62.39 D2 | 61.83 D2 | 61.94 D2 | 66.00 D1
+club-3 Redwood Town | 58.22 D2 | 61.17 D2 | 62.11 D2 | 62.28 D2 | 66.61 D1 | 67.67 D1 | 67.78 D1 | 67.67 D1 | 72.56 Prem | 74.50 Prem
+club-4 Cobalt Rovers | 62.89 D2 | 67.00 D1 | 64.39 D2 | 67.22 D1 | 72.28 Prem | 74.72 Prem | 75.39 Prem | 71.00 D1 | 69.50 D1 | 66.00 D2
+club-5 Ashford Dynamo | 63.06 D2 | 63.22 D2 | 66.72 D1 | 72.11 Prem | 74.50 Prem | 70.72 D1 | 66.56 D2 | 63.83 D2 | 63.11 D2 | 63.06 D2
+club-6 Marlowe City | 61.78 D2 | 62.44 D2 | 62.94 D2 | 63.00 D2 | 63.11 D2 | 63.28 D2 | 62.56 D2 | 61.94 D2 | 65.78 D1 | 63.39 D2
+club-7 Thistledown FC | 62.56 D2 | 66.78 D1 | 64.17 D2 | 63.22 D2 | 62.28 D2 | 65.94 D1 | 72.11 Prem | 74.33 Prem | 75.28 Prem | 70.78 D1
+```
+
+The two promotion boundaries cause larger year-to-year changes for promoted or relegated clubs; the club IDs and surviving player ratings persist, and recruitment works toward the destination division over multiple seasons.
+
+## Equal teams and mismatch
+
+Actual 20,000-game equal-60 sample:
+
+```text
+{"games":20000,"goalsPerMatch":2.6806,"homePct":44.14,"drawPct":25.81,"awayPct":30.05}
+```
+
+Actual 5,000-game mismatch sample, 75 versus 60 OVR with 2,500 games at each venue:
 
 ```json
 {
   "seed": 500015,
-  "games": 5000,
-  "strongOverall": 75,
-  "weakOverall": 60,
-  "difference": 15,
-  "goalsPerMatch": 2.7688,
-  "wins": 2677,
-  "draws": 1130,
-  "losses": 1193,
-  "winPct": 53.54,
-  "drawPct": 22.6,
-  "lossPct": 23.86,
-  "strongHomeGames": 2500,
-  "strongAwayGames": 2500
+  "goalsPerMatch": 2.7582,
+  "wins": 3462,
+  "draws": 921,
+  "losses": 617,
+  "winPct": 69.24,
+  "drawPct": 18.42,
+  "lossPct": 12.34
 }
 ```
 
-Wins/losses are from the stronger team's perspective. Venues alternate. The match simulator was not re-tuned for this mismatch test.
+## Formation and style matrix
 
-## Other measured checks
+Each cell contains 4,000 games, split evenly between home and away, against a balanced 60-OVR 4-4-2 Possession opponent. The nine balanced-squad PPGs span 1.303–1.348 (range 0.0445); each focused roster's best recommended tactic exceeds its next-best by at least 0.10.
+
+| Formation | Style | Balanced PPG | Strong DEF PPG | Strong MID PPG | Strong FWD PPG | Fast PPG |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| 4-4-2 | Possession | 1.339 | 1.345 | 1.970 | 1.607 | 1.398 |
+| 4-4-2 | Counter-attack | 1.306 | 1.222 | 1.500 | 2.038 | 1.552 |
+| 4-4-2 | High press | 1.309 | 1.750 | 1.545 | 1.556 | 1.353 |
+| 4-3-3 | Possession | 1.335 | 1.223 | 1.579 | 1.810 | 1.636 |
+| 4-3-3 | Counter-attack | 1.308 | 1.117 | 1.122 | 2.269 | 1.812 |
+| 4-3-3 | High press | 1.303 | 1.649 | 1.146 | 1.780 | 1.593 |
+| 5-3-2 | Possession | 1.348 | 1.497 | 1.787 | 1.593 | 1.431 |
+| 5-3-2 | Counter-attack | 1.317 | 1.359 | 1.326 | 2.041 | 1.583 |
+| 5-3-2 | High press | 1.313 | 1.925 | 1.361 | 1.557 | 1.388 |
+
+Balanced-team goals and shots per game (for/against), same samples:
+
+| Formation | Style | Goals F/A | Shots F/A |
+| --- | --- | --- | --- |
+| 4-4-2 | Possession | 1.289 / 1.332 | 8.700 / 8.795 |
+| 4-4-2 | Counter-attack | 1.258 / 1.330 | 8.327 / 9.161 |
+| 4-4-2 | High press | 1.305 / 1.393 | 8.808 / 9.197 |
+| 4-3-3 | Possession | 1.288 / 1.336 | 8.836 / 8.931 |
+| 4-3-3 | Counter-attack | 1.263 / 1.331 | 8.448 / 9.275 |
+| 4-3-3 | High press | 1.306 / 1.405 | 8.920 / 9.354 |
+| 5-3-2 | Possession | 1.293 / 1.322 | 8.575 / 8.652 |
+| 5-3-2 | Counter-attack | 1.263 / 1.324 | 8.213 / 9.019 |
+| 5-3-2 | High press | 1.306 / 1.396 | 8.663 / 9.077 |
+
+## Stadium and 20-season division health
+
+Full occupancy plus tier 7 versus baseline, 20,000 paired games each, seed 20261204:
 
 ```text
-MID_TABLE_ANNUAL_OPERATING_NET -3539.2
-EQUAL_TEAM_CALIBRATION {"games":20000,"goalsPerMatch":2.7002,"homePct":44.885000000000005,"drawPct":24.959999999999997,"awayPct":30.154999999999998}
+baseline:    8,903 wins / 5,075 draws / 6,022 losses = 44.515% home wins
+full + tier7: 9,788 wins / 4,982 draws / 5,230 losses = 48.940% home wins
+increase: +4.425 percentage points
 ```
 
-## Save compatibility and platform limits
+AI-only and all-eight-club average OVR per division, seed 20261202:
 
-- New saves contain 24 clubs and three tables/schedules.
-- Expo v2 saves keep their original eight clubs in the saved division; missing divisions are added and caught up to the current round. Original cash, player records and career RNG are preserved.
-- Older seasons retain their recorded data. Historical AI rankings that were never recorded are not invented.
-- The same storage key is retained so an update does not strand an existing Expo save.
-- Old Capacitor prototype saves are not imported.
-- Web preview and iOS/Android JavaScript exports are checked; physical-device play, native binary builds and store submission are not claimed.
+| Season | D2 AI | D1 AI | Premier AI | D2 all 8 | D1 all 8 | Premier all 8 |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | 62.1129 | 68.0337 | 75.4862 | 61.9525 | 68.0337 | 75.4862 |
+| 2 | 63.0486 | 69.0487 | 75.1662 | 62.7650 | 69.0487 | 75.1662 |
+| 3 | 63.0557 | 69.0200 | 75.1100 | 62.7150 | 69.0200 | 75.1100 |
+| 4 | 63.1914 | 68.7500 | 74.9025 | 62.6887 | 68.7500 | 74.9025 |
+| 5 | 63.1586 | 68.4025 | 74.9312 | 62.4588 | 68.4025 | 74.9312 |
+| 6 | 63.2071 | 68.3312 | 75.0275 | 62.4100 | 68.3312 | 75.0275 |
+| 7 | 63.6286 | 68.3812 | 74.7563 | 62.7513 | 68.3812 | 74.7563 |
+| 8 | 62.9571 | 68.2375 | 74.8038 | 62.1150 | 68.2375 | 74.8038 |
+| 9 | 62.8800 | 68.2925 | 74.9250 | 61.9788 | 68.2925 | 74.9250 |
+| 10 | 63.3829 | 68.3612 | 74.5975 | 62.5225 | 68.3612 | 74.5975 |
+| 11 | 62.9743 | 68.2212 | 74.6112 | 62.3450 | 68.2212 | 74.6112 |
+| 12 | 62.7614 | 68.2500 | 74.5912 | 62.2562 | 68.2500 | 74.5912 |
+| 13 | 63.0557 | 68.1750 | 74.5350 | 62.6875 | 68.1750 | 74.5350 |
+| 14 | 62.8800 | 68.2037 | 74.5975 | 62.5275 | 68.2037 | 74.5975 |
+| 15 | 62.4514 | 68.3888 | 74.8063 | 62.3050 | 68.3888 | 74.8063 |
+| 16 | 62.9357 | 68.1475 | 74.7288 | 62.8188 | 68.1475 | 74.7288 |
+| 17 | 62.7088 | 68.7057 | 74.6937 | 62.7088 | 68.1100 | 74.6937 |
+| 18 | 62.5400 | 68.2413 | 74.7850 | 62.8062 | 68.2413 | 74.7850 |
+| 19 | 62.5775 | 68.6114 | 74.8125 | 62.5775 | 68.2225 | 74.8125 |
+| 20 | 62.6375 | 68.4529 | 74.6813 | 62.6375 | 68.1387 | 74.6813 |
+
+Every displayed division stayed within two OVR points of its season-one baseline. The automated regression repeats the check at seeds 42 and 9182.
+
+## Finance samples
+
+100 generated squads per row; mid-table finish is position 5. Values are annual net cash (mean, minimum, maximum).
+
+| Division | Mid-table net | Promoted next-division first season |
+| --- | --- | --- |
+| Division Two | £1,568.88 (−£3,288 to £4,720) | Division One: £18,996.60 (£12,194 to £23,408); all nonnegative |
+| Division One | £2,196.60 (−£4,606 to £6,608) | Premier: £27,137.76 (£17,424 to £33,440); all nonnegative |
+| Premier Division | £3,137.76 (−£6,576 to £9,440) | — |
+
+The 10-season diagnostic also reproduces a board debt warning and a forced 60%-value sale in season 9.

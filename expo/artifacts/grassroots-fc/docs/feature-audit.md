@@ -8,10 +8,10 @@ Statuses describe the current rebuild, including the three-division changes.
 | --- | --- | --- |
 | Match commentary | simplified | Named goals/assists, saves, misses, blocks, cards and substitutions are kept as chronological text. The original varied commentary templates, timed live clock/playback and skip presentation are not ported. |
 | Injuries | kept | Match-based injury chances, remaining-match durations, exclusion from selection and medical-facility protection are present. Suspensions are also processed; unavailable players cannot re-enter through fallback selection. |
-| Formations | kept | All three original shapes (4-4-2, 4-3-3, 5-3-2) and Defensive/Balanced/Attacking approaches remain. |
+| Formations | simplified | All three original shapes remain and now affect chance volume and defensive exposure; the old Defensive/Balanced/Attacking labels were replaced by Possession, Counter-attack and High press. |
 | Lineup builder | simplified | Manual slot assignment, swapping, clearing and automatic selection remain. The original drawn pitch and specialist-role preference in auto-assignment are replaced by plain positional lists. |
-| Transfers: buy/sell/offers | kept | Buy, transfer-list, withdraw, delayed offers and acceptance remain, with affordability and positional-cover checks. Accepted sales now move the real player into the buying AI club. |
-| Finances | kept | Tickets, away allocation, sponsorship, club store, wages, transfer/building transactions, fan effects and ledger remain; amounts were deliberately rebalanced. |
+| Transfers: buy/sell/offers | kept | Buy, transfer-list, withdraw, delayed offers and acceptance remain, with affordability and positional-cover checks. Quick sale also pays 60% of value immediately and moves any eligible player to an AI club. |
+| Finances | kept | Tickets, sponsorship, wages, transfer/building transactions and ledger remain; prizes scale by division, promotion adds a bonus, debt blocks spending and the screen projects season-end cash. |
 | Three divisions with promotion/relegation | kept | Expanded beyond the original: 24 real clubs, three simultaneously simulated divisions, complete schedules and simultaneous top-two/bottom-two exchanges. The original only simulated the active division and re-randomised the same seven rivals. |
 | 24-step stadium/campus track | kept | All 24 checkpoint IDs, order, sequential purchases and facility unlocks remain. One grey box replaces stadium art as requested. |
 | Academy + graduation | kept | Academy unlock, annual intake of up to three players aged 16–19 and squad-size limit remain. Youth attributes and overall now agree; hidden potential and annual development work. |

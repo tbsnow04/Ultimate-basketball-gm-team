@@ -2,8 +2,8 @@ import React, { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { useGame } from '@/context/GameContext';
 import { ownClub, playRound } from '@/game/game';
-import { DIVISIONS, divisionState, sortedTable } from '@/game/league';
-import { matchdayBudget } from '@/game/finances';
+import { DIVISIONS, divisionState, sortedTable, prizeMoney } from '@/game/league';
+import { matchdayBudget, projectedSeasonEndBalance } from '@/game/finances';
 import { averageAge } from '@/game/players';
 import { startingXI, teamStrength } from '@/game/lineup';
 import { advanceProgression, accessCapacity, desiredAttendance, PROGRESSION, progressionCost, stadiumCapacity } from '@/game/progression';
@@ -38,7 +38,7 @@ export function ClubPanel() {
       <Line label="Cash" value={money(game.cash)}/>
       <Line label="Fans" value={`${club.fanInterest.toFixed(0)} / 100`}/>
       <Line label="Squad / average age" value={`${club.squad.length} players / ${averageAge(club.squad).toFixed(1)}`}/>
-      <Line label="Approach" value={`${club.formation} · ${club.tempo}`}/>
+      <Line label="Approach" value={`${club.formation} · ${club.style}`}/>
     </Panel>
     {last&&<Panel title="Last match">
       <Text style={s.heading}>{game.clubs.find(c=>c.id===last.homeId)!.name} {last.homeGoals} – {last.awayGoals} {game.clubs.find(c=>c.id===last.awayId)!.name}</Text>
@@ -99,7 +99,11 @@ export function FinancesPanel() {
       <Line label="Wages per matchday" value={money(home.wages)}/>
       <Line label="Projected home / away net" value={`${money(home.net)} / ${money(away.net)}`}/>
       <Line label="14-round net at current levels" value={money(7*(home.net+away.net))}/>
-      <Note>Projection excludes transfers and developments. Results change fan demand. Wages have a 55-rating minimum per player; income and wages scale with division. Negative cash is allowed, but purchases require available funds.</Note>
+      <Line label="Projected season-end balance" value={money(projectedSeasonEndBalance(game))}/>
+      <Line label="Mid-table prize at current division" value={money(prizeMoney(game.division,5))}/>
+      {game.summaries.at(-1)?.forcedSale&&<Line label="Last board-forced sale" value={game.summaries.at(-1)!.forcedSale!}/>}
+      <Note>Projection uses current fan demand, squad costs and a mid-table prize; it excludes transfers, upgrades and any promotion bonus.</Note>
+      <Note>Income, wages and prizes scale by division; the wage spread is moderated so mid-table budgets stay predictable.</Note>
     </Panel>
     <Panel title="Transaction ledger">
       {!game.ledger.length?<Note>No transactions yet.</Note>:[...game.ledger].reverse().slice(0,80).map((e,i)=><Line key={i} label={`S${e.season} R${e.round} · ${e.description}`} value={money(e.amount)}/>)}
@@ -121,7 +125,8 @@ export function GroundPanel() {
     {next&&<Panel title={`Next: ${next.label}`}>
       <Text style={s.text}>{next.effect}</Text>
       <Line label="Cost" value={money(progressionCost(game.progressIndex+1))}/>
-      <Button title="Build next development" disabled={game.cash<progressionCost(game.progressIndex+1)} onPress={()=>act(advanceProgression)} id="upgrade-ground"/>
+      <Button title="Build next development" disabled={game.cash<0||game.cash<progressionCost(game.progressIndex+1)} onPress={()=>act(advanceProgression)} id="upgrade-ground"/>
+      {game.cash<0&&<Note>The board has frozen development spending until the balance is positive.</Note>}
     </Panel>}
     <Panel title="Development path">
       {PROGRESSION.map((p,i)=><View style={s.separator} key={p.id}>

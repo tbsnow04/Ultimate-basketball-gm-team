@@ -1,4 +1,4 @@
-
+# Historical pre-tuning capture. Current seeded results are in verification.md.
 > @workspace/grassroots-fc@0.0.0 debug:seasons /home/runner/workspace/artifacts/grassroots-fc
 > tsx tests/diagnostics.ts --save
 

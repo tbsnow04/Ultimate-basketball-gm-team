@@ -28,7 +28,7 @@ A local-first football management prototype for web, iOS and Android, built with
 - The stadium must be represented by one grey placeholder box.
 - Preserve AI club identities and real 18-player squads, using the same simulator as the player's fixtures. All three divisions must be simulated.
 - Young players develop toward hidden potential, peak around 27–30, decline afterwards and can retire starting at 35.
-- Target 2.5–3.0 goals per match, with roughly 45% home wins, 25% draws and 30% away wins for equally matched teams.
+- Target 2.6–2.8 goals per match over mixed-strength career simulations, with roughly 45% home wins, 25% draws and 30% away wins for equally matched teams.
 - A 15-OVR mismatch must produce 65–75% strong-team wins and at most 15% losses with balanced venues.
 - A mid-table, unchanged club should approximately break even. Starting cash is £80,000.
 - Keep the 10-season debug simulation isolated from the user's career. It must report actual metrics, not hardcoded results.
@@ -42,8 +42,8 @@ A local-first football management prototype for web, iOS and Android, built with
 - AI clubs use external recruits for vacancies and up to three additional annual signings, including departures after relegation. Existing players are never rerated by recruitment.
 - Anchor AI recruitment to each division's initial quality, not its declining current average. Check both AI-only and all-eight-club averages over 20 seasons.
 - Simulate possessions and individual chances chronologically; derive the score, shots, SOT and possession from them. Preserve structured chance data for a future live screen.
-- Formation and tempo must trade scoring opportunities against defensive exposure; full occupancy plus tier 7 targets +4–6 percentage points of home wins.
-- Wages use a minimum 55 rating per player to prevent ageing into a cost-free squad.
+- Formation and play style must trade scoring opportunities against defensive exposure; full occupancy plus tier 7 targets +4–6 percentage points of home wins.
+- Player purchases and development are blocked while cash is negative. A debt season ends with the most valuable player sold to an AI club for 60% value.
 - Expo v2 saves migrate to the three-division world while preserving original squads, table, cash and career RNG. Old Capacitor/browser prototype save import is not claimed.
 
 ## Persistence and checks
@@ -53,6 +53,6 @@ A local-first football management prototype for web, iOS and Android, built with
 - Serialize writes, validate saves before loading, preserve a validated previous save as backup and never silently replace a broken save.
 - The Debug screen and command use seed `20261202`, no purchases/upgrades and automatic available lineups.
 - Diagnostics include division, final position, income/wages, per-division match counts, top-three AI clubs and all AI club trajectories; mismatch uses 5,000 games with balanced venues.
-- Regression diagnostics also cover nine formation/tempo combinations (2,000 games each), paired stadium samples (20,000 each), and division quality over 20 seasons.
+- Regression diagnostics also cover a 45-cell formation/play-style matrix (4,000 games per cell, 2,000 at each venue), paired stadium samples (20,000 each), and division quality over 20 seasons.
 - Generated exports belong in ignored `generated-artifacts/`, not source history or publishing payloads.
 - Native JavaScript exports do not establish physical-device, signing, native build or store readiness.

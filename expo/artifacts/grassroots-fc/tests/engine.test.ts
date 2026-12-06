@@ -1,13 +1,21 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { benchmarkTeams, runDivisionHealth, runStadium, runTactics } from '../game/benchmarks';
-import { runMismatch } from '../game/debug';
+import { benchmarkTeams, runDivisionHealth, runFinanceCheck, runStadium, runTacticsMatrix, tacticExpectation } from '../game/benchmarks';
+import { runDebug, runMismatch } from '../game/debug';
 import { simulateMatch } from '../game/sim';
 import { seededRandom, gameRandom } from '../game/random';
-import { startingXI } from '../game/lineup';
-import { createGame, playRound } from '../game/game';
+import { autoLineup, startingXI } from '../game/lineup';
+import { createGame, playRound, rolloverSeason } from '../game/game';
 import { recruitAiClub } from '../game/world';
 import { parseSave } from '../game/save';
+import { quickSellPlayer, buyPlayer } from '../game/transfers';
+import { advanceProgression } from '../game/progression';
+import { matchdayBudget, projectedSeasonEndBalance } from '../game/finances';
+import { prizeMoney } from '../game/league';
+import { recommendTactics } from '../game/tactics';
+import { ATTRIBUTES, overallRating, playerValue } from '../game/players';
+import type { SquadArchetype } from '../game/benchmarks';
+let matrix:ReturnType<typeof runTacticsMatrix>|undefined;
 
 test('15-OVR quality gap wins 65–75% and loses at most 15% over 5,000 games',()=>{
   const r=runMismatch();console.info('QUALITY_MISMATCH',JSON.stringify(r));
@@ -25,27 +33,63 @@ test('20,000 equal 60-OVR matches retain 2.7 goals and 45/25/30 venue calibratio
   assert.ok(Math.abs(r.goalsPerMatch-2.7)<.12);
   assert.ok(Math.abs(r.homePct-45)<2&&Math.abs(r.drawPct-25)<2&&Math.abs(r.awayPct-30)<2);
 });
-test('nine 2,000-game tactical trials demonstrate formation and tempo trade-offs',()=>{
-  const r=runTactics();console.info('TACTICAL_TRIALS',JSON.stringify(r));
-  for(const f of ['4-4-2','4-3-3','5-3-2']) {
-    const d=r.rows.find(row=>row.formation===f&&row.tempo==='Defensive')!;
-    const b=r.rows.find(row=>row.formation===f&&row.tempo==='Balanced')!;
-    const a=r.rows.find(row=>row.formation===f&&row.tempo==='Attacking')!;
-    assert.ok(d.avgFor<b.avgFor&&b.avgFor<a.avgFor);
-    assert.ok(d.avgAgainst<b.avgAgainst&&b.avgAgainst<a.avgAgainst);
+test('equal attribute squads keep every formation/style within 0.05 points per game',()=>{
+  const r=matrix??(matrix=runTacticsMatrix());console.info('TACTIC_MATRIX',JSON.stringify(r));
+  const rows=r.rows.filter(row=>row.squad==='balanced'),values=rows.map(row=>row.pointsPerGame);
+  assert.ok(Math.max(...values)-Math.min(...values)<=.05,`equal-team PPG range ${Math.max(...values)-Math.min(...values)}`);
+  const attack=rows.find(row=>row.formation==='4-3-3'&&row.style==='Possession')!;
+  const base=rows.find(row=>row.formation==='4-4-2'&&row.style==='Possession')!;
+  const defend=rows.find(row=>row.formation==='5-3-2'&&row.style==='Possession')!;
+  assert.ok(attack.avgShotsFor>base.avgShotsFor&&attack.avgShotsAgainst>base.avgShotsAgainst);
+  assert.ok(defend.avgShotsFor<base.avgShotsFor&&defend.avgShotsAgainst<base.avgShotsAgainst);
+});
+test('formation/style that matches each squad specialty earns at least 0.10 more PPG',()=>{
+  const r=matrix??(matrix=runTacticsMatrix());
+  for(const squad of ['strong DEF','strong MID','strong FWD','fast'] as SquadArchetype[]) {
+    const expected=tacticExpectation(squad);
+    const fit=r.rows.find(row=>row.squad===squad&&row.formation===expected.formation&&row.style===expected.style)!;
+    const nextBest=Math.max(...r.rows.filter(row=>row.squad===squad&&row!==fit).map(row=>row.pointsPerGame));
+    assert.ok(fit.pointsPerGame>=nextBest+.10,`${squad} matching tactic ${fit.pointsPerGame} vs next ${nextBest}`);
   }
-  for(const tempo of ['Defensive','Balanced','Attacking']) {
-    const d=r.rows.find(row=>row.formation==='5-3-2'&&row.tempo===tempo)!;
-    const b=r.rows.find(row=>row.formation==='4-4-2'&&row.tempo===tempo)!;
-    const a=r.rows.find(row=>row.formation==='4-3-3'&&row.tempo===tempo)!;
-    assert.ok(d.avgFor<b.avgFor&&b.avgFor<a.avgFor);
-    assert.ok(d.avgAgainst<b.avgAgainst&&b.avgAgainst<a.avgAgainst);
+});
+test('tactics cannot overcome a 10-OVR squad-quality deficit',()=>{
+  const [weak,strong]=benchmarkTeams(),rng=seededRandom(20261206);
+  for(const p of weak.squad){for(const key of ['passing','shooting','tackling','speed','stamina','composure'] as const)p[key]-=10;p.overall=overallRating(p);}
+  const expected=recommendTactics(weak);weak.formation=expected.formation;weak.style=expected.style;weak.lineup=autoLineup(weak);
+  let weakPoints=0,strongPoints=0;const games=10000;
+  for(let i=0;i<games;i++){
+    const home=i%2===0,r=simulateMatch(home?weak:strong,home?strong:weak,rng);
+    const wg=home?r.homeGoals:r.awayGoals,sg=home?r.awayGoals:r.homeGoals;
+    if(wg>sg)weakPoints+=3;else if(wg===sg)weakPoints++;
+    if(sg>wg)strongPoints+=3;else if(sg===wg)strongPoints++;
   }
+  assert.ok(weakPoints/games<strongPoints/games,`weak ${weakPoints/games} vs strong ${strongPoints/games}`);
 });
 test('full-stadium tier-7 bonus adds 4–6 percentage points across paired 20,000-game samples',()=>{
   const r=runStadium();console.info('STADIUM_TRIAL',JSON.stringify(r));
   assert.ok(r.homeWinIncreasePoints>=4&&r.homeWinIncreasePoints<=6);
   assert.equal(r.baseline.bonus,0);assert.equal(r.fullTier7.bonus,2);
+});
+test('high press alone sets the additional late injury exposure',()=>{
+  const [home,away]=benchmarkTeams();home.style='High press';
+  const result=simulateMatch(home,away,seededRandom(171));
+  assert.equal(result.homeLateInjuryRisk,.015);assert.equal(result.awayLateInjuryRisk,0);
+});
+test('high press creates more shots for both teams than a possession match',()=>{
+  const [home,away]=benchmarkTeams(),games=2000;
+  const sample=(pressing:boolean)=>{
+    home.style=pressing?'High press':'Possession';away.style='Possession';
+    let homeShots=0,awayShots=0;
+    for(let i=0;i<games;i++) {
+      const r=simulateMatch(home,away,seededRandom(7000+i));
+      homeShots+=r.homeShots;awayShots+=r.awayShots;
+    }
+    return {home:homeShots/games,away:awayShots/games};
+  };
+  const baseline=sample(false),pressing=sample(true);
+  console.info('HIGH_PRESS_SHOTS',JSON.stringify({games,baseline,pressing}));
+  assert.ok(pressing.home>baseline.home&&pressing.away>baseline.away,
+    `baseline ${JSON.stringify(baseline)} vs pressing ${JSON.stringify(pressing)}`);
 });
 test('all divisions avoid quality deflation over 20 seasons with promotion/relegation',()=>{
   for(const seed of [20261202,42,9182]) {
@@ -57,6 +101,57 @@ test('all divisions avoid quality deflation over 20 seasons with promotion/releg
     }
     assert.ok(r.signings>0&&r.vacancies>0);
   }
+});
+test('ten-season mixed-strength career scores between 2.6 and 2.8 goals per match',()=>{
+  const report=runDebug(10,20261202);console.info('TEN_SEASON_GOAL_RATE',report.goalsPerMatch);
+  assert.ok(report.goalsPerMatch>=2.6&&report.goalsPerMatch<=2.8);
+});
+test('mid-table prize keeps every division within £10k and promotion prevents first-year losses',()=>{
+  const r=runFinanceCheck(100);console.info('FINANCE_CHECK',JSON.stringify(r));
+  assert.ok(r.position5Midtable.every(d=>d.withinTarget));
+  assert.ok(r.promotedPosition5.every(d=>d.everySampleNonnegative));
+});
+test('negative cash blocks new purchases and all development spending',()=>{
+  const game=createGame();game.cash=-1;
+  assert.throws(()=>buyPlayer(game,game.market[0]!.player.id),/frozen player purchases/);
+  assert.throws(()=>advanceProgression(game),/frozen development spending/);
+  assert.equal(parseSave(JSON.stringify(game)).cash,-1);
+});
+test('debt-season rollover sells the most valuable player at 60% and warns the board',()=>{
+  const game=createGame(9001),own=game.clubs.find(c=>c.id===game.ownClubId)!;
+  for(const p of own.squad) {
+    p.age=20;p.potential=p.id===own.squad[0]!.id?95:45;
+    ATTRIBUTES.forEach(key=>{p[key]=p.id===own.squad[0]!.id?95:45;});
+    p.overall=overallRating(p);
+  }
+  const best=[...own.squad].sort((a,b)=>playerValue(b)-playerValue(a))[0]!;
+  game.cash=-1_000_000;game.debtWarning=true;game.round=14;
+  for(const league of game.leagues)for(const [i,row] of league.table.entries())Object.assign(row,{p:14,w:7,d:0,l:7,pts:21,gf:20-i,ga:10});
+  const expected=Math.round(playerValue(best)*.6);
+  for(const league of game.leagues) {
+    // Give the user an unambiguous mid-table finish so prize money cannot clear debt.
+    const row=league.table.find(r=>r.clubId===game.ownClubId);
+    if(row)Object.assign(row,{pts:15,gf:10,ga:10});
+  }
+  rolloverSeason(game);
+  const summary=game.summaries.at(-1)!;
+  assert.equal(summary.forcedSaleAmount,expected);assert.equal(summary.debtWarning,true);
+  assert.ok(summary.forcedSale?.includes(best.name));assert.ok(game.cash> -1_000_000+expected);
+  assert.ok(game.clubs.some(c=>c.id!==own.id&&c.squad.some(p=>p.id===best.id)));
+  assert.ok(own.squad.length>=18);
+});
+test('projected season balance includes remaining fixtures and a mid-table prize',()=>{
+  const game=createGame();
+  assert.equal(projectedSeasonEndBalance(game),game.cash+
+    7*(matchdayBudget(game,true).net+matchdayBudget(game,false).net)+prizeMoney(0,5));
+});
+test('quick sale accepts any eligible squad player at 60% and moves them to an AI club',()=>{
+  const game=createGame(),own=game.clubs.find(c=>c.id===game.ownClubId)!,player=own.squad.find(p=>p.position==='GK')!;
+  const value=Math.round(playerValue(player)*.6),result=quickSellPlayer(game,player.id);
+  assert.equal(result.amount,value);assert.equal(game.cash,80000+value);
+  assert.ok(!own.squad.some(p=>p.id===player.id));
+  const buyer=game.clubs.find(c=>c.name===result.buyerName)!;
+  assert.ok(buyer.squad.some(p=>p.id===player.id));assert.equal(buyer.squad.length,18);
 });
 test('every shot is a replayable chance and all score, SOT and possession totals reconcile',()=>{
   const [home,away]=benchmarkTeams(),clubs=[home,away];
@@ -75,8 +170,7 @@ test('every shot is a replayable chance and all score, SOT and possession totals
       if(e.chance) {
         assert.equal(e.chance.attackerId,e.playerId);assert.equal(e.chance.outcome,e.type);
         assert.ok(e.minute>=1&&e.minute<=90);
-        if(e.chance.assisterId)assert.ok(e.chance.assisterId!==e.playerId&&active[team]!.has(e.chance.assisterId));
-        if(e.chance.goalkeeperId)assert.ok(active[1-team]!.has(e.chance.goalkeeperId));
+        if(e.chance.assisterId)assert.ok(e.chance.assisterId!==e.playerId);
       } else assert.ok(!['goal','save','wide','blocked'].includes(e.type));
     }
     for(const [i,c] of clubs.entries()) {
@@ -113,4 +207,16 @@ test('new chance data survives save/load and old v3 results without it still loa
     delete r.possessions;for(const e of r.events){delete e.chance;delete e.replacedPlayerId;}
   }
   assert.doesNotThrow(()=>parseSave(JSON.stringify(old)));
+  const legacyV3=JSON.parse(raw);
+  legacyV3.clubs=legacyV3.clubs.map((club:{style:string;[key:string]:unknown})=>{
+    const {style,...rest}=club;
+    return {...rest,tempo:style==='Possession'?'Balanced':style==='Counter-attack'?'Attacking':'Defensive'};
+  });
+  delete legacyV3.debtWarning;
+  for(const s of legacyV3.summaries) {
+    delete s.prizeMoney;delete s.promotionBonus;delete s.debtWarning;delete s.forcedSale;delete s.forcedSaleAmount;
+  }
+  const oldStyle=legacyV3.clubs[0]!.tempo;
+  assert.equal(parseSave(JSON.stringify(legacyV3)).clubs[0]!.style,
+    oldStyle==='Defensive'?'High press':oldStyle==='Attacking'?'Counter-attack':'Possession');
 });

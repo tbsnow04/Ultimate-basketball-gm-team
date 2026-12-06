@@ -22,6 +22,11 @@ export default function GameScreen() {
       {ready&&<ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.navigation} contentContainerStyle={styles.navContent}>
         {sections.map(name=><Button key={name} title={name} secondary={section!==name} id={`nav-${name.toLowerCase()}`} onPress={()=>setSection(name)}/>)}
       </ScrollView>}
+      {ready&&game&&(game.cash<0||game.debtWarning)&&<View style={styles.debtNotice} accessibilityRole="alert">
+        <Text style={styles.debtText}>{game.cash<0
+          ?`Board warning: club is ${money(Math.abs(game.cash))} in debt. Player purchases and development are frozen until cash is positive.`
+          :'Board warning: the club fell below £0 this season. Purchases and development are available again while cash is positive.'}</Text>
+      </View>}
       <ScrollView key={section} style={styles.content} contentContainerStyle={styles.contentInner}>
         {!!error&&<Panel title={ready?'Action needs attention':'Could not load your game'}>
           <Text style={[s.text,{color:colors.light.destructive}]}>{error}</Text>
@@ -63,6 +68,8 @@ const styles=StyleSheet.create({
   title:{fontSize:26,fontWeight:'700',color:colors.light.foreground},
   navigation:{flexGrow:0,maxHeight:64,borderBottomWidth:1,borderColor:colors.light.border},
   navContent:{paddingHorizontal:20,paddingBottom:12,gap:7},
+  debtNotice:{marginHorizontal:16,marginTop:8,padding:12,borderRadius:6,backgroundColor:colors.light.warning},
+  debtText:{color:colors.light.warningForeground,fontSize:14,fontWeight:'600'},
   content:{flex:1},contentInner:{padding:16,gap:14,paddingBottom:32},
   footer:{paddingVertical:16,gap:12},
 });

@@ -43,7 +43,7 @@ test('season income and wage totals reconcile with cash and division match count
   let cash=80000;
   for(const row of report.rows) {
     assert.equal(row.totalIncome-row.totalWages,row.operatingNet);
-    cash+=row.operatingNet;assert.equal(row.cash,cash);
+    cash+=row.operatingNet+row.prizeMoney+row.promotionBonus+row.forcedSaleAmount;assert.equal(row.cash,cash);
     assert.deepEqual(row.divisionStats.map(d=>d.games),[56,56,56]);assert.equal(row.games,168);
     assert.equal(row.aiClubs.length,23);assert.equal(row.topAiClubs.length,3);
     assert.ok(row.topAiClubs.every(c=>c.division===row.division&&c.clubId!=='club-0'));
@@ -62,7 +62,9 @@ test('midseason v2 save migration preserves career data and catches up only adde
   const active=divisionState(fresh);
   const legacy:LegacyGameState={
     ...rest,version:2,
-    clubs:fresh.clubs.filter(c=>c.division===fresh.division).map(({division,...club})=>club),
+    clubs:fresh.clubs.filter(c=>c.division===fresh.division).map(({division,style,...club})=>({
+      ...club,tempo:style==='Possession'?'Balanced':style==='Counter-attack'?'Attacking':'Defensive',
+    })),
     table:active.table,schedule:active.schedule,
     totals:{...active.totals,operatingNet:fresh.totals.operatingNet},
     summaries:[],
@@ -70,7 +72,9 @@ test('midseason v2 save migration preserves career data and catches up only adde
   const raw=JSON.stringify(legacy),upgraded=parseSave(raw);
   assert.equal(upgraded.version,3);assert.equal(upgraded.clubs.length,24);
   assert.equal(upgraded.cash,legacy.cash);assert.equal(upgraded.round,4);assert.equal(upgraded.rng,legacy.rng);
-  assert.deepEqual(upgraded.clubs.slice(0,8).map(({division,...c})=>c),legacy.clubs);
+  assert.deepEqual(upgraded.clubs.slice(0,8).map(({division,style,...c})=>({
+    ...c,tempo:style==='Possession'?'Balanced':style==='Counter-attack'?'Attacking':'Defensive',
+  })),legacy.clubs);
   assert.deepEqual(divisionState(upgraded).table,legacy.table);
   assert.equal(upgraded.totals.games,48);assert.ok(upgraded.leagues.every(l=>l.totals.games===16));
   const copy=parseSave(JSON.stringify(upgraded));playRound(upgraded);playRound(copy);

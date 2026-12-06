@@ -5,7 +5,7 @@ const colors={
     card:'#ffffff',cardForeground:'#202923',primary:'#24583c',primaryForeground:'#ffffff',
     secondary:'#ebeee8',secondaryForeground:'#263c2e',muted:'#eff1ed',mutedForeground:'#637066',
     accent:'#e6eee5',accentForeground:'#24583c',destructive:'#a02f2f',destructiveForeground:'#ffffff',
-    border:'#d7ddd4',input:'#d7ddd4',placeholder:'#c6cac5',
+    border:'#d7ddd4',input:'#d7ddd4',placeholder:'#c6cac5',warning:'#a02f2f',warningForeground:'#ffffff',
   },
   radius:4,
 };

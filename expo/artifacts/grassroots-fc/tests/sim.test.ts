@@ -3,8 +3,7 @@ import assert from 'node:assert/strict';
 import { createGame, ownClub, playRound } from '../game/game';
 import { seededRandom } from '../game/random';
 import { simulateMatch } from '../game/sim';
-import { autoLineup } from '../game/lineup';
-import type { Club } from '../game/types';
+import { benchmarkTeams } from '../game/benchmarks';
 
 test('simulation is deterministic, produces valid statistics and does not mutate clubs',()=>{
   const game=createGame(),a=game.clubs[0]!,b=game.clubs[1]!,before=JSON.stringify(game);
@@ -17,9 +16,7 @@ test('simulation is deterministic, produces valid statistics and does not mutate
 });
 
 test('20,000 evenly matched games meet scoring and home/draw/away targets',()=>{
-  const game=createGame(),home=ownClub(game);
-  const away:Club=JSON.parse(JSON.stringify(home));away.id='equal-away';away.name='Equal Away';
-  away.squad.forEach(p=>{p.id+=10000;});away.lineup=autoLineup(away);
+  const [home,away]=benchmarkTeams();
   const rng=seededRandom(9182),n=20000;
   let goals=0,homeWins=0,draws=0,awayWins=0;
   for(let i=0;i<n;i++) {

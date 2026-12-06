@@ -1,4 +1,4 @@
-
+# Historical pre-tuning capture. Current test summary and measured results are in verification.md.
 > @workspace/grassroots-fc@0.0.0 test /home/runner/workspace/artifacts/grassroots-fc
 > tsx --test tests/*.test.ts
 

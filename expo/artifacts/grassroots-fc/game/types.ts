@@ -1,20 +1,21 @@
 export type Position = 'GK' | 'DEF' | 'MID' | 'FWD';
 export type Formation = '4-4-2' | '4-3-3' | '5-3-2';
-export type Tempo = 'Defensive' | 'Balanced' | 'Attacking';
+export type PlayStyle = 'Possession' | 'Counter-attack' | 'High press';
+export type LegacyTempo = 'Defensive' | 'Balanced' | 'Attacking';
 export type Attributes = Record<'passing' | 'shooting' | 'tackling' | 'speed' | 'stamina' | 'composure', number>;
 export interface Player extends Attributes {
   id: number; name: string; position: Position; subPosition: string; age: number;
   overall: number; potential: number; injury: number; ban: number; history: number[];
 }
 export interface Club {
-  id: string; name: string; squad: Player[]; formation: Formation; tempo: Tempo;
+  id: string; name: string; squad: Player[]; formation: Formation; style: PlayStyle;
   lineup: (number | null)[]; fanInterest: number; division: number;
 }
 export interface TableRow {
   clubId: string; p: number; w: number; d: number; l: number; gf: number; ga: number; pts: number;
 }
 export interface Fixture { homeId: string; awayId: string }
-export type ChanceType='open_play'|'through_ball'|'cross'|'set_piece';
+export type ChanceType='open_play'|'through_ball'|'cross'|'set_piece'|'counter_attack'|'pressing_turnover';
 export interface ChanceData {
   attackerId:number; assisterId?:number; goalkeeperId?:number;
   type:ChanceType; outcome:'goal'|'save'|'wide'|'blocked';
@@ -34,6 +35,7 @@ export interface MatchResult extends Fixture {
   homeFouls: number; awayFouls: number; events: MatchEvent[];
   homePlayers: PlayerMatchStats[]; awayPlayers: PlayerMatchStats[];
   possessions?:{home:number;away:number};
+  homeLateInjuryRisk?:number;awayLateInjuryRisk?:number;
 }
 export interface LedgerEntry { season: number; round: number; description: string; amount: number }
 export interface MarketPlayer { player: Player; price: number }
@@ -46,7 +48,7 @@ export interface SeasonSummary {
   totalIncome: number; totalWages: number; topAiClubs: AiClubSnapshot[];
   divisionStats: { division: number; games: number; goals: number }[];
   aiClubs: AiClubSnapshot[];
-  clubOverall?:number;
+  clubOverall?:number;prizeMoney:number;promotionBonus:number;debtWarning:boolean;forcedSale:string|null;forcedSaleAmount:number;
 }
 export interface AiClubSnapshot { clubId: string; name: string; division: number; overall: number }
 export interface MatchTotals { goals: number; games: number; homeWins: number; draws: number; awayWins: number }
@@ -60,10 +62,12 @@ export interface GameState {
   summaries: SeasonSummary[]; totals: SeasonTotals;
   aiQualityTargets?:number[];
   aiTransfers?:{season:number;clubId:string;playerId:number;replacedId?:number;reason:'vacancy'|'signing'}[];
+  debtWarning?:boolean;
 }
 export type LegacyGameState = Omit<GameState,'version'|'leagues'|'clubs'|'totals'|'summaries'> & {
-  version: 2; clubs: Omit<Club,'division'>[]; table: TableRow[]; schedule: Fixture[][];
+  version: 2; clubs: (Omit<Club,'division'|'style'> & {tempo:LegacyTempo})[];
+  table: TableRow[]; schedule: Fixture[][];
   totals: Omit<SeasonTotals,'totalIncome'|'totalWages'>;
-  summaries: Omit<SeasonSummary,'totalIncome'|'totalWages'|'topAiClubs'|'divisionStats'|'aiClubs'>[];
+  summaries: Omit<SeasonSummary,'totalIncome'|'totalWages'|'topAiClubs'|'divisionStats'|'aiClubs'|'prizeMoney'|'promotionBonus'|'debtWarning'|'forcedSale'|'forcedSaleAmount'>[];
 };
 export type Random = () => number;

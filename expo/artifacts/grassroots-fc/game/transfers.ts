@@ -18,9 +18,33 @@ export function buyPlayer(game:GameState,id:number):void {
   const item=game.market.find(p=>p.player.id===id),club=game.clubs.find(c=>c.id===game.ownClubId)!;
   if(!item) throw new Error('This player is no longer available.');
   if(club.squad.length>=MAX_SQUAD_SIZE) throw new Error('The squad is full (20 players).');
+  if(game.cash<0) throw new Error('The board has frozen player purchases while the club is in debt.');
   if(game.cash<item.price) throw new Error('Not enough cash to sign this player.');
   game.cash-=item.price; club.squad.push(item.player); game.market=game.market.filter(p=>p!==item);
   game.ledger.push({season:game.season,round:game.round+1,description:`Signed ${item.player.name}`,amount:-item.price});
+}
+export function transferPlayerToAi(game:GameState,playerId:number,cause:'quick'|'board'): {buyerName:string;amount:number;playerName:string} {
+  const own=game.clubs.find(c=>c.id===game.ownClubId)!;
+  const player=own.squad.find(p=>p.id===playerId);
+  if(!player)throw new Error('This player is no longer at your club.');
+  const buyer=game.clubs.filter(c=>c.id!==own.id&&c.division===own.division)
+    .sort((a,b)=>a.squad.reduce((s,p)=>s+p.overall,0)-b.squad.reduce((s,p)=>s+p.overall,0)||a.id.localeCompare(b.id))[0]
+    ??game.clubs.find(c=>c.id!==own.id)!;
+  const replaced=buyer.squad.filter(p=>p.position===player.position).sort((a,b)=>a.overall-b.overall)[0];
+  if(!replaced)throw new Error(`${buyer.name} has no replaceable player in this position.`);
+  const amount=Math.round(playerValue(player)*.6),playerName=player.name;
+  buyer.squad=buyer.squad.filter(p=>p.id!==replaced.id);buyer.squad.push(player);buyer.lineup=[];
+  own.squad=own.squad.filter(p=>p.id!==player.id);own.lineup=own.lineup.map(slot=>slot===playerId?null:slot);
+  game.market.push({player:replaced,price:playerValue(replaced)});
+  game.cash+=amount;
+  game.ledger.push({season:game.season,round:game.round+1,description:`${cause==='board'?'Board forced sale':'Quick sale'}: ${player.name} to ${buyer.name} (60% value)`,amount});
+  return {buyerName:buyer.name,amount,playerName};
+}
+export function quickSellPlayer(game:GameState,id:number):{buyerName:string;amount:number} {
+  const club=game.clubs.find(c=>c.id===game.ownClubId)!;
+  if(club.squad.length<=11)throw new Error('Keep eleven players available for a match.');
+  const result=transferPlayerToAi(game,id,'quick');
+  return {buyerName:result.buyerName,amount:result.amount};
 }
 export function listPlayer(game:GameState,id:number,rng:Random):void {
   const player=game.clubs.find(c=>c.id===game.ownClubId)!.squad.find(p=>p.id===id);

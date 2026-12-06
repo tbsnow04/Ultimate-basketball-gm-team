@@ -6,8 +6,9 @@ import { assignSlot, autoLineup, available, FORMATIONS, startingXI } from '@/gam
 import { ATTRIBUTES, playerValue } from '@/game/players';
 import { hasFacility } from '@/game/progression';
 import { gameRandom } from '@/game/random';
-import { acceptOffer, buyPlayer, canSell, listPlayer, withdrawListing } from '@/game/transfers';
-import type { Formation, Tempo } from '@/game/types';
+import { acceptOffer, buyPlayer, canSell, listPlayer, quickSellPlayer, withdrawListing } from '@/game/transfers';
+import type { Formation, PlayStyle } from '@/game/types';
+import { recommendTactics } from '@/game/tactics';
 import { Button, Line, money, Note, Panel, s } from './UI';
 export function SquadPanel() {
   const {game,act}=useGame();const [expanded,setExpanded]=useState<number|null>(null);
@@ -20,6 +21,8 @@ export function SquadPanel() {
       <Note>Age {p.age} · {starters.includes(p.id)?'Starting XI':'Reserve'}{p.injury?` · Injured: ${p.injury} match(es)`:''}{p.ban?` · Suspended: ${p.ban} match`:''}</Note>
       <View style={s.row}>
         <Button title={expanded===p.id?'Hide details':'Details'} secondary onPress={()=>setExpanded(expanded===p.id?null:p.id)}/>
+        <Button title={`Quick sell · ${money(Math.round(playerValue(p)*.6))}`} secondary disabled={club.squad.length<=11}
+          onPress={()=>act(g=>quickSellPlayer(g,p.id))} id={`quick-sell-${p.id}`}/>
         {!game.listings.some(l=>l.playerId===p.id)&&<Button title="Transfer list" secondary disabled={!canSell(game,p)} onPress={()=>act(g=>listPlayer(g,p.id,gameRandom(g)))} id={`list-${p.id}`}/>}
       </View>
       {expanded===p.id&&<>
@@ -36,10 +39,19 @@ export function TacticsPanel() {
   if(!game) return null;
   const club=ownClub(game),slots=club.lineup.length===11?club.lineup:autoLineup(club);
   return <>
-    <Panel title="Formation & approach">
+    <Panel title="Formation & style">
       <View style={s.row}>{(Object.keys(FORMATIONS) as Formation[]).map(f=><Button key={f} title={`${club.formation===f?'Selected: ':''}${f}`} secondary={club.formation!==f} onPress={()=>{act(g=>{const c=ownClub(g);c.formation=f;c.lineup=autoLineup(c);});setSelectedSlot(null);}} id={`formation-${f}`}/>)}</View>
-      <View style={s.row}>{(['Defensive','Balanced','Attacking'] as Tempo[]).map(t=><Button key={t} title={t} secondary={club.tempo!==t} onPress={()=>act(g=>{ownClub(g).tempo=t;})} id={`tempo-${t}`}/>)}</View>
-      <Note>Defensive lowers chances at both ends; Attacking increases them. Formations change which players contribute to team strength.</Note>
+      <Note>4-3-3 rewards strong forwards · 5-3-2 rewards strong defenders · 4-4-2 suits strong midfield or a balanced squad.</Note>
+      <Note>Squad fit: {recommendTactics(club).formation} · {recommendTactics(club).style}.</Note>
+      {([
+        ['Possession','Rewards passing and composure; control the ball for fewer, better chances and restrict the opponent.'],
+        ['Counter-attack','Rewards speed and shooting; concede some possession for more dangerous breaks.'],
+        ['High press','Rewards stamina and tackling; creates chances at both ends and raises late-match injury risk.'],
+      ] as [PlayStyle,string][]).map(([style,description])=><View key={style} style={s.separator}>
+        <Button title={`${club.style===style?'Selected: ':''}${style}`} secondary={club.style!==style}
+          onPress={()=>act(g=>{ownClub(g).style=style;})} id={`style-${style.toLowerCase().replaceAll(' ','-')}`}/>
+        <Note>{description}</Note>
+      </View>)}
       <Button title="Pick best available XI" secondary onPress={()=>act(g=>{const c=ownClub(g);c.lineup=autoLineup(c);})}/>
     </Panel>
     <Panel title="Starting lineup">

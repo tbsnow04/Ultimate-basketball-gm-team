@@ -1,23 +1,16 @@
 import type { ChanceType, Club, MatchEvent, MatchResult, Player, PlayerMatchStats, Random } from './types';
 import { choose, clamp, integer } from './random';
 import { available, startingXI } from './lineup';
+import { tacticalProfile } from './tactics';
 
 // Formation changes chance creation AND defensive exposure, not a team's stored OVR.
-const SHAPE = {
-  '4-4-2': { attack:1, exposure:1 },
-  '4-3-3': { attack:1.15, exposure:1.10 },
-  '5-3-2': { attack:.83, exposure:.86 },
-};
-const PACE = {
-  Balanced: { attack:1, exposure:1 },
-  Attacking: { attack:1.23, exposure:1.10 },
-  Defensive: { attack:.80, exposure:.90 },
-};
 const CHANCE:Record<ChanceType,{weight:number;conversion:number}> = {
-  open_play:{weight:55,conversion:1},
+  open_play:{weight:52,conversion:1},
   through_ball:{weight:20,conversion:1.32},
-  cross:{weight:20,conversion:.80},
+  cross:{weight:18,conversion:.80},
   set_piece:{weight:5,conversion:.52},
+  counter_attack:{weight:5,conversion:1.18},
+  pressing_turnover:{weight:5,conversion:.92},
 };
 function weighted<T>(rng:Random,items:readonly T[],weight:(item:T)=>number):T {
   let roll=rng()*items.reduce((s,item)=>s+weight(item),0);
@@ -34,6 +27,38 @@ function units(players:Player[]) {
     keeper:gk,
   };
 }
+function tacticsFor(club:Club,other:Club,profile:ReturnType<typeof tacticalProfile>,opponentProfile:ReturnType<typeof tacticalProfile>) {
+  const roleFit=club.formation==='4-3-3'?profile.formation.fwd-profile.formation.mean:
+    club.formation==='5-3-2'?profile.formation.def-profile.formation.mean:
+    profile.formation.mid-profile.formation.mean;
+  const defensiveFit=other.formation==='5-3-2'?opponentProfile.formation.def-opponentProfile.formation.mean:
+    other.formation==='4-4-2'?opponentProfile.formation.mid-opponentProfile.formation.mean:
+    opponentProfile.formation.def-opponentProfile.formation.mean;
+  const formationSpecialty=club.formation==='4-3-3'?profile.style.counter*.14:0;
+  const shapeAttack=club.formation==='4-3-3'?.015:club.formation==='5-3-2'?-.015:0;
+  const shapeExposure=other.formation==='4-3-3'?-.015:other.formation==='5-3-2'?.015:0;
+  const shapeChanceMultiplier=Math.exp(shapeAttack-shapeExposure);
+  const formationBonus=Math.exp(clamp(roleFit*.01+formationSpecialty,-.25,.25)-
+    clamp(defensiveFit*.008,-.25,.25));
+  const styleFit=club.style==='Possession'?profile.style.possession:
+    club.style==='Counter-attack'?profile.style.counter:profile.style.press;
+  const opponentStyleFit=other.style==='Possession'?opponentProfile.style.possession:
+    other.style==='Counter-attack'?opponentProfile.style.counter:opponentProfile.style.press;
+  const controlled=club.style==='Possession',counter=club.style==='Counter-attack',pressing=club.style==='High press';
+  const chanceRate=controlled?.94:counter?.90:pressing?1:1;
+  const pressesAgainst=other.style==='High press'?1.08:1;
+  const styleOpportunity=Math.exp(clamp(styleFit*(counter?.015:.01),-.25,.25))*
+    (pressing?Math.exp(clamp(-opponentStyleFit*.002,-.05,.05)):1);
+  const conversionFit=controlled?1.05*Math.exp(clamp(styleFit*.012,-.22,.22)):
+    counter?1.10*Math.exp(clamp(styleFit*.035,-.35,.35)):
+    pressing?1.08*Math.exp(clamp(styleFit*.02,-.25,.25)):1;
+  const chanceConversion=counter?1.064:pressing?.996:controlled?1.0264:1.032;
+  return {
+    styleFit,controlled,counter,pressing,conversionFit,shapeChanceMultiplier,
+    chanceConversion,
+    impact:formationBonus*chanceRate*pressesAgainst*styleOpportunity,
+  };
+}
 
 /** Chronological possessions -> chances -> shooter/keeper contests -> score.
  * No score is sampled beforehand; shots, SOT and possession are event-derived.
@@ -47,6 +72,7 @@ export function simulateMatch(home:Club,away:Club,rng:Random,homeBonus=0):MatchR
     return s;
   };
   const active=[startingXI(home),startingXI(away)];
+  let profiles=active.map(tacticalProfile);
   active.flat().forEach(p=>stat(p.id));
   const substitutes:{minute:number;team:number;out:Player;incoming:Player}[]=[];
   for(let team=0;team<2;team++) {
@@ -72,40 +98,65 @@ export function simulateMatch(home:Club,away:Club,rng:Random,homeBonus=0):MatchR
       else s.yellow++;
       fouls[team]!++;
       events.push({minute,type:red?'red':'yellow',clubId:clubs[team]!.id,playerId:p.id,text:`${p.name}: ${red?'sent off':'yellow card'}.`});
-      strengths=active.map(units);
+      strengths=active.map(units);profiles=active.map(tacticalProfile);
     }
     for(const sub of substitutes.filter(s=>s.minute===minute)) {
       if(!active[sub.team]!.some(p=>p.id===sub.out.id))continue;
       active[sub.team]=active[sub.team]!.map(p=>p.id===sub.out.id?sub.incoming:p);
       stat(sub.incoming.id);
       events.push({minute,type:'sub',clubId:clubs[sub.team]!.id,playerId:sub.incoming.id,replacedPlayerId:sub.out.id,text:`${sub.incoming.name} replaces ${sub.out.name}.`});
-      strengths=active.map(units);
+      strengths=active.map(units);profiles=active.map(tacticalProfile);
     }
     // Six possession sequences per minute. An attack can fail before a shot.
     // Possession is the observed share of these sequences, never random filler.
-    const control=clamp(.5+(strengths[0]!.attack-strengths[1]!.attack)/240,.25,.75);
+    const styleControl=(club:Club,fit:number)=>club.style==='Possession'?.005+fit*.001:
+      club.style==='Counter-attack'?-.005-fit*.001:fit*.0005;
+    const control=clamp(.5+(strengths[0]!.attack-strengths[1]!.attack)/240+
+      styleControl(home,profiles[0]!.style[home.style==='Possession'?'possession':home.style==='Counter-attack'?'counter':'press'])-
+      styleControl(away,profiles[1]!.style[away.style==='Possession'?'possession':away.style==='Counter-attack'?'counter':'press']),.25,.75);
     for(let sequence=0;sequence<6;sequence++) {
       const team=rng()<control?0:1,opponent=1-team;
       possessions[team]!++;
       const ours=strengths[team]!,theirs=strengths[opponent]!,club=clubs[team]!,other=clubs[opponent]!;
-      const shape=SHAPE[club.formation],pace=PACE[club.tempo];
       const venue=team===0?1.111111:.888889;
       const ground=Math.exp((team===0?1:-1)*clamp(homeBonus,0,2)/26);
-      // Better control yields more opportunities, on top of the unit matchup.
-      const opportunity=clamp(9.55/270*venue*ground*
-        Math.exp(clamp((ours.attack-theirs.defence)/70,-1.3,1.3))*
-        shape.attack*pace.attack*SHAPE[other.formation].exposure*PACE[other.tempo].exposure,0,.40);
+      const profile=profiles[team]!,opponentProfile=profiles[opponent]!;
+      const tactics=tacticsFor(club,other,profile,opponentProfile);
+      const opposingTactics=tacticsFor(other,club,opponentProfile,profile);
+      // Symmetric matchup normalization keeps ordinary league quality gaps from
+      // inflating the total number of attempts while still favouring the better
+      // attacking unit with a larger share of chances.
+      const homeMatchup=Math.exp(clamp(2*(strengths[0]!.attack-strengths[1]!.defence)/70,-1.3,1.3));
+      const awayMatchup=Math.exp(clamp(2*(strengths[1]!.attack-strengths[0]!.defence)/70,-1.3,1.3));
+      const meanMatchup=control*homeMatchup+(1-control)*awayMatchup;
+      const normalizedMatchup=(team===0?homeMatchup:awayMatchup)/meanMatchup;
+      const meanTactics=control*tactics.impact+(1-control)*opposingTactics.impact;
+      const meanShape=control*tactics.shapeChanceMultiplier+(1-control)*opposingTactics.shapeChanceMultiplier;
+      const meanConversion=control*tactics.conversionFit*tactics.chanceConversion+
+        (1-control)*opposingTactics.conversionFit*opposingTactics.chanceConversion;
+      const pressingTransition=home.style==='High press'||away.style==='High press'?1.03:1;
+      const opportunity=clamp(8.75/270*venue*ground*normalizedMatchup*
+        tactics.shapeChanceMultiplier*tactics.impact/meanTactics*pressingTransition,0,.40);
       if(rng()>=opportunity)continue;
       const outfield=active[team]!.filter(p=>p.position!=='GK');
       if(!outfield.length)continue;
-      const shooter=weighted(rng,outfield,p=>Math.pow(.5*p.shooting+.2*p.speed+.3*p.composure,2)*(p.position==='FWD'?3:p.position==='MID'?1.5:.3));
+      const shooter=weighted(rng,outfield,p=>(.5*p.shooting+.2*p.speed+.3*p.composure)*(p.position==='FWD'?2:p.position==='MID'?1.4:.45));
       const helpers=outfield.filter(p=>p.id!==shooter.id);
       const assist=helpers.length&&rng()<.72?weighted(rng,helpers,p=>p.passing*p.composure):undefined;
-      const chanceType=weighted(rng,Object.keys(CHANCE) as ChanceType[],t=>CHANCE[t].weight);
+      const typeWeights:Record<ChanceType,number>=tactics.counter?
+        {open_play:40,through_ball:20,cross:15,set_piece:5,counter_attack:20,pressing_turnover:0}:
+        tactics.pressing?{open_play:47,through_ball:20,cross:18,set_piece:5,counter_attack:0,pressing_turnover:10}:
+        tactics.controlled?{open_play:45,through_ball:30,cross:18,set_piece:7,counter_attack:0,pressing_turnover:0}:
+        {open_play:55,through_ball:20,cross:20,set_piece:5,counter_attack:0,pressing_turnover:0};
+      const chanceType=weighted(rng,Object.keys(CHANCE) as ChanceType[],t=>typeWeights[t]);
       const finish=.65*shooter.shooting+.35*shooter.composure;
       const keeper=theirs.keeper;
       const keeping=keeper?.overall??20;
-      const conversion=clamp(.1414*CHANCE[chanceType].conversion*Math.exp(clamp((finish-keeping)/70,-1.5,1.5)),.015,.75);
+      const conversionFit=tactics.conversionFit;
+      const shooterVsAttackingUnit=finish-ours.attack;
+      const keeperVsDefensiveUnit=keeping-theirs.defence;
+      const conversion=clamp(.1525*CHANCE[chanceType].conversion*conversionFit/(meanConversion*meanShape)*
+        Math.exp(clamp((shooterVsAttackingUnit-keeperVsDefensiveUnit)/70,-1.5,1.5)),.015,.75);
       const roll=rng();
       let outcome:'goal'|'save'|'wide'|'blocked';
       if(roll<conversion)outcome='goal';
@@ -139,6 +190,7 @@ export function simulateMatch(home:Club,away:Club,rng:Random,homeBonus=0):MatchR
     homeShots:shots[0]!,awayShots:shots[1]!,homeSOT:sot[0]!,awaySOT:sot[1]!,
     homePossession:Math.round(possessions[0]!/(possessions[0]!+possessions[1]!)*100),
     possessions:{home:possessions[0]!,away:possessions[1]!},
+    homeLateInjuryRisk:home.style==='High press'?.015:0,awayLateInjuryRisk:away.style==='High press'?.015:0,
     homeCorners:corners[0]!,awayCorners:corners[1]!,homeFouls:fouls[0]!,awayFouls:fouls[1]!,
     events,homePlayers:home.squad.flatMap(p=>stats.has(p.id)?[stats.get(p.id)!]:[]),
     awayPlayers:away.squad.flatMap(p=>stats.has(p.id)?[stats.get(p.id)!]:[]),
