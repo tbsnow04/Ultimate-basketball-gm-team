@@ -1,0 +1,24 @@
+kind = "mobile"
+previewPath = "/"
+title = "Grassroots FC"
+description = "A plain football management simulation for web and phone, with persistent squads, transfers, club progression and reproducible season diagnostics."
+version = "1.0.0"
+id = "artifacts/grassroots-fc"
+router = "expo-domain"
+
+[[services]]
+name = "expo"
+ensurePreviewReachable = "/status"
+paths = [ "/" ]
+localPort = 19045
+
+[services.development]
+run = "pnpm --filter @workspace/grassroots-fc run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/grassroots-fc", "run", "build" ]
+run = [ "pnpm", "--filter", "@workspace/grassroots-fc", "run", "serve" ]
+
+[services.env]
+PORT = "19045"
+BASE_PATH = "/"

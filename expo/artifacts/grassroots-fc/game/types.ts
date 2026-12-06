@@ -1,0 +1,58 @@
+export type Position = 'GK' | 'DEF' | 'MID' | 'FWD';
+export type Formation = '4-4-2' | '4-3-3' | '5-3-2';
+export type Tempo = 'Defensive' | 'Balanced' | 'Attacking';
+export type Attributes = Record<'passing' | 'shooting' | 'tackling' | 'speed' | 'stamina' | 'composure', number>;
+export interface Player extends Attributes {
+  id: number; name: string; position: Position; subPosition: string; age: number;
+  overall: number; potential: number; injury: number; ban: number; history: number[];
+}
+export interface Club {
+  id: string; name: string; squad: Player[]; formation: Formation; tempo: Tempo;
+  lineup: (number | null)[]; fanInterest: number; division: number;
+}
+export interface TableRow {
+  clubId: string; p: number; w: number; d: number; l: number; gf: number; ga: number; pts: number;
+}
+export interface Fixture { homeId: string; awayId: string }
+export interface MatchEvent {
+  minute: number; type: 'goal' | 'yellow' | 'red' | 'sub' | 'save' | 'wide' | 'blocked';
+  clubId: string; playerId: number; text: string; assistId?: number;
+}
+export interface PlayerMatchStats {
+  playerId: number; goals: number; assists: number; yellow: number; red: boolean; rating: number;
+}
+export interface MatchResult extends Fixture {
+  homeGoals: number; awayGoals: number; homeShots: number; awayShots: number;
+  homeSOT: number; awaySOT: number; homePossession: number; homeCorners: number; awayCorners: number;
+  homeFouls: number; awayFouls: number; events: MatchEvent[];
+  homePlayers: PlayerMatchStats[]; awayPlayers: PlayerMatchStats[];
+}
+export interface LedgerEntry { season: number; round: number; description: string; amount: number }
+export interface MarketPlayer { player: Player; price: number }
+export interface Offer { id: number; clubId: string; amount: number }
+export interface Listing { playerId: number; offers: Offer[]; maxOffers: number }
+export interface SeasonSummary {
+  season: number; division: number; position: number; cash: number; averageAge: number;
+  goals: number; games: number; homeWins: number; draws: number; awayWins: number;
+  retired: number; operatingNet: number; outcome: string;
+  totalIncome: number; totalWages: number; topAiClubs: AiClubSnapshot[];
+  divisionStats: { division: number; games: number; goals: number }[];
+  aiClubs: AiClubSnapshot[];
+}
+export interface AiClubSnapshot { clubId: string; name: string; division: number; overall: number }
+export interface MatchTotals { goals: number; games: number; homeWins: number; draws: number; awayWins: number }
+export interface SeasonTotals extends MatchTotals { operatingNet: number; totalIncome: number; totalWages: number }
+export interface DivisionState { division: number; table: TableRow[]; schedule: Fixture[][]; totals: MatchTotals }
+export interface GameState {
+  version: 3; rng: number; nextId: number; ownClubId: string; clubs: Club[];
+  season: number; round: number; division: number; cash: number; progressIndex: number;
+  leagues: DivisionState[]; market: MarketPlayer[]; listings: Listing[];
+  ledger: LedgerEntry[]; lastMatch: MatchResult | null; lastRound: MatchResult[];
+  summaries: SeasonSummary[]; totals: SeasonTotals;
+}
+export type LegacyGameState = Omit<GameState,'version'|'leagues'|'clubs'|'totals'|'summaries'> & {
+  version: 2; clubs: Omit<Club,'division'>[]; table: TableRow[]; schedule: Fixture[][];
+  totals: Omit<SeasonTotals,'totalIncome'|'totalWages'>;
+  summaries: Omit<SeasonSummary,'totalIncome'|'totalWages'|'topAiClubs'|'divisionStats'|'aiClubs'>[];
+};
+export type Random = () => number;

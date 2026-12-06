@@ -1,0 +1,58 @@
+import type { GameState, Player, Position, Random } from './types';
+import { choose, integer } from './random';
+import { createPlayer, playerValue } from './players';
+export const MAX_SQUAD_SIZE=20;
+const minimum:Record<Position,number>={GK:2,DEF:5,MID:4,FWD:3};
+export function canSell(game:GameState,player:Player):boolean {
+  const club=game.clubs.find(c=>c.id===game.ownClubId)!;
+  return club.squad.length>15&&club.squad.filter(p=>p.position===player.position).length>minimum[player.position];
+}
+export function refreshMarket(game:GameState,rng:Random):void {
+  game.market=game.market.slice(0,3);
+  while(game.market.length<6) {
+    const player=createPlayer(rng,game.nextId++,choose(rng,['GK','DEF','DEF','MID','MID','FWD'] as const));
+    game.market.push({player,price:Math.round(playerValue(player)*(.9+rng()*.35)/500)*500});
+  }
+}
+export function buyPlayer(game:GameState,id:number):void {
+  const item=game.market.find(p=>p.player.id===id),club=game.clubs.find(c=>c.id===game.ownClubId)!;
+  if(!item) throw new Error('This player is no longer available.');
+  if(club.squad.length>=MAX_SQUAD_SIZE) throw new Error('The squad is full (20 players).');
+  if(game.cash<item.price) throw new Error('Not enough cash to sign this player.');
+  game.cash-=item.price; club.squad.push(item.player); game.market=game.market.filter(p=>p!==item);
+  game.ledger.push({season:game.season,round:game.round+1,description:`Signed ${item.player.name}`,amount:-item.price});
+}
+export function listPlayer(game:GameState,id:number,rng:Random):void {
+  const player=game.clubs.find(c=>c.id===game.ownClubId)!.squad.find(p=>p.id===id);
+  if(!player||!canSell(game,player)) throw new Error('Keep enough players to cover every formation.');
+  if(game.listings.some(l=>l.playerId===id)) throw new Error('Player already listed.');
+  game.listings.push({playerId:id,offers:[],maxOffers:integer(rng,2,5)});
+}
+export function withdrawListing(game:GameState,id:number):void {
+  game.listings=game.listings.filter(l=>l.playerId!==id);
+}
+export function tickOffers(game:GameState,rng:Random):void {
+  const squad=game.clubs.find(c=>c.id===game.ownClubId)!.squad;
+  game.listings.forEach(listing=>{
+    if(listing.offers.length>=listing.maxOffers||rng()>=.55) return;
+    const p=squad.find(p=>p.id===listing.playerId);
+    const buyers=game.clubs.filter(c=>c.id!==game.ownClubId&&!listing.offers.some(o=>o.clubId===c.id));
+    if(p&&buyers.length) listing.offers.push({id:game.nextId++,clubId:choose(rng,buyers).id,amount:Math.round(playerValue(p)*(.45+rng()*.55)/500)*500});
+    listing.offers.sort((a,b)=>b.amount-a.amount);
+  });
+}
+export function acceptOffer(game:GameState,playerId:number,offerId:number):void {
+  const own=game.clubs.find(c=>c.id===game.ownClubId)!, listing=game.listings.find(l=>l.playerId===playerId);
+  const player=own.squad.find(p=>p.id===playerId),offer=listing?.offers.find(o=>o.id===offerId);
+  if(!player||!offer||!canSell(game,player)) throw new Error('This sale is no longer valid.');
+  const buyer=game.clubs.find(c=>c.id===offer.clubId)!;
+  // A buyer keeps an 18-player squad: the purchased player replaces its weakest
+  // player in the same position. Club identity and all other players persist.
+  const replaced=buyer.squad.filter(p=>p.position===player.position).sort((a,b)=>a.overall-b.overall)[0]!;
+  buyer.squad=buyer.squad.filter(p=>p.id!==replaced.id);
+  buyer.squad.push(player); buyer.lineup=[];
+  game.market.push({player:replaced,price:playerValue(replaced)});
+  own.squad=own.squad.filter(p=>p.id!==playerId); own.lineup=own.lineup.map(id=>id===playerId?null:id);
+  game.cash+=offer.amount; withdrawListing(game,playerId);
+  game.ledger.push({season:game.season,round:game.round+1,description:`Sold ${player.name} to ${buyer.name}`,amount:offer.amount});
+}

@@ -1,0 +1,134 @@
+import React, { useState } from 'react';
+import { StyleSheet, Text, View } from 'react-native';
+import { useGame } from '@/context/GameContext';
+import { ownClub, playRound } from '@/game/game';
+import { DIVISIONS, divisionState, sortedTable } from '@/game/league';
+import { matchdayBudget } from '@/game/finances';
+import { averageAge } from '@/game/players';
+import { startingXI, teamStrength } from '@/game/lineup';
+import { advanceProgression, accessCapacity, desiredAttendance, PROGRESSION, progressionCost, stadiumCapacity } from '@/game/progression';
+import { Button, Line, money, Note, Panel, s } from './UI';
+import colors from '@/constants/colors';
+export function ClubPanel() {
+  const {game,act}=useGame();
+  const [details,setDetails]=useState(false);
+  if(!game) return null;
+  const league=divisionState(game);
+  const club=ownClub(game),fixture=league.schedule[game.round]!.find(f=>f.homeId===club.id||f.awayId===club.id)!;
+  const home=fixture.homeId===club.id,opponent=game.clubs.find(c=>c.id===(home?fixture.awayId:fixture.homeId))!;
+  const position=sortedTable(league.table).findIndex(t=>t.clubId===club.id)+1;
+  const last=game.lastMatch,summary=game.summaries.at(-1);
+  return <>
+    {summary&&game.round===0&&<Panel title={`Season ${summary.season} review`}>
+      <Text style={s.text}>{summary.outcome} · Finished {summary.position} in {DIVISIONS[summary.division]!.name}.</Text>
+      <Note>End-of-season cash {money(summary.cash)}. Ages advanced; retirements and youth replacements were processed for every club.</Note>
+    </Panel>}
+    <Panel title="Next match">
+      <Note>{DIVISIONS[game.division]!.name} · Season {game.season} · Round {game.round+1} of 14</Note>
+      <Text style={[s.heading,{fontSize:22}]}>{home?`${club.name} vs ${opponent.name}`:`${opponent.name} vs ${club.name}`}</Text>
+      <Line label="Venue" value={home?'Home · Snowfield Park':'Away'}/>
+      <Line label="Your team / opponent rating" value={`${teamStrength(club).toFixed(0)} / ${teamStrength(opponent).toFixed(0)}`}/>
+      <Line label="Selected players" value={`${startingXI(club).length} / 11`}/>
+      {startingXI(club).length<11&&<Note>Your side is short because of injuries or suspensions. Change formation or recruit cover; unavailable players will not play.</Note>}
+      <Button title="Play next match" id="play-match" onPress={()=>{act(playRound);setDetails(false);}}/>
+      <Note>Simulates all 12 fixtures across three divisions and saves your progress.</Note>
+    </Panel>
+    <Panel title="Club overview">
+      <Line label="League position" value={`${position} / 8`}/>
+      <Line label="Cash" value={money(game.cash)}/>
+      <Line label="Fans" value={`${club.fanInterest.toFixed(0)} / 100`}/>
+      <Line label="Squad / average age" value={`${club.squad.length} players / ${averageAge(club.squad).toFixed(1)}`}/>
+      <Line label="Approach" value={`${club.formation} · ${club.tempo}`}/>
+    </Panel>
+    {last&&<Panel title="Last match">
+      <Text style={s.heading}>{game.clubs.find(c=>c.id===last.homeId)!.name} {last.homeGoals} – {last.awayGoals} {game.clubs.find(c=>c.id===last.awayId)!.name}</Text>
+      <Note>Scores and statistics are always shown home team first.</Note>
+      <Line label="Shots / on target" value={`${last.homeShots} / ${last.homeSOT} — ${last.awayShots} / ${last.awaySOT}`}/>
+      <Line label="Possession" value={`${last.homePossession}% — ${100-last.homePossession}%`}/>
+      <Line label="Corners / fouls" value={`${last.homeCorners} / ${last.homeFouls} — ${last.awayCorners} / ${last.awayFouls}`}/>
+      <Button title={details?'Hide match details':'Show commentary & ratings'} secondary onPress={()=>setDetails(!details)}/>
+      {details&&<>
+        {last.events.map((e,i)=><Text key={i} style={s.text}>{e.minute}′ {e.text}</Text>)}
+        <Text style={s.heading}>Your player ratings</Text>
+        {(last.homeId===club.id?last.homePlayers:last.awayPlayers).map(p=>{
+          const player=game.clubs.flatMap(c=>c.squad).find(x=>x.id===p.playerId);
+          return <Line key={p.playerId} label={`${player?.name??'Former player'} · ${p.goals}G ${p.assists}A${p.red?' · Red':''}${p.yellow?' · Yellow':''}`} value={p.rating.toFixed(1)}/>;
+        })}
+      </>}
+    </Panel>}
+  </>;
+}
+export function LeaguePanel() {
+  const {game}=useGame();const [clubId,setClubId]=useState<string|null>(null);
+  const [selectedDivision,setSelectedDivision]=useState<number|null>(null);
+  if(!game) return null;
+  const division=selectedDivision??game.division,league=divisionState(game,division);
+  const selected=game.clubs.find(c=>c.id===clubId);
+  return <>
+    <Panel title={DIVISIONS[division]!.name}>
+      <View style={s.row}>{DIVISIONS.map((d,i)=><Button key={i} title={d.name} secondary={i!==division} onPress={()=>{setSelectedDivision(i);setClubId(null);}}/>)}</View>
+      <Note>Season {game.season} · {game.round}/14 rounds complete. Sort: points, goal difference, goals scored.</Note>
+      <Text style={s.note}>P = played · GD = goal difference · Pts = points</Text>
+      {sortedTable(league.table).map((row,index)=><View key={row.clubId} style={s.separator}>
+        <View style={s.line}><Text style={[s.text,{flex:1,fontWeight:row.clubId===game.ownClubId?'700':'400'}]}>{index+1}. {game.clubs.find(c=>c.id===row.clubId)!.name}</Text>
+          <Text style={s.value}>{row.p} P · {row.gf-row.ga} GD · {row.pts} Pts</Text></View>
+        <Note>W {row.w} · D {row.d} · L {row.l} · Goals {row.gf}–{row.ga}</Note>
+        <Button title="View squad" secondary id={`view-${row.clubId}`} onPress={()=>setClubId(row.clubId===clubId?null:row.clubId)}/>
+      </View>)}
+      <Note>All three divisions are simulated. Top two and bottom two exchange divisions at each boundary; clubs keep their identities and squads.</Note>
+    </Panel>
+    {selected&&<Panel title={`${selected.name} · squad`}>
+      <Note>{selected.squad.length} players · average age {averageAge(selected.squad).toFixed(1)}</Note>
+      {selected.squad.map(p=><Line key={p.id} label={`${p.name} · ${p.subPosition} · ${p.age}`} value={`${p.overall} OVR${p.injury?' · Injured':''}${p.ban?' · Banned':''}`}/>)}
+    </Panel>}
+    <Panel title="Next round">
+      {league.schedule[game.round]!.map(f=><Text key={f.homeId} style={s.text}>{game.clubs.find(c=>c.id===f.homeId)!.name} vs {game.clubs.find(c=>c.id===f.awayId)!.name}</Text>)}
+    </Panel>
+    {!!game.lastRound.length&&<Panel title="Latest results">
+      {game.lastRound.map(r=><Text key={r.homeId} style={s.text}>{game.clubs.find(c=>c.id===r.homeId)!.name} {r.homeGoals} – {r.awayGoals} {game.clubs.find(c=>c.id===r.awayId)!.name}</Text>)}
+    </Panel>}
+  </>;
+}
+export function FinancesPanel() {
+  const {game}=useGame();if(!game) return null;
+  const home=matchdayBudget(game,true),away=matchdayBudget(game,false);
+  return <>
+    <Panel title="Club finances">
+      <Line label="Available cash" value={money(game.cash)}/>
+      <Line label="Operating net this season" value={money(game.totals.operatingNet)}/>
+      <Line label="Wages per matchday" value={money(home.wages)}/>
+      <Line label="Projected home / away net" value={`${money(home.net)} / ${money(away.net)}`}/>
+      <Line label="14-round net at current levels" value={money(7*(home.net+away.net))}/>
+      <Note>Projection excludes transfers and developments. Results change fan demand. Wages have a 55-rating minimum per player; income and wages scale with division. Negative cash is allowed, but purchases require available funds.</Note>
+    </Panel>
+    <Panel title="Transaction ledger">
+      {!game.ledger.length?<Note>No transactions yet.</Note>:[...game.ledger].reverse().slice(0,80).map((e,i)=><Line key={i} label={`S${e.season} R${e.round} · ${e.description}`} value={money(e.amount)}/>)}
+      {game.ledger.length>80&&<Note>Showing the latest 80 entries; older records remain in your save.</Note>}
+    </Panel>
+  </>;
+}
+export function GroundPanel() {
+  const {game,act}=useGame();if(!game) return null;
+  const entry=PROGRESSION[game.progressIndex]!,next=PROGRESSION[game.progressIndex+1];
+  return <>
+    <Panel title="Snowfield Park">
+      <View accessibilityLabel="Grey stadium placeholder" style={styles.placeholder}><Text style={s.note}>Stadium placeholder</Text></View>
+      <Line label="Current development" value={entry.label}/>
+      <Line label="Ground capacity / access" value={`${stadiumCapacity(game).toLocaleString()} / ${accessCapacity(game).toLocaleString()}`}/>
+      <Line label="Attendance demand" value={desiredAttendance(ownClub(game).fanInterest).toLocaleString()}/>
+      <Note>One fixed development path. Facilities unlock their effects permanently.</Note>
+    </Panel>
+    {next&&<Panel title={`Next: ${next.label}`}>
+      <Text style={s.text}>{next.effect}</Text>
+      <Line label="Cost" value={money(progressionCost(game.progressIndex+1))}/>
+      <Button title="Build next development" disabled={game.cash<progressionCost(game.progressIndex+1)} onPress={()=>act(advanceProgression)} id="upgrade-ground"/>
+    </Panel>}
+    <Panel title="Development path">
+      {PROGRESSION.map((p,i)=><View style={s.separator} key={p.id}>
+        <Text style={s.text}>{i<=game.progressIndex?'Built':i===game.progressIndex+1?'Next':'Locked'} · {p.label}</Text>
+        <Note>{p.effect}</Note>
+      </View>)}
+    </Panel>
+  </>;
+}
+const styles=StyleSheet.create({placeholder:{height:150,backgroundColor:colors.light.placeholder,alignItems:'center',justifyContent:'center'}});

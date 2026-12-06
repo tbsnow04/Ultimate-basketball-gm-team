@@ -1,0 +1,75 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createGame, ownClub, playRound, rolloverSeason } from '../game/game';
+import { runDebug } from '../game/debug';
+import { matchdayBudget, STARTING_CASH } from '../game/finances';
+import { overallRating } from '../game/players';
+import { parseSave } from '../game/save';
+import { acceptOffer, buyPlayer, listPlayer } from '../game/transfers';
+import { gameRandom } from '../game/random';
+import { divisionState } from '../game/league';
+
+test('rollover preserves clubs and surviving players, ages once and resets fixtures/table',()=>{
+  const game=createGame(64),clubs=game.clubs.map(c=>c.id),ages=new Map(game.clubs.flatMap(c=>c.squad.map(p=>[p.id,p.age] as const)));
+  for(let i=0;i<14;i++) playRound(game);
+  assert.equal(game.season,2);assert.equal(game.round,0);assert.equal(game.summaries.length,1);
+  assert.equal(game.summaries[0]!.games,168);
+  assert.deepEqual(game.clubs.map(c=>c.id),clubs);
+  assert.ok(game.leagues.every(l=>l.table.every(t=>t.p===0&&t.pts===0)));
+  for(const club of game.clubs) {
+    assert.equal(club.squad.length,18);
+    for(const p of club.squad) {
+      if(ages.has(p.id)) assert.equal(p.age,ages.get(p.id)!+1);
+      assert.equal(p.overall,overallRating(p));
+    }
+    assert.ok(club.squad.filter(p=>ages.has(p.id)).length>=12);
+  }
+  assert.throws(()=>rolloverSeason(game));
+});
+test('10-season diagnostic uses all fixtures, preserves live save and remains reproducible',()=>{
+  const live=createGame(1),before=JSON.stringify(live),report=runDebug();
+  assert.equal(JSON.stringify(live),before);assert.equal(report.games,1680);assert.equal(report.rows.length,10);
+  assert.deepEqual(report,runDebug());
+  assert.ok(report.goalsPerMatch>=2.5&&report.goalsPerMatch<=3);
+  assert.ok(report.rows.every(row=>Number.isFinite(row.cash)&&row.averageAge>=16&&row.averageAge<=40));
+});
+test('an unchanged mid-table club is near operating break-even',()=>{
+  // 100 seeded initial squads; fixed fan interest excludes winning/losing streaks.
+  let net=0;
+  for(let seed=1;seed<=100;seed++) {
+    const game=createGame(seed);
+    net+=7*(matchdayBudget(game,true).net+matchdayBudget(game,false).net);
+  }
+  const meanNet=net/100;
+  console.info('MID_TABLE_ANNUAL_OPERATING_NET',meanNet);
+  assert.ok(Math.abs(meanNet)<20000,`Expected near break-even; got ${meanNet}`);
+  assert.equal(STARTING_CASH,80000);
+});
+test('save round-trip preserves RNG and the next round; invalid saves are rejected',()=>{
+  const game=createGame();playRound(game);
+  const restored=parseSave(JSON.stringify(game));
+  playRound(game);playRound(restored);assert.deepEqual(game,restored);
+  assert.throws(()=>parseSave('not json'));assert.throws(()=>parseSave('{"version":1}'));
+  const corrupt=JSON.parse(JSON.stringify(game));corrupt.clubs[1].squad[0].id=corrupt.clubs[0].squad[0].id;
+  assert.throws(()=>parseSave(JSON.stringify(corrupt)));
+});
+test('purchases and sales affect cash and persistent squads',()=>{
+  const game=createGame();game.cash=10000000;
+  const item=game.market[0]!,cash=game.cash;
+  buyPlayer(game,item.player.id);assert.equal(game.cash,cash-item.price);assert.ok(ownClub(game).squad.includes(item.player));
+  const p=ownClub(game).squad.find(p=>p.position==='DEF')!;
+  listPlayer(game,p.id,gameRandom(game));
+  game.listings[0]!.offers.push({id:90000,clubId:game.clubs[1]!.id,amount:50000});
+  const before=game.cash;acceptOffer(game,p.id,90000);
+  assert.equal(game.cash,before+50000);assert.ok(!ownClub(game).squad.some(x=>x.id===p.id));
+  assert.ok(game.clubs[1]!.squad.some(x=>x.id===p.id));assert.equal(game.clubs[1]!.squad.length,18);
+});
+test('academy graduates and long-term replacement intake keep squads playable',()=>{
+  const game=createGame(45);game.progressIndex=10;
+  for(let n=0;n<14*10;n++) playRound(game);
+  for(const club of game.clubs) {
+    assert.ok(club.squad.length>=18&&club.squad.length<=20);
+    assert.ok(club.squad.filter(p=>p.position==='GK').length>=2);
+    assert.ok(club.squad.every(p=>p.age<44));
+  }
+});
