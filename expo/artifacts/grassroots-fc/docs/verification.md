@@ -21,18 +21,18 @@ goals_per_match=2.711905 home=45.7143% draw=24.1667% away=30.1190%
 
 Each division plays 56 matches per season (14 rounds), so all 168 games are represented below.
 
-| Season | Division | Pos | Income | Wages | Debt warning | Forced sale | Top three AI clubs in my division (full-squad OVR) |
-| --- | --- | ---: | ---: | ---: | --- | --- | --- |
-| 1 | Division Two | 8 | 300185 | 307720 | no | none | Cobalt Rovers [club-4] 62.89; Thistledown FC [club-7] 62.56; Frostgate Athletic [club-1] 62.50 |
-| 2 | Division Two | 8 | 297721 | 307776 | no | none | Ashford Dynamo [club-5] 63.22; Brambleford United [club-8] 63.89; Northwick Athletic [club-11] 64.89 |
-| 3 | Division Two | 8 | 296391 | 307720 | no | none | Ironbridge United [club-2] 62.28; Cobalt Rovers [club-4] 64.39; Frostgate Athletic [club-1] 62.11 |
-| 4 | Division Two | 5 | 300447 | 307272 | no | none | Redwood Town [club-3] 62.28; Frostgate Athletic [club-1] 61.89; Northwick Athletic [club-11] 62.00 |
-| 5 | Division Two | 8 | 295549 | 306096 | no | none | Stonehaven FC [club-12] 63.39; Thistledown FC [club-7] 62.28; Harbour Vale [club-15] 63.28 |
-| 6 | Division Two | 8 | 292778 | 304472 | no | none | Oakridge Albion [club-14] 64.06; Brambleford United [club-8] 64.33; Northwick Athletic [club-11] 61.94 |
-| 7 | Division Two | 8 | 292708 | 303744 | no | none | Eastmere Town [club-9] 63.22; Highmoor Town [club-21] 66.56; Ashford Dynamo [club-5] 66.56 |
-| 8 | Division Two | 8 | 292270 | 303520 | no | none | Brambleford United [club-8] 64.00; Marlowe City [club-6] 61.94; Ashford Dynamo [club-5] 63.83 |
-| 9 | Division Two | 7 | 296596 | 303128 | YES | Hugo Salgado → Northwick Athletic (£98,400) | Highmoor Town [club-21] 63.94; Ironbridge United [club-2] 61.94; Harbour Vale [club-15] 61.78 |
-| 10 | Division Two | 8 | 290651 | 302568 | no | none | Ashford Dynamo [club-5] 63.06; Marlowe City [club-6] 63.39; Northwick Athletic [club-11] 63.00 |
+| Season | Division | Pos | Cash | Income | Wages | Debt warning | Forced sale | Top three AI clubs in my division (full-squad OVR) |
+| --- | --- | ---: | ---: | ---: | ---: | --- | --- | --- |
+| 1 | Division Two | 8 | 72965 | 300185 | 307720 | no | none | Cobalt Rovers [club-4] 62.89; Thistledown FC [club-7] 62.56; Frostgate Athletic [club-1] 62.50 |
+| 2 | Division Two | 8 | 63410 | 297721 | 307776 | no | none | Ashford Dynamo [club-5] 63.22; Brambleford United [club-8] 63.89; Northwick Athletic [club-11] 64.89 |
+| 3 | Division Two | 8 | 52581 | 296391 | 307720 | no | none | Ironbridge United [club-2] 62.28; Cobalt Rovers [club-4] 64.39; Frostgate Athletic [club-1] 62.11 |
+| 4 | Division Two | 5 | 47256 | 300447 | 307272 | no | none | Redwood Town [club-3] 62.28; Frostgate Athletic [club-1] 61.89; Northwick Athletic [club-11] 62.00 |
+| 5 | Division Two | 8 | 37209 | 295549 | 306096 | no | none | Stonehaven FC [club-12] 63.39; Thistledown FC [club-7] 62.28; Harbour Vale [club-15] 63.28 |
+| 6 | Division Two | 8 | 26015 | 292778 | 304472 | no | none | Oakridge Albion [club-14] 64.06; Brambleford United [club-8] 64.33; Northwick Athletic [club-11] 61.94 |
+| 7 | Division Two | 8 | 15479 | 292708 | 303744 | no | none | Eastmere Town [club-9] 63.22; Highmoor Town [club-21] 66.56; Ashford Dynamo [club-5] 66.56 |
+| 8 | Division Two | 8 | 4729 | 292270 | 303520 | no | none | Brambleford United [club-8] 64.00; Marlowe City [club-6] 61.94; Ashford Dynamo [club-5] 63.83 |
+| 9 | Division Two | 7 | 97497 | 296596 | 303128 | YES | Hugo Salgado → Northwick Athletic (£98,400) | Highmoor Town [club-21] 63.94; Ironbridge United [club-2] 61.94; Harbour Vale [club-15] 61.78 |
+| 10 | Division Two | 8 | 86080 | 290651 | 302568 | no | none | Ashford Dynamo [club-5] 63.06; Marlowe City [club-6] 63.39; Northwick Athletic [club-11] 63.00 |
 
 AI identity and squad-rating trajectories (the first seven original clubs):
 
