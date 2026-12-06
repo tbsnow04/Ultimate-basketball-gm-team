@@ -1,0 +1,101 @@
+
+> @workspace/grassroots-fc@0.0.0 debug:seasons /home/runner/workspace/artifacts/grassroots-fc
+> tsx tests/diagnostics.ts --save
+
+THREE_DIVISION_CAREER
+seed=20261202 seasons=10 clubs=24 divisions=3 matches=1680 goals=5069
+goals_per_match=3.017262 home=46.7857% draw=24.0476% away=29.1667%
+Season | Division | Pos | Age | Cash | Income | Wages | Games D2/D1/Premier | Top 3 AI by final position (squad OVR)
+1 | Division Two | 8 | 25.83 | 75081 | 303361 | 308280 | 56/56/56 | Ashford Dynamo [club-5] 63.06; Ironbridge United [club-2] 63.78; Thistledown FC [club-7] 62.56
+2 | Division Two | 2 | 26.83 | 74607 | 308366 | 308840 | 56/56/56 | Redwood Town [club-3] 62.61; Marlowe City [club-6] 62.33; Oakridge Albion [club-14] 64.50
+3 | Division One | 8 | 27.83 | 66291 | 424844 | 433160 | 56/56/56 | Redwood Town [club-3] 68.50; Crownfield United [club-18] 69.89; Blackwater Athletic [club-17] 68.83
+4 | Division Two | 6 | 27.89 | 58785 | 302454 | 309960 | 56/56/56 | Highmoor Town [club-21] 63.39; Brambleford United [club-8] 62.33; Oakridge Albion [club-14] 62.33
+5 | Division Two | 8 | 28.89 | 48220 | 299955 | 310520 | 56/56/56 | Thistledown FC [club-7] 62.33; Northwick Athletic [club-11] 62.83; Cobalt Rovers [club-4] 62.72
+6 | Division Two | 8 | 29.89 | 35721 | 296061 | 308560 | 56/56/56 | Oakridge Albion [club-14] 62.61; Frostgate Athletic [club-1] 62.28; Harbour Vale [club-15] 62.83
+7 | Division Two | 8 | 29.94 | 20134 | 292693 | 308280 | 56/56/56 | Ironbridge United [club-2] 62.28; Harbour Vale [club-15] 62.33; Ashford Dynamo [club-5] 62.50
+8 | Division Two | 8 | 30.94 | 6863 | 293609 | 306880 | 56/56/56 | Silverlake City [club-23] 63.00; Cobalt Rovers [club-4] 62.61; Marlowe City [club-6] 62.33
+9 | Division Two | 8 | 29.72 | -3691 | 294366 | 304920 | 56/56/56 | Marlowe City [club-6] 62.33; Ashford Dynamo [club-5] 62.61; Frostgate Athletic [club-1] 62.61
+10 | Division Two | 8 | 28.61 | -12192 | 295579 | 304080 | 56/56/56 | Eastmere Town [club-9] 63.56; Ironbridge United [club-2] 62.33; Highmoor Town [club-21] 62.28
+ORIGINAL_SEVEN_AI_PERSISTENCE: club-id name | S1..S10 squad OVR (division)
+club-1 Frostgate Athletic | 62.50 (Division Two) | 62.44 (Division Two) | 62.39 (Division Two) | 62.33 (Division Two) | 62.39 (Division Two) | 62.28 (Division Two) | 68.11 (Division One) | 68.50 (Division One) | 62.61 (Division Two) | 62.33 (Division Two)
+club-2 Ironbridge United | 63.78 (Division Two) | 68.50 (Division One) | 62.61 (Division Two) | 62.33 (Division Two) | 62.61 (Division Two) | 62.33 (Division Two) | 62.28 (Division Two) | 68.00 (Division One) | 62.61 (Division Two) | 62.33 (Division Two)
+club-3 Redwood Town | 58.22 (Division Two) | 62.61 (Division Two) | 68.50 (Division One) | 75.72 (Premier Division) | 69.89 (Division One) | 68.56 (Division One) | 68.33 (Division One) | 74.22 (Premier Division) | 76.00 (Premier Division) | 76.00 (Premier Division)
+club-4 Cobalt Rovers | 62.89 (Division Two) | 62.61 (Division Two) | 62.89 (Division Two) | 62.89 (Division Two) | 62.72 (Division Two) | 62.33 (Division Two) | 62.28 (Division Two) | 62.61 (Division Two) | 68.50 (Division One) | 68.28 (Division One)
+club-5 Ashford Dynamo | 63.06 (Division Two) | 68.56 (Division One) | 68.83 (Division One) | 68.50 (Division One) | 68.28 (Division One) | 62.61 (Division Two) | 62.50 (Division Two) | 62.28 (Division Two) | 62.61 (Division Two) | 68.00 (Division One)
+club-6 Marlowe City | 61.78 (Division Two) | 62.33 (Division Two) | 62.83 (Division Two) | 68.56 (Division One) | 74.89 (Premier Division) | 68.50 (Division One) | 62.61 (Division Two) | 62.33 (Division Two) | 62.33 (Division Two) | 68.28 (Division One)
+club-7 Thistledown FC | 62.56 (Division Two) | 62.83 (Division Two) | 62.89 (Division Two) | 62.56 (Division Two) | 62.33 (Division Two) | 68.50 (Division One) | 68.28 (Division One) | 74.72 (Premier Division) | 68.50 (Division One) | 62.61 (Division Two)
+MISMATCH_5000
+{
+  "seed": 500015,
+  "games": 5000,
+  "strongOverall": 75,
+  "weakOverall": 60,
+  "difference": 15,
+  "goalsPerMatch": 3.1276,
+  "wins": 3642,
+  "draws": 825,
+  "losses": 533,
+  "winPct": 72.84,
+  "drawPct": 16.5,
+  "lossPct": 10.66,
+  "strongHomeGames": 2500,
+  "strongAwayGames": 2500
+}
+FORMATION_TEMPO seed=20261203 opponent=same 60-OVR squad, 4-4-2 Balanced venues=1000_home+1000_away_per_row
+Formation | Tempo | Games | Goals for | Goals against | Avg for | Avg against
+4-4-2 | Defensive | 2000 | 2225 | 2470 | 1.1125 | 1.2350
+4-4-2 | Balanced | 2000 | 2753 | 2789 | 1.3765 | 1.3945
+4-4-2 | Attacking | 2000 | 3389 | 3024 | 1.6945 | 1.5120
+4-3-3 | Defensive | 2000 | 2571 | 2692 | 1.2855 | 1.3460
+4-3-3 | Balanced | 2000 | 3181 | 3028 | 1.5905 | 1.5140
+4-3-3 | Attacking | 2000 | 3904 | 3295 | 1.9520 | 1.6475
+5-3-2 | Defensive | 2000 | 1828 | 2111 | 0.9140 | 1.0555
+5-3-2 | Balanced | 2000 | 2286 | 2372 | 1.1430 | 1.1860
+5-3-2 | Attacking | 2000 | 2790 | 2604 | 1.3950 | 1.3020
+STADIUM_20000_EACH
+{
+  "seed": 20261204,
+  "baseline": {
+    "bonus": 0,
+    "games": 20000,
+    "wins": 8967,
+    "draws": 4980,
+    "losses": 6053,
+    "winPct": 44.835,
+    "avgFor": 1.5156,
+    "avgAgainst": 1.2051
+  },
+  "fullTier7": {
+    "bonus": 2,
+    "games": 20000,
+    "wins": 9973,
+    "draws": 4835,
+    "losses": 5192,
+    "winPct": 49.864999999999995,
+    "avgFor": 1.6396,
+    "avgAgainst": 1.11865
+  },
+  "homeWinIncreasePoints": 5.029999999999994
+}
+DIVISION_HEALTH_20 seed=20261202 signings=1043 retiree_vacancies=133
+Season | D2 AI | D1 AI | Premier AI | D2 all 8 | D1 all 8 | Premier all 8
+1 | 62.1129 | 68.0337 | 75.4862 | 61.9463 | 68.0337 | 75.4862
+2 | 62.8557 | 68.9800 | 75.6538 | 62.6163 | 68.9800 | 75.6538
+3 | 62.8400 | 68.7614 | 75.7862 | 62.8400 | 67.7775 | 75.7862
+4 | 62.5943 | 69.0975 | 75.9712 | 62.3462 | 69.0975 | 75.9712
+5 | 62.7286 | 68.9863 | 75.8000 | 62.3950 | 68.9863 | 75.8000
+6 | 62.5943 | 68.4650 | 75.6313 | 62.0963 | 68.4650 | 75.6313
+7 | 62.4443 | 68.4100 | 75.4988 | 61.8338 | 68.4100 | 75.4988
+8 | 62.5071 | 68.7500 | 75.5050 | 61.6800 | 68.7500 | 75.5050
+9 | 62.4900 | 68.7562 | 75.6950 | 61.6650 | 68.7562 | 75.6950
+10 | 62.5786 | 68.8063 | 75.5962 | 61.5062 | 68.8063 | 75.5962
+11 | 62.7771 | 68.6737 | 75.3688 | 61.9025 | 68.6737 | 75.3688
+12 | 62.5786 | 68.5075 | 75.5962 | 61.7013 | 68.5075 | 75.5962
+13 | 62.8171 | 68.4513 | 75.4225 | 61.8400 | 68.4513 | 75.4225
+14 | 62.7943 | 68.3625 | 75.2000 | 61.8613 | 68.3625 | 75.2000
+15 | 62.5613 | 68.6914 | 75.4513 | 62.5613 | 67.0150 | 75.4513
+16 | 62.4925 | 68.3957 | 75.3687 | 62.4925 | 67.0200 | 75.3687
+17 | 62.4829 | 68.6450 | 75.1813 | 61.9225 | 68.6450 | 75.1813
+18 | 62.9600 | 68.7150 | 75.6462 | 62.3325 | 68.7150 | 75.6462
+19 | 62.6500 | 68.4087 | 75.4038 | 62.1862 | 68.4087 | 75.4038
+20 | 62.4757 | 68.4513 | 75.3187 | 61.9788 | 68.4513 | 75.3187

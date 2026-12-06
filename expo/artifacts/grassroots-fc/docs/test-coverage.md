@@ -29,3 +29,14 @@
 24. A midseason Expo v2 save migrates without resetting its career, cash, original squads, table or RNG.
 25. Save validation rejects duplicate divisions, cross-division fixtures and inconsistent financial totals.
 26. The 5,000-game mismatch has exactly a 15-point rating gap and equal home/away allocation.
+
+## Eight chance-engine checks
+
+27. A 15-OVR mismatch wins 65–75% and loses at most 15% over 5,000 venue-balanced games.
+28. Twenty thousand equal 60-OVR games preserve goals and home/draw/away calibration.
+29. Nine 2,000-game samples demonstrate both scoring and conceding trade-offs for every formation and tempo.
+30. Paired 20,000-game stadium samples show a 4–6 percentage-point home-win increase.
+31. Twenty-season division averages, including promotion/relegation, stay within two points at three seeds, with and without the player's club.
+32. Shot events, scorers, assists, SOT and possession reconcile, with participants active at that minute.
+33. Recruitment changes membership without changing surviving players' attributes or ratings.
+34. Chance, possession and substitution data survive saves; old v3 results without those fields still load.

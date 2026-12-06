@@ -1,5 +1,7 @@
 # Current verification
 
+**Superseded engine baseline:** the output below records the prior, pre-chance-engine implementation for comparison. For current commands and model details see `chance-engine.md`; current raw results are in `engine-output.txt` and `engine-test-output.txt`.
+
 This supersedes the earlier one-division, 560-match report.
 
 ## Commands

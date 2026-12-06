@@ -34,6 +34,8 @@ export const stadiumTier=(game:GameState) => PROGRESSION.slice(0,game.progressIn
 export const stadiumCapacity=(game:GameState) => 3000+stadiumTier(game)*3500;
 export const accessCapacity=(game:GameState) => Math.round(stadiumCapacity(game)*(hasFacility(game,'stadium10')?1:.6));
 export const desiredAttendance=(fans:number) => 1800+Math.round(fans*55);
+/** fill is occupied/capacity. Returns the existing 0..2 ground-bonus units. */
+export const stadiumHomeBonus=(fill:number,tier:number)=>(fill>=.95?1:fill>=.5?.5:0)+(tier>=7?1:0);
 export function progressionCost(index:number):number {
   const entry=PROGRESSION[index];
   if (!entry) return 0;

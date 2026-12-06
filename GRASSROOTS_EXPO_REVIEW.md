@@ -22,6 +22,9 @@ The lockfile and source workspace configuration are preserved from the verified 
 
 ## Read first
 
+- `expo/artifacts/grassroots-fc/docs/chance-engine.md`: current chance model, AI recruitment and exact benchmark protocols.
+- `expo/artifacts/grassroots-fc/docs/engine-output.txt`: current raw diagnostics, including tactics, stadium and 20-season stability.
+- `expo/artifacts/grassroots-fc/docs/engine-test-output.txt`: current raw test output.
 - `expo/artifacts/grassroots-fc/docs/feature-audit.md`: kept/simplified/missing comparison against the exact original.
 - `expo/artifacts/grassroots-fc/docs/test-coverage.md`: original 19 tests plus seven new checks.
 - `expo/artifacts/grassroots-fc/docs/verification.md`: commands and actual results.

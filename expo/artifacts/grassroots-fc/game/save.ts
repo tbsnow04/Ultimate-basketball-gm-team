@@ -19,7 +19,10 @@ const result=fixture.extend({
   homeSOT:nonnegative,awaySOT:nonnegative,homePossession:z.number(),homeCorners:nonnegative,awayCorners:nonnegative,
   homeFouls:nonnegative,awayFouls:nonnegative,
   events:z.array(z.object({minute:nonnegative,type:z.enum(['goal','yellow','red','sub','save','wide','blocked']),
-    clubId:z.string(),playerId:nonnegative,text:z.string(),assistId:nonnegative.optional()})),
+    clubId:z.string(),playerId:nonnegative,text:z.string(),assistId:nonnegative.optional(),replacedPlayerId:nonnegative.optional(),
+    chance:z.object({attackerId:nonnegative,assisterId:nonnegative.optional(),goalkeeperId:nonnegative.optional(),
+      type:z.enum(['open_play','through_ball','cross','set_piece']),outcome:z.enum(['goal','save','wide','blocked'])}).optional()})),
+  possessions:z.object({home:nonnegative,away:nonnegative}).optional(),
   homePlayers:z.array(stats),awayPlayers:z.array(stats),
 });
 const matchTotals=z.object({goals:nonnegative,games:nonnegative,homeWins:nonnegative,draws:nonnegative,awayWins:nonnegative});
@@ -46,6 +49,9 @@ const aiSnapshot=z.object({clubId:z.string(),name:z.string(),division:z.number()
 const worldTotals=totals.extend({totalIncome:nonnegative,totalWages:nonnegative});
 const worldSchema=legacySchema.omit({table:true,schedule:true}).extend({
   version:z.literal(3),
+  aiQualityTargets:z.array(z.number().min(1).max(99)).length(3).optional(),
+  aiTransfers:z.array(z.object({season:nonnegative,clubId:z.string(),playerId:nonnegative,replacedId:nonnegative.optional(),
+    reason:z.enum(['vacancy','signing'])})).optional(),
   clubs:legacySchema.shape.clubs.element.extend({division:z.number().int().min(0).max(2)}).array().length(24),
   leagues:z.object({
     division:z.number().int().min(0).max(2),table:legacySchema.shape.table,
@@ -53,6 +59,7 @@ const worldSchema=legacySchema.omit({table:true,schedule:true}).extend({
   }).array().length(3),
   totals:worldTotals,
   summaries:legacySchema.shape.summaries.element.extend({
+    clubOverall:z.number().min(1).max(99).optional(),
     totalIncome:nonnegative,totalWages:nonnegative,topAiClubs:aiSnapshot.array().max(3),
     aiClubs:aiSnapshot.array(),
     divisionStats:z.object({division:z.number().int().min(0).max(2),games:nonnegative,goals:nonnegative}).array(),

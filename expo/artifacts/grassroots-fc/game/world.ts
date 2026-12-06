@@ -1,6 +1,6 @@
 import type { Club, GameState, Random } from './types';
 import { ATTRIBUTES, createPlayer, overallRating, POSITIONS, SQUAD_COUNTS } from './players';
-import { clamp } from './random';
+import { clamp, integer } from './random';
 import { autoLineup } from './lineup';
 import { createSchedule, createTable, emptyMatchTotals } from './league';
 export const CLUB_NAMES=[
@@ -27,4 +27,41 @@ export function freshLeagues(clubs:Club[]) {
 }
 export function clubSnapshot(club:Club) {
   return {clubId:club.id,name:club.name,division:club.division,overall:Math.round(club.squad.reduce((sum,p)=>sum+p.overall,0)/club.squad.length*100)/100};
+}
+export const DEFAULT_AI_TARGETS=[62,69,76];
+/** No existing player is rerated. Recruits have new IDs, ages and potential;
+ * surviving players continue their own annual development/decline.
+ */
+export function recruitAiClub(game:GameState,club:Club,rng:Random,division:number):void {
+  // A small recruitment reserve covers limited turnover in newly promoted
+  // squads; the anchor itself remains the original, immutable division mean.
+  const target=(game.aiQualityTargets??DEFAULT_AI_TARGETS)[division]!+.5;
+  const log=game.aiTransfers??(game.aiTransfers=[]);
+  const sign=(position:typeof POSITIONS[number],rating:number,replacedId?:number)=>{
+    const p=createPlayer(rng,game.nextId++,position);
+    p.age=integer(rng,22,28);
+    const delta=rating-p.overall;
+    ATTRIBUTES.forEach(key=>{p[key]=clamp(p[key]+delta,1,99);});
+    p.overall=overallRating(p);p.potential=clamp(p.overall+integer(rng,5,13),p.overall,99);
+    club.squad.push(p);
+    log.push({season:game.season,clubId:club.id,playerId:p.id,replacedId,reason:replacedId===undefined?'vacancy':'signing'});
+  };
+  for(const pos of POSITIONS) {
+    while(club.squad.filter(p=>p.position===pos).length<SQUAD_COUNTS[pos]) {
+      sign(pos,target+integer(rng,-3,3));
+    }
+  }
+  // At most three discretionary signings; never a wholesale annual reset.
+  // The incoming division determines recruitment ambition after promotion.
+  for(let n=0;n<3;n++) {
+    const deficit=target*club.squad.length-club.squad.reduce((s,p)=>s+p.overall,0);
+    if(Math.abs(deficit)<=club.squad.length*.35)break;
+    // Relegation can also force high-rated earners out. Replace them through
+    // the external market instead of silently downgrading surviving players.
+    const out=[...club.squad].sort((a,b)=>(deficit>0?a.overall-b.overall:b.overall-a.overall)||b.age-a.age)[0]!;
+    const rating=clamp(out.overall+deficit/(3-n),Math.max(40,target-12),96);
+    club.squad=club.squad.filter(p=>p.id!==out.id);
+    sign(out.position,rating,out.id);
+  }
+  club.lineup=autoLineup(club);
 }

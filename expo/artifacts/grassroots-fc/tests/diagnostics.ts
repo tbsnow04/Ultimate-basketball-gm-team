@@ -2,6 +2,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { runDebug, runMismatch } from '../game/debug';
 import { DIVISIONS } from '../game/league';
+import { runTactics, runStadium, runDivisionHealth } from '../game/benchmarks';
 const report=runDebug(10,20261202),mismatch=runMismatch(5000,500015);
 console.info('THREE_DIVISION_CAREER');
 console.info(`seed=${report.seed} seasons=${report.seasons} clubs=24 divisions=3 matches=${report.games} goals=${report.goals}`);
@@ -18,7 +19,17 @@ for(let i=1;i<=7;i++) {
 }
 console.info('MISMATCH_5000');
 console.info(JSON.stringify(mismatch,null,2));
+const tactics=runTactics(),stadium=runStadium(),health=runDivisionHealth();
+console.info(`FORMATION_TEMPO seed=${tactics.seed} opponent=${tactics.opponent} venues=1000_home+1000_away_per_row`);
+console.info('Formation | Tempo | Games | Goals for | Goals against | Avg for | Avg against');
+for(const r of tactics.rows) console.info(`${r.formation} | ${r.tempo} | ${r.games} | ${r.goalsFor} | ${r.goalsAgainst} | ${r.avgFor.toFixed(4)} | ${r.avgAgainst.toFixed(4)}`);
+console.info('STADIUM_20000_EACH');
+console.info(JSON.stringify(stadium,null,2));
+console.info(`DIVISION_HEALTH_20 seed=${health.seed} signings=${health.signings} retiree_vacancies=${health.vacancies}`);
+console.info('Season | D2 AI | D1 AI | Premier AI | D2 all 8 | D1 all 8 | Premier all 8');
+for(const r of health.rows)console.info([r.season,...r.divisions.map(d=>d.overall.toFixed(4)),...r.divisions.map(d=>d.allClubOverall.toFixed(4))].join(' | '));
 if(process.argv.includes('--save')) {
   const dir=resolve('../../generated-artifacts/verification');mkdirSync(dir,{recursive:true});
   writeFileSync(resolve(dir,'ten-seasons-and-mismatch.json'),JSON.stringify({report,mismatch},null,2));
+  writeFileSync(resolve(dir,'engine-checks.json'),JSON.stringify({report,mismatch,tactics,stadium,health},null,2));
 }

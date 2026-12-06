@@ -14,9 +14,16 @@ export interface TableRow {
   clubId: string; p: number; w: number; d: number; l: number; gf: number; ga: number; pts: number;
 }
 export interface Fixture { homeId: string; awayId: string }
+export type ChanceType='open_play'|'through_ball'|'cross'|'set_piece';
+export interface ChanceData {
+  attackerId:number; assisterId?:number; goalkeeperId?:number;
+  type:ChanceType; outcome:'goal'|'save'|'wide'|'blocked';
+}
 export interface MatchEvent {
   minute: number; type: 'goal' | 'yellow' | 'red' | 'sub' | 'save' | 'wide' | 'blocked';
   clubId: string; playerId: number; text: string; assistId?: number;
+  chance?:ChanceData;
+  replacedPlayerId?:number;
 }
 export interface PlayerMatchStats {
   playerId: number; goals: number; assists: number; yellow: number; red: boolean; rating: number;
@@ -26,6 +33,7 @@ export interface MatchResult extends Fixture {
   homeSOT: number; awaySOT: number; homePossession: number; homeCorners: number; awayCorners: number;
   homeFouls: number; awayFouls: number; events: MatchEvent[];
   homePlayers: PlayerMatchStats[]; awayPlayers: PlayerMatchStats[];
+  possessions?:{home:number;away:number};
 }
 export interface LedgerEntry { season: number; round: number; description: string; amount: number }
 export interface MarketPlayer { player: Player; price: number }
@@ -38,6 +46,7 @@ export interface SeasonSummary {
   totalIncome: number; totalWages: number; topAiClubs: AiClubSnapshot[];
   divisionStats: { division: number; games: number; goals: number }[];
   aiClubs: AiClubSnapshot[];
+  clubOverall?:number;
 }
 export interface AiClubSnapshot { clubId: string; name: string; division: number; overall: number }
 export interface MatchTotals { goals: number; games: number; homeWins: number; draws: number; awayWins: number }
@@ -49,6 +58,8 @@ export interface GameState {
   leagues: DivisionState[]; market: MarketPlayer[]; listings: Listing[];
   ledger: LedgerEntry[]; lastMatch: MatchResult | null; lastRound: MatchResult[];
   summaries: SeasonSummary[]; totals: SeasonTotals;
+  aiQualityTargets?:number[];
+  aiTransfers?:{season:number;clubId:string;playerId:number;replacedId?:number;reason:'vacancy'|'signing'}[];
 }
 export type LegacyGameState = Omit<GameState,'version'|'leagues'|'clubs'|'totals'|'summaries'> & {
   version: 2; clubs: Omit<Club,'division'>[]; table: TableRow[]; schedule: Fixture[][];
