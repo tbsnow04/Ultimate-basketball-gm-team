@@ -8,7 +8,7 @@ import { hasFacility } from '@/game/progression';
 import { gameRandom } from '@/game/random';
 import { acceptOffer, buyPlayer, canSell, listPlayer, quickSellPlayer, withdrawListing } from '@/game/transfers';
 import type { Formation, PlayStyle } from '@/game/types';
-import { recommendTactics, tacticalFit } from '@/game/tactics';
+import { tacticalFit } from '@/game/tactics';
 import { Button, FitNote, Line, money, Note, Panel, s } from './UI';
 export function SquadPanel() {
   const {game,act}=useGame();const [expanded,setExpanded]=useState<number|null>(null);
@@ -39,7 +39,6 @@ export function TacticsPanel() {
   if(!game) return null;
   const club=ownClub(game),slots=club.lineup.length===11?club.lineup:autoLineup(club);
   const fit=tacticalFit(club);
-  const recommendation=recommendTactics(club);
   return <>
     <Panel title="Formation & style">
       <View style={s.row}>{(Object.keys(FORMATIONS) as Formation[]).map(f=><View key={f}>
@@ -47,8 +46,7 @@ export function TacticsPanel() {
         <FitNote label={fit.formations[f].label}/>
       </View>)}</View>
       <Note>4-3-3 rewards strong forwards · 5-3-2 rewards strong defenders · 4-4-2 suits strong midfield or a balanced squad.</Note>
-      <Note>Recommendation: {recommendation.formation} · {recommendation.style}.</Note>
-      <Note>Best fit estimate: {fit.best.formation} · {fit.best.style}.</Note>
+      <Note>Best fit for this squad: {fit.best.formation} · {fit.best.style}.</Note>
       {([
         ['Possession','Rewards passing and composure; control the ball for fewer, better chances and restrict the opponent.'],
         ['Counter-attack','Rewards speed and shooting; concede some possession for more dangerous breaks.'],

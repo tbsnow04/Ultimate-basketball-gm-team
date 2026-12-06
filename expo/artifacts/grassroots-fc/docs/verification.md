@@ -16,7 +16,7 @@ pnpm --filter @workspace/grassroots-fc test
 pnpm --filter @workspace/grassroots-fc debug:seasons -- --save
 ```
 
-After the save fix, TypeScript passed and the suite passed **45 tests, 0 failed**. The baseline had one typecheck error and four test failures; exact logs are in `save-fix-verification.txt`. `test-coverage.md` lists each test on one line. The debug command does not mutate the live career; its JSON snapshot is saved under ignored `generated-artifacts/verification/engine-checks.json`.
+After the save fix, TypeScript passed and the suite passed **45 tests, 0 failed**. The latest playback and tactics changes passed TypeScript and **61 tests, 0 failed**; `test-coverage.md` lists each test on one line. The debug command does not mutate the live career; its JSON snapshot is saved under ignored `generated-artifacts/verification/engine-checks.json`.
 
 ## Ten-season career output
 
@@ -54,6 +54,19 @@ club-7 Thistledown FC | 62.56 D2 | 66.78 D1 | 64.17 D2 | 63.22 D2 | 62.28 D2 | 6
 
 The two promotion boundaries cause larger year-to-year changes for promoted or relegated clubs; the club IDs and surviving player ratings persist, and recruitment works toward the destination division over multiple seasons.
 
+## Live playback timing and commentary
+
+Actual seeded 1× timing samples from the test run:
+
+| Score | Seed | Events | Scheduled playback |
+| --- | ---: | ---: | ---: |
+| 0–0 | 4 | 23 | 77.6 seconds |
+| 2–1 | 14 | 22 | 82.4 seconds |
+| 3–2 (5 goals) | 9 | 27 | 100 seconds |
+
+The ordinary schedule has 25 seconds of quiet clock time, a 10-second half-time pause, two 1.2-second build-up steps and a 2.5-second reveal for goals and major chances. Low-danger wide/blocked shots and substitutions start at one second; discipline and injury events start at two seconds. When a match is event-heavy, the schedule reduces minor-event time first. Goal build-up remains at the full two steps.
+
+Across 20 seeded matches, the variation check observed 331 chances and 639 unique lines. The most common line appeared 3 times (0.91% of chances); the regression checks that no exact line exceeds 10%. All six chance types have three alternatives at each build-up step, and the text is identical regardless of whether the chance ends in a goal, save, wide shot or block.
 ## Equal teams and mismatch
 
 Actual 20,000-game equal-60 sample:
@@ -114,7 +127,7 @@ The seeded 24-squad comparison evaluated all nine choices in 1,500 games per
 choice against a balanced 4-4-2 Possession opponent at each generated squad's
 rounded average OVR, alternating venues.
 The predicted best was within 0.05 points per game of the measured best for
-**22 of 24 squads** (target: 20). Complete row-level output:
+**22 of 24 squads** (target: 20); the worst observed gap was **0.078 PPG**. Complete row-level output:
 `tactical-fit-validation.json`.
 
 Reproduce with:

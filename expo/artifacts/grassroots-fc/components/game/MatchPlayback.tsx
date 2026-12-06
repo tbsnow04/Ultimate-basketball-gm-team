@@ -1,12 +1,13 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import colors from '@/constants/colors';
-import { getPlaybackSummary, playbackEventPauses, skipPlaybackToFullTime } from '@/game/playback';
+import { chanceBuildUpLines } from '@/game/commentary';
+import { getPlaybackSummary, playbackSchedule, skipPlaybackToFullTime } from '@/game/playback';
 import type { GameState, MatchEvent, MatchResult, Player, PlayerMatchStats } from '@/game/types';
 import { Button, Line, Note, s } from './UI';
 
 type Speed=1|2;
-type Phase='advance'|'build'|'reveal'|'fulltime';
+type Phase='advance'|'halftime'|'build'|'reveal'|'fulltime';
 const c=colors.light;
 
 const momentLabel=(event:MatchEvent)=>{
@@ -23,22 +24,6 @@ const momentLabel=(event:MatchEvent)=>{
 function playerName(players:Player[],id:number|undefined):string {
   if(id===undefined)return '';
   return players.find(player=>player.id===id)?.name??`Player ${id}`;
-}
-
-function buildUpText(event:MatchEvent,homeId:string,home:Player[],away:Player[],homeName:string,awayName:string):string {
-  const isHome=event.clubId===homeId;
-  const roster=isHome?home:away;
-  const side=isHome?homeName:awayName;
-  const chanceType=event.chance?.type.replaceAll('_',' ');
-  if(event.type==='goal'||event.type==='save'||event.type==='wide'||event.type==='blocked') {
-    const shooter=playerName(roster,event.chance?.attackerId??event.playerId);
-    const goalkeeper=event.chance?.goalkeeperId===undefined?'':playerName(
-      isHome?away:home,event.chance.goalkeeperId,
-    );
-    if(event.type==='save'&&goalkeeper)return `${shooter} takes a ${chanceType} chance. ${goalkeeper} is set.`;
-    return `${shooter} is involved in a ${chanceType??'attacking'} chance for ${side}.`;
-  }
-  return `${playerName(roster,event.playerId)} · ${side}`;
 }
 
 function ToneEvent({event,homePlayers,awayPlayers,homeClubId}:{
@@ -74,39 +59,58 @@ export function MatchPlayback({game,match,onClose,startAtFullTime=false}:{game:G
   const [clock,setClock]=useState(startAtFullTime?90:0);
   const [phase,setPhase]=useState<Phase>(startAtFullTime?'fulltime':'advance');
   const [eventIndex,setEventIndex]=useState(startAtFullTime?match.events.length:0);
+  const [buildStep,setBuildStep]=useState(0);
   const timer=React.useRef<{key:string;remainingMs:number;startedAt:number;speed:Speed}|null>(null);
+  const halftimeShown=React.useRef(startAtFullTime);
   const homeClub=game.clubs.find(club=>club.id===match.homeId)!;
   const awayClub=game.clubs.find(club=>club.id===match.awayId)!;
   const homePlayers=homeClub.squad,awayPlayers=awayClub.squad;
-  const eventPauses=useMemo(()=>playbackEventPauses(match),[match]);
+  const schedule=useMemo(()=>playbackSchedule(match.events),[match]);
   const summary=useMemo(()=>getPlaybackSummary(match),[match]);
   const currentEvent=phase==='reveal'?match.events[eventIndex]:null;
   const previousEvent=eventIndex>0?match.events[eventIndex-1]:null;
   const buildupEvent=phase==='build'?match.events[eventIndex]:null;
+  const buildupLines=useMemo(()=>buildupEvent?
+    chanceBuildUpLines(buildupEvent,match.homeId,homePlayers,awayPlayers,eventIndex):[],
+  [awayPlayers,buildupEvent,eventIndex,homePlayers,match.homeId]);
+  const visibleEventCount=Math.min(match.events.length,eventIndex+(phase==='reveal'?1:0));
+  const visibleEvents=match.events.slice(0,visibleEventCount);
   useEffect(()=>{
     if(phase==='fulltime')return;
     let timeout:ReturnType<typeof setTimeout>;
     let finishStep=()=>{};
-    const key=`${phase}:${clock}:${eventIndex}`;
+    const key=`${phase}:${clock}:${eventIndex}:${buildStep}`;
     let durationMs=0;
-    if(phase==='advance') {
+    if(phase==='halftime') {
+      durationMs=schedule.halftimeMs;
+      finishStep=()=>setPhase('advance');
+    } else if(phase==='advance') {
       const event=match.events[eventIndex];
       const targetMinute=event?.minute??90;
-      durationMs=Math.max(0,((targetMinute-clock)/90)*60_000);
+      const crossingHalfTime=!halftimeShown.current&&targetMinute>45;
+      const advanceMinute=crossingHalfTime?Math.max(clock,45):targetMinute;
+      durationMs=Math.max(0,((advanceMinute-clock)/90)*schedule.quietTimeMs);
       finishStep=()=>{
-        setClock(targetMinute);
-        if(!event&&targetMinute===90)setPhase('fulltime');
-        else setPhase(event&&event.type!=='sub'?'build':'reveal');
+        setClock(advanceMinute);
+        if(crossingHalfTime) {
+          halftimeShown.current=true;setPhase('halftime');
+        } else if(!event&&targetMinute===90)setPhase('fulltime');
+        else if(schedule.events[eventIndex]?.buildStepMs.length) {
+          setBuildStep(0);setPhase('build');
+        } else setPhase('reveal');
       };
     } else if(phase==='build') {
-      const pause=eventPauses[eventIndex]??0;
-      durationMs=(match.events[eventIndex]?.type==='sub'?0:pause*.64);
-      finishStep=()=>setPhase('reveal');
+      const steps=schedule.events[eventIndex]?.buildStepMs??[];
+      durationMs=steps[buildStep]??0;
+      finishStep=()=>{
+        if(buildStep+1<steps.length)setBuildStep(buildStep+1);
+        else setPhase('reveal');
+      };
     } else {
-      const pause=eventPauses[eventIndex]??0;
-      durationMs=(match.events[eventIndex]?.type==='sub'?pause:pause*.36);
+      durationMs=schedule.events[eventIndex]?.revealMs??0;
       finishStep=()=>{
         const next=eventIndex+1;
+        setBuildStep(0);
         setEventIndex(next);
         setPhase(next>=match.events.length&&clock>=90?'fulltime':'advance');
       };
@@ -127,11 +131,12 @@ export function MatchPlayback({game,match,onClose,startAtFullTime=false}:{game:G
         timer.current={key,remainingMs:Math.max(0,remainingMs-(Date.now()-startedAt)*speed),startedAt:Date.now(),speed:1};
       }
     };
-  },[clock,eventIndex,eventPauses,match,phase,speed]);
+  },[buildStep,clock,eventIndex,match,phase,schedule,speed]);
 
   const returnToClub=()=>onClose();
   const skip=()=>{
     const end=skipPlaybackToFullTime(match.events.length);
+    halftimeShown.current=true;
     setClock(end.minute);setEventIndex(end.eventIndex);setPhase(end.phase);
   };
 
@@ -148,14 +153,26 @@ export function MatchPlayback({game,match,onClose,startAtFullTime=false}:{game:G
       </View>
       <View style={styles.progressTrack}><View style={[styles.progressFill,{width:`${Math.min(100,clock/90*100)}%`}]}/></View>
       <View style={styles.liveArea}>
+        {phase==='halftime'&&<View style={styles.buildup}>
+          <Text style={styles.buildupLabel}>HALF TIME</Text>
+          <Text style={styles.buildupText}>The teams reset before the second half.</Text>
+        </View>}
         {buildupEvent&&<View style={styles.buildup}>
-          <Text style={styles.buildupLabel}>BUILD-UP</Text>
-          <Text style={styles.buildupText}>{buildUpText(buildupEvent,match.homeId,homePlayers,awayPlayers,homeClub.name,awayClub.name)}</Text>
-          {buildupEvent.chance?.type&&<Note>Chance: {buildupEvent.chance.type.replaceAll('_',' ')}</Note>}
+          <Text style={styles.buildupLabel}>CHANCE · STEP {buildStep+1} OF {buildupLines.length}</Text>
+          <Text accessibilityLiveRegion="polite" style={styles.buildupText}>{buildupLines[buildStep]??''}</Text>
         </View>}
         {currentEvent&&<ToneEvent event={currentEvent} homePlayers={homePlayers} awayPlayers={awayPlayers} homeClubId={match.homeId}/>}
-        {!currentEvent&&!buildupEvent&&previousEvent&&<ToneEvent event={previousEvent} homePlayers={homePlayers} awayPlayers={awayPlayers} homeClubId={match.homeId}/>}
-        {!currentEvent&&!buildupEvent&&!previousEvent&&<Text style={styles.waiting}>The teams are settling into the match.</Text>}
+        {phase!=='halftime'&&!currentEvent&&!buildupEvent&&previousEvent&&<ToneEvent event={previousEvent} homePlayers={homePlayers} awayPlayers={awayPlayers} homeClubId={match.homeId}/>}
+        {phase!=='halftime'&&!currentEvent&&!buildupEvent&&!previousEvent&&<Text style={styles.waiting}>The teams are settling into the match.</Text>}
+        <View style={styles.liveEventLog}>
+          <Text style={s.heading}>Match events · {visibleEvents.length}</Text>
+          <ScrollView style={styles.liveEventScroll} contentContainerStyle={styles.liveEventContent} scrollEnabled={visibleEvents.length>3}>
+            {visibleEvents.length?visibleEvents.map((event,index)=><View key={`${event.minute}-${index}`} style={styles.liveEventItem}>
+              <Text style={styles.eventLogLabel}>{event.minute}′ · {momentLabel(event)}</Text>
+              <Text style={styles.liveEventText}>{event.text}</Text>
+            </View>):<Note>Match events will appear here.</Note>}
+          </ScrollView>
+        </View>
       </View>
       <View style={styles.controls}>
         <View style={styles.speedControls}>
@@ -214,11 +231,16 @@ const styles=StyleSheet.create({
   score:{fontSize:44,fontWeight:'700',color:c.primary,fontVariant:['tabular-nums']},
   progressTrack:{height:5,backgroundColor:c.border},
   progressFill:{height:5,backgroundColor:c.primary},
-  liveArea:{flex:1,justifyContent:'center',gap:12},
+  liveArea:{flex:1,gap:8,minHeight:0},
   waiting:{fontSize:16,color:c.mutedForeground,textAlign:'center',padding:20},
   buildup:{borderWidth:1,borderColor:c.border,backgroundColor:c.card,padding:16,gap:7},
   buildupLabel:{fontSize:11,fontWeight:'700',letterSpacing:1,color:c.mutedForeground},
   buildupText:{fontSize:18,lineHeight:26,fontWeight:'600',color:c.foreground},
+  liveEventLog:{flex:1,minHeight:70,borderWidth:1,borderColor:c.border,backgroundColor:c.card,padding:10,gap:4},
+  liveEventScroll:{flex:1},
+  liveEventContent:{gap:7,paddingBottom:4},
+  liveEventItem:{borderTopWidth:1,borderTopColor:c.border,paddingTop:7,gap:2},
+  liveEventText:{fontSize:13,lineHeight:18,color:c.foreground},
   eventCard:{borderWidth:1,padding:16,gap:7},
   eventHeader:{flexDirection:'row',justifyContent:'space-between',alignItems:'center',gap:10},
   eventTitle:{fontSize:13,fontWeight:'700',letterSpacing:.8,color:c.foreground},

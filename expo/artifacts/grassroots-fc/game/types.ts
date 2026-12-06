@@ -18,6 +18,7 @@ export interface Fixture { homeId: string; awayId: string }
 export type ChanceType='open_play'|'through_ball'|'cross'|'set_piece'|'counter_attack'|'pressing_turnover';
 export interface ChanceData {
   attackerId:number; assisterId?:number; goalkeeperId?:number;
+  danger?:number;
   type:ChanceType; outcome:'goal'|'save'|'wide'|'blocked';
 }
 export interface MatchEvent {

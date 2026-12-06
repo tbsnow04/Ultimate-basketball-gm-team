@@ -3,9 +3,11 @@ import assert from 'node:assert/strict';
 import { createGame, ownClub, playRound } from '../game/game';
 import { seededRandom } from '../game/random';
 import { simulateMatch } from '../game/sim';
-import { getPlaybackSummary, playbackDurationMs, skipPlaybackToFullTime } from '../game/playback';
+import { CHANCE_BUILD_UP_TEMPLATES, chanceBuildUpLines } from '../game/commentary';
+import { getPlaybackSummary, playbackDurationMs, playbackSchedule, skipPlaybackToFullTime } from '../game/playback';
 import { parseSave } from '../game/save';
 import { benchmarkTeams } from '../game/benchmarks';
+import type { MatchEvent } from '../game/types';
 
 test('simulation is deterministic, produces valid statistics and does not mutate clubs',()=>{
   const game=createGame(),a=game.clubs[0]!,b=game.clubs[1]!,before=JSON.stringify(game);
@@ -73,15 +75,137 @@ test('match playback reveals the stored result and player statistics without cha
   assert.equal(JSON.stringify(match),before);
 });
 
-test('playback pacing stays within 60–90 seconds and doubles at 2×',()=>{
+test('playback uses 20–30 seconds of quiet clock and stays within 60–100 seconds',()=>{
   const game=createGame(49);playRound(game);
   const match=game.lastMatch!;
+  const schedule=playbackSchedule(match.events);
   const normal=playbackDurationMs(match,1),fast=playbackDurationMs(match,2);
-  assert.ok(normal>=60_000&&normal<=90_000);
+  assert.ok(schedule.quietTimeMs>=20_000&&schedule.quietTimeMs<=30_000);
+  assert.ok(normal>=60_000&&normal<=100_000);
   assert.equal(fast,normal/2);
+  assert.equal(normal,schedule.durationMs);
+  const goalIndex=match.events.findIndex(event=>event.type==='goal');
+  assert.ok(goalIndex>=0);
+  assert.deepEqual(schedule.events[goalIndex]!.buildStepMs,[1_200,1_200]);
+  assert.equal(schedule.events[goalIndex]!.revealMs,2_500);
   assert.deepEqual(skipPlaybackToFullTime(match.events.length),{
     minute:90,eventIndex:match.events.length,phase:'fulltime',
   });
+});
+
+test('busy playback shortens minor events before goal build-up',()=>{
+  const events:MatchEvent[]=[
+    ...Array.from({length:12},(_,i)=>({
+      minute:i*7,type:'goal' as const,clubId:'home',playerId:i,text:'Goal',
+      chance:{attackerId:i,assisterId:i+1,type:'open_play' as const,outcome:'goal' as const},
+    })),
+    ...Array.from({length:40},(_,i)=>({
+      minute:i*2,type:'sub' as const,clubId:'home',playerId:i,text:'Substitution',
+    })),
+  ];
+  const schedule=playbackSchedule(events);
+  assert.ok(schedule.durationMs<=100_000);
+  assert.ok(schedule.quietTimeMs>=20_000);
+  assert.ok(schedule.events.slice(0,12).every(timing=>
+    timing.buildStepMs.length===2&&timing.buildStepMs.every(ms=>ms===1_200),
+  ));
+  assert.ok(schedule.events.slice(12).some(timing=>timing.revealMs<1_000));
+});
+
+test('low-danger misses stay brief while dangerous misses get a full build-up',()=>{
+  const lowDanger:MatchEvent={
+    minute:22,type:'wide',clubId:'home',playerId:1,text:'Shot wide.',
+    chance:{attackerId:1,type:'open_play',outcome:'wide',danger:.08},
+  };
+  const dangerous:MatchEvent={...lowDanger,chance:{...lowDanger.chance!,danger:.31}};
+  const [lowTiming]=playbackSchedule([lowDanger]).events;
+  const [highTiming]=playbackSchedule([dangerous]).events;
+  assert.deepEqual(lowTiming!.buildStepMs,[]);
+  assert.equal(lowTiming!.revealMs,1_000);
+  assert.deepEqual(highTiming!.buildStepMs,[1_200,1_200]);
+  assert.equal(highTiming!.revealMs,2_500);
+});
+
+test('chance build-up is outcome-independent and uses two narrative steps',()=>{
+  const game=createGame(61208),home=game.clubs[0]!,away=game.clubs[1]!;
+  const result=simulateMatch(home,away,seededRandom(378));
+  const chanceEvent=result.events.find(event=>event.chance)!;
+  assert.ok(chanceEvent);
+  const possibilities=[
+    {type:'goal' as const,outcome:'goal' as const},
+    {type:'save' as const,outcome:'save' as const},
+    {type:'wide' as const,outcome:'wide' as const},
+    {type:'blocked' as const,outcome:'blocked' as const},
+  ];
+  const narratives=possibilities.map(({type,outcome})=>{
+    const event:MatchEvent={...chanceEvent,type,chance:{...chanceEvent.chance!,outcome}};
+    return chanceBuildUpLines(event,home.id,home.squad,away.squad,7);
+  });
+  assert.ok(narratives.every(lines=>lines.length===2));
+  assert.ok(narratives.every(lines=>JSON.stringify(lines)===JSON.stringify(narratives[0])));
+  const roster=chanceEvent.clubId===home.id?home.squad:away.squad;
+  const attacker=roster.find(player=>player.id===chanceEvent.chance!.attackerId)!;
+  const assisterId=chanceEvent.chance!.assisterId??chanceEvent.assistId;
+  const assister=assisterId===undefined?undefined:roster.find(player=>player.id===assisterId);
+  const text=narratives[0]!.join(' ');
+  assert.ok(text.includes(attacker.name));
+  assert.ok(text.includes(attacker.subPosition.toLowerCase()));
+  if(assister)assert.ok(text.includes(assister.name));
+  assert.doesNotMatch(text,/\b(goal|save|wide|blocked|keeper)\b/i);
+});
+
+test('every chance type has three distinct options for each build-up step',()=>{
+  const context={attacker:'Alex Forward',assister:'Sam Midfielder',position:'centre forward'};
+  for(const [chanceType,steps] of Object.entries(CHANCE_BUILD_UP_TEMPLATES)) {
+    for(const [index,templates] of [steps.first,steps.second].entries()) {
+      assert.equal(templates.length,3,`${chanceType} step ${index+1}`);
+      assert.equal(new Set(templates.map(template=>template(context))).size,3,`${chanceType} step ${index+1}`);
+    }
+  }
+});
+
+test('build-up lines stay varied across a sample of twenty matches',()=>{
+  const lineCounts=new Map<string,number>();
+  let chanceCount=0;
+  for(let sample=0;sample<20;sample++) {
+    const game=createGame(73000+sample),home=game.clubs[0]!,away=game.clubs[1]!;
+    const result=simulateMatch(home,away,seededRandom(81000+sample));
+    for(const [eventIndex,event] of result.events.entries()) {
+      if(!event.chance)continue;
+      chanceCount++;
+      const lines=chanceBuildUpLines(event,home.id,home.squad,away.squad,eventIndex);
+      assert.equal(lines.length,2);
+      for(const line of lines)lineCounts.set(line,(lineCounts.get(line)??0)+1);
+    }
+  }
+  const highestShare=Math.max(...lineCounts.values())/chanceCount;
+  const mostCommon=[...lineCounts.entries()].sort((a,b)=>b[1]-a[1])[0]!;
+  console.info('BUILDUP_VARIETY',JSON.stringify({
+    matches:20,chances:chanceCount,uniqueLines:lineCounts.size,
+    mostCommonCount:mostCommon[1],mostCommonPct:mostCommon[1]/chanceCount*100,
+  }));
+  assert.ok(chanceCount>80,`only ${chanceCount} chances were sampled`);
+  assert.ok(highestShare<=.1,`a build-up line appeared in ${(highestShare*100).toFixed(1)}% of chances`);
+});
+
+test('1× playback examples cover 0–0, 2–1 and high-scoring matches',()=>{
+  const [home,away]=benchmarkTeams();
+  const samples:Record<string,{seed:number;score:string;events:number;seconds:number}|undefined>={
+    '0-0':undefined,'2-1':undefined,'5+ goals':undefined,
+  };
+  for(let seed=1;seed<=1_000&&Object.values(samples).some(sample=>!sample);seed++) {
+    const result=simulateMatch(home,away,seededRandom(91_000+seed));
+    const totalGoals=result.homeGoals+result.awayGoals;
+    const row={seed,score:`${result.homeGoals}-${result.awayGoals}`,events:result.events.length,seconds:playbackDurationMs(result)/1000};
+    if(result.homeGoals===0&&result.awayGoals===0)samples['0-0']??=row;
+    if(result.homeGoals===2&&result.awayGoals===1)samples['2-1']??=row;
+    if(totalGoals>=5)samples['5+ goals']??=row;
+  }
+  console.info('PLAYBACK_TIMING_SAMPLES',JSON.stringify(samples));
+  for(const [label,sample] of Object.entries(samples)) {
+    assert.ok(sample,`no ${label} example found in 1,000 seeded matches`);
+    assert.ok(sample.seconds>=60&&sample.seconds<=100,`${label} playback was ${sample.seconds}s`);
+  }
 });
 
 test('post-match injury reports are retained in the saved match result',()=>{

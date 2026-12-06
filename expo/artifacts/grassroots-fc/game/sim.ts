@@ -140,7 +140,7 @@ export function simulateMatch(home:Club,away:Club,rng:Random,homeBonus=0):MatchR
       if(outcome==='blocked'&&rng()<.45)corners[team]!++;
       events.push({
         minute,type:outcome,clubId:club.id,playerId:shooter.id,assistId:assist?.id,
-        chance:{attackerId:shooter.id,assisterId:assist?.id,goalkeeperId:keeper?.id,type:chanceType,outcome},
+        chance:{attackerId:shooter.id,assisterId:assist?.id,goalkeeperId:keeper?.id,danger:conversion,type:chanceType,outcome},
         text:outcome==='goal'?`Goal for ${club.name}: ${shooter.name}${assist?` (assist ${assist.name})`:''}.`:
           `${shooter.name}: ${outcome==='save'?'shot saved':outcome==='wide'?'shot wide':'shot blocked'}.`,
       });
