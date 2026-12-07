@@ -3,7 +3,7 @@ import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import colors from '@/constants/colors';
 import { chanceBuildUpLines } from '@/game/commentary';
 import {
-  getLastPlaybackSpeed, getPlaybackSummary, liveScore,
+  getLastPlaybackSpeed, getPlaybackSummary, liveScore, playerEventMarkers,
   playbackClockStep, playbackSchedule, rememberPlaybackSpeed, skipPlaybackToFullTime, skipPlaybackToHalfTime,
 } from '@/game/playback';
 import type { GameState, HalfTimeChoices, MatchEvent, MatchResult, PendingRoundState, Player, PlayerMatchStats } from '@/game/types';
@@ -47,13 +47,16 @@ function ToneEvent({event,homePlayers,awayPlayers,homeClubId}:{
   </View>;
 }
 
-function PlayerRatings({stats,players,title}:{stats:PlayerMatchStats[];players:Player[];title:string}) {
+function PlayerRatings({stats,players,title,match,clubId}:{
+  stats:PlayerMatchStats[];players:Player[];title:string;match:MatchResult;clubId:string;
+}) {
   return <View testID="player-rating-group" style={styles.ratingGroup}>
     <Text style={s.heading}>{title}</Text>
     {stats.map(stat=>{
       const player=players.find(item=>item.id===stat.playerId);
+      const markers=playerEventMarkers(match,clubId,stat.playerId);
       return <Line key={stat.playerId}
-        label={`${player?.name??`Player ${stat.playerId}`} · ${stat.goals}G ${stat.assists}A${stat.red?' · Red':''}${stat.yellow?' · Yellow':''}`}
+        label={`${stat.playerName??player?.name??`Player ${stat.playerId}`}${markers.length?` ${markers.join(' ')}`:''}`}
         value={stat.rating.toFixed(1)}/>;
     })}
   </View>;
@@ -247,8 +250,8 @@ export function MatchPlayback({
           <Line label="On target" value={`${summary.homeSOT} — ${summary.awaySOT}`}/>
           <Line label="Possession" value={`${summary.homePossession}% — ${summary.awayPossession}%`}/>
         </View>
-        <PlayerRatings title={homeClub.name} stats={summary.homePlayers} players={homePlayers}/>
-        <PlayerRatings title={awayClub.name} stats={summary.awayPlayers} players={awayPlayers}/>
+        <PlayerRatings title={homeClub.name} stats={summary.homePlayers} players={homePlayers} match={playbackMatch} clubId={playbackMatch.homeId}/>
+        <PlayerRatings title={awayClub.name} stats={summary.awayPlayers} players={awayPlayers} match={playbackMatch} clubId={playbackMatch.awayId}/>
         <View style={styles.returnButton}><Button title="Return to club" id="return-to-club" onPress={returnToClub}/></View>
       </ScrollView>
     </>}

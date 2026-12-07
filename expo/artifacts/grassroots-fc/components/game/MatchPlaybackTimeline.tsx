@@ -16,17 +16,17 @@ function TimelineEvent({entry,homePlayers,awayPlayers}:{
 }) {
   const event=entry.event;
   const players=entry.side==='home'?homePlayers:awayPlayers;
-  const name=event.type==='goal'?playerName(players,event.chance?.attackerId??event.playerId):playerName(players,event.playerId);
+  const name=event.playerName??(event.type==='goal'?playerName(players,event.chance?.attackerId??event.playerId):playerName(players,event.playerId));
   let icon='🩹',detail='';
   if(event.type==='goal') {
     icon='⚽';
     const assisterId=event.chance?.assisterId??event.assistId;
-    detail=assisterId===undefined?'':`Assist: ${playerName(players,assisterId)}`;
+    detail=assisterId===undefined?'':`Assist: ${event.assistName??playerName(players,assisterId)}`;
   } else if(event.type==='yellow')icon='🟨';
   else if(event.type==='red')icon='🟥';
   else if(event.type==='sub') {
     icon='🔄';
-    detail=event.replacedPlayerId===undefined?'':`Off: ${playerName(players,event.replacedPlayerId)}`;
+    detail=event.replacedPlayerId===undefined?'':`Off: ${event.replacedPlayerName??playerName(players,event.replacedPlayerId)}`;
   }
   return <View style={[
     styles.event,entry.side==='home'?styles.home:styles.away,

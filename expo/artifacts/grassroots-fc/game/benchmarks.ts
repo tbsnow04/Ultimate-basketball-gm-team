@@ -8,6 +8,7 @@ import { stadiumHomeBonus } from './progression';
 import { matchdayBudget } from './finances';
 import { DIVISIONS, promotionBonus, prizeMoney } from './league';
 import type { Club, Formation, PlayStyle } from './types';
+import { assignSeasonObjectives, settleSeasonObjectives } from './objectives';
 
 export function benchmarkTeams(rating=60):[Club,Club] {
   const game=createGame(20261202),home:Club=JSON.parse(JSON.stringify(game.clubs[0]));
@@ -179,25 +180,66 @@ export function runDivisionHealth(seasons=20,seed=20261202) {
     targets:game.aiQualityTargets,rows,signings:game.aiTransfers?.filter(t=>t.reason==='signing').length??0,
     vacancies:game.aiTransfers?.filter(t=>t.reason==='vacancy').length??0};
 }
+export function runObjectiveCalibration(seeds=[20261221,20261222,20261223],seasons=20) {
+  const rows=seeds.map(seed=>{
+    const game=createGame(seed);
+    for(let round=0;round<seasons*14;round++)playRound(game);
+    const reviews=game.summaries.slice(0,seasons).flatMap(summary=>summary.objectiveReview?[summary.objectiveReview]:[]);
+    const completed=reviews.filter(review=>review.main.completed).length;
+    return {seed,seasons:reviews.length,completed,completionRate:reviews.length?completed/reviews.length:0};
+  });
+  const completed=rows.reduce((sum,row)=>sum+row.completed,0),totalSeasons=rows.reduce((sum,row)=>sum+row.seasons,0);
+  return {seeds,seasons,definition:'No purchases, tactical changes, or objective-specific actions; standard match simulation only.',
+    completed,totalSeasons,overallCompletionRate:totalSeasons?completed/totalSeasons:0,rows};
+}
 export function runFinanceCheck(seeds=100) {
+  const prepareDivision=(game:ReturnType<typeof createGame>,division:number)=>{
+    const own=game.clubs.find(club=>club.id===game.ownClubId)!;
+    if(own.division!==division) {
+      const swap=game.clubs.find(club=>club.division===division&&club.id!==own.id)!;
+      swap.division=own.division;own.division=division;
+    }
+    game.division=division;
+    game.objectives=assignSeasonObjectives(game);
+    game.objectives.side.progress=game.objectives.side.target;
+    game.objectives.side.completed=true;
+  };
+  const withObjectiveRewards=(game:ReturnType<typeof createGame>,position:number)=>{
+    const review=settleSeasonObjectives(game,position);
+    return {main:review.mainCashReward,side:review.sideCashReward};
+  };
   const divisions=DIVISIONS.map((division,d)=>{
-    const values:number[]=[];
+    const values:number[]=[],baseValues:number[]=[],mainRewards:number[]=[],sideRewards:number[]=[];
     for(let seed=1;seed<=seeds;seed++) {
-      const game=createGame(seed);game.division=d;
-      values.push(7*(matchdayBudget(game,true).net+matchdayBudget(game,false).net)+prizeMoney(d,5));
+      const game=createGame(seed);prepareDivision(game,d);
+      const operatingNet=7*(matchdayBudget(game,true).net+matchdayBudget(game,false).net);
+      const baseNet=operatingNet+prizeMoney(d,5);
+      const reward=withObjectiveRewards(game,5);
+      mainRewards.push(reward.main);sideRewards.push(reward.side);
+      baseValues.push(baseNet);
+      values.push(baseNet+reward.main+reward.side);
     }
     return {division:division.name,seeds,position:5,mean:values.reduce((s,n)=>s+n,0)/seeds,
-      min:Math.min(...values),max:Math.max(...values),withinTarget:values.every(n=>n>=-10000&&n<=10000)};
+      min:Math.min(...values),max:Math.max(...values),baseMean:baseValues.reduce((s,n)=>s+n,0)/seeds,
+      baseMin:Math.min(...baseValues),baseMax:Math.max(...baseValues),meanMainObjectiveReward:mainRewards.reduce((s,n)=>s+n,0)/seeds,
+      meanSideObjectiveReward:sideRewards.reduce((s,n)=>s+n,0)/seeds,
+      baseWithinTarget:baseValues.every(n=>n>=-10000&&n<=10000)};
   });
   const promoted=[0,1].map(fromDivision=>{
-    const toDivision=fromDivision+1,values:number[]=[];
+    const toDivision=fromDivision+1,values:number[]=[],baseValues:number[]=[],mainRewards:number[]=[],sideRewards:number[]=[];
     for(let seed=1;seed<=seeds;seed++) {
-      const game=createGame(seed);game.division=toDivision;
-      values.push(7*(matchdayBudget(game,true).net+matchdayBudget(game,false).net)+
-        prizeMoney(toDivision,5)+promotionBonus(toDivision));
+      const game=createGame(seed);prepareDivision(game,toDivision);
+      const operatingNet=7*(matchdayBudget(game,true).net+matchdayBudget(game,false).net);
+      const baseNet=operatingNet+prizeMoney(toDivision,5)+promotionBonus(toDivision);
+      const reward=withObjectiveRewards(game,5);
+      mainRewards.push(reward.main);sideRewards.push(reward.side);
+      baseValues.push(baseNet);
+      values.push(baseNet+reward.main+reward.side);
     }
     return {from:DIVISIONS[fromDivision]!.name,to:DIVISIONS[toDivision]!.name,seeds,position:5,
       mean:values.reduce((s,n)=>s+n,0)/seeds,min:Math.min(...values),max:Math.max(...values),
+      baseMean:baseValues.reduce((s,n)=>s+n,0)/seeds,baseMin:Math.min(...baseValues),baseMax:Math.max(...baseValues),
+      meanMainObjectiveReward:mainRewards.reduce((s,n)=>s+n,0)/seeds,meanSideObjectiveReward:sideRewards.reduce((s,n)=>s+n,0)/seeds,
       everySampleNonnegative:values.every(n=>n>=0)};
   });
   return {position5Midtable:divisions,promotedPosition5:promoted};

@@ -2,6 +2,7 @@ import type { GameState, Player, Position, Random } from './types';
 import { choose, integer } from './random';
 import { createPlayer, playerValue } from './players';
 import { applyBestFitTactics } from './tactics';
+import { recordYoungSigning } from './objectives';
 export const MAX_SQUAD_SIZE=20;
 const minimum:Record<Position,number>={GK:2,DEF:5,MID:4,FWD:3};
 export function canSell(game:GameState,player:Player):boolean {
@@ -22,6 +23,7 @@ export function buyPlayer(game:GameState,id:number):void {
   if(game.cash<0) throw new Error('The board has frozen player purchases while the club is in debt.');
   if(game.cash<item.price) throw new Error('Not enough cash to sign this player.');
   game.cash-=item.price; club.squad.push(item.player); game.market=game.market.filter(p=>p!==item);
+  recordYoungSigning(game,item.player.age);
   game.ledger.push({season:game.season,round:game.round+1,description:`Signed ${item.player.name}`,amount:-item.price});
 }
 export function transferPlayerToAi(game:GameState,playerId:number,cause:'quick'|'board'): {buyerName:string;amount:number;playerName:string} {

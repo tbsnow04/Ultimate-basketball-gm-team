@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import type { GameState } from './types';
 import { migrateLegacyGame } from './game';
+import { assignSeasonObjectives } from './objectives';
 
 export const SAVE_KEY='grassroots-fc-expo-v2';
 export const BACKUP_KEY=`${SAVE_KEY}-backup`;
@@ -11,15 +12,17 @@ const player=z.object({
   passing:z.number().min(1).max(99),shooting:z.number().min(1).max(99),tackling:z.number().min(1).max(99),
   speed:z.number().min(1).max(99),stamina:z.number().min(1).max(99),composure:z.number().min(1).max(99),
   injury:nonnegative,ban:nonnegative,history:z.array(z.number().min(0).max(10)),
+  academyGraduate:z.boolean().optional(),
 });
 const fixture=z.object({homeId:z.string(),awayId:z.string()});
-const stats=z.object({playerId:nonnegative,goals:nonnegative,assists:nonnegative,yellow:nonnegative,red:z.boolean(),rating:z.number()});
+const stats=z.object({playerId:nonnegative,goals:nonnegative,assists:nonnegative,yellow:nonnegative,red:z.boolean(),rating:z.number(),playerName:z.string().optional()});
 const result=fixture.extend({
   homeGoals:nonnegative,awayGoals:nonnegative,homeShots:nonnegative,awayShots:nonnegative,
   homeSOT:nonnegative,awaySOT:nonnegative,homePossession:z.number(),homeCorners:nonnegative,awayCorners:nonnegative,
   homeFouls:nonnegative,awayFouls:nonnegative,
   events:z.array(z.object({minute:nonnegative,type:z.enum(['goal','yellow','red','sub','save','wide','blocked','injury']),
     clubId:z.string(),playerId:nonnegative,text:z.string(),assistId:nonnegative.optional(),replacedPlayerId:nonnegative.optional(),
+    playerName:z.string().optional(),assistName:z.string().optional(),replacedPlayerName:z.string().optional(),
     chance:z.object({attackerId:nonnegative,assisterId:nonnegative.optional(),goalkeeperId:nonnegative.optional(),
       danger:z.number().min(0).max(1).optional(),
       type:z.enum(['open_play','through_ball','cross','set_piece','counter_attack','pressing_turnover']),
@@ -42,6 +45,19 @@ const matchEngine=fixture.extend({
 });
 const pendingRound=z.object({
   stage:z.enum(['firstHalfPlayback','halftime']),before:result.array(),match:matchEngine,
+  originalChoices:z.object({
+    clubId:z.string(),formation:z.enum(['4-4-2','4-3-3','5-3-2']),
+    style:z.enum(['Possession','Counter-attack','High press']),lineup:z.array(z.number().nullable()).max(11),
+  }).optional(),
+});
+const objective=z.object({
+  id:z.string(),kind:z.enum(['position','academy_appearances','positive_cash','stadium_occupancy','young_signings','clean_sheets']),
+  title:z.string(),target:z.number().int().positive(),progress:nonnegative,completed:z.boolean(),
+});
+const objectives=z.object({season:z.number().int().positive(),main:objective,side:objective});
+const objectiveReview=z.object({
+  main:objective,side:objective,mainCashReward:nonnegative,mainFanChange:z.number().int(),
+  sideCashReward:nonnegative,sideFanChange:z.number().int(),
 });
 const matchTotals=z.object({goals:nonnegative,games:nonnegative,homeWins:nonnegative,draws:nonnegative,awayWins:nonnegative});
 const totals=matchTotals.extend({operatingNet:z.number()});
@@ -56,6 +72,7 @@ const currentClub=oldClub.omit({tempo:true}).extend({
 const summaryBase=totals.extend({
   season:nonnegative,division:nonnegative,position:z.number(),cash:z.number(),averageAge:z.number(),
   retired:nonnegative,outcome:z.string(),clubOverall:z.number().min(1).max(99).optional(),
+  objectiveReview:objectiveReview.optional(),
 });
 const legacySchema=z.object({
   version:z.literal(2),rng:nonnegative,nextId:z.number().int().positive(),ownClubId:z.string(),
@@ -77,6 +94,7 @@ const worldSchema=legacySchema.omit({table:true,schedule:true}).extend({
   version:z.literal(3),
   debtWarning:z.boolean().optional(),
   pendingRound:pendingRound.optional(),
+  objectives:objectives.optional(),
   aiQualityTargets:z.array(z.number().min(1).max(99)).length(3).optional(),
   aiTransfers:z.array(z.object({season:nonnegative,clubId:z.string(),playerId:nonnegative,replacedId:nonnegative.optional(),
     reason:z.enum(['vacancy','signing'])})).optional(),
@@ -92,6 +110,7 @@ const worldSchema=legacySchema.omit({table:true,schedule:true}).extend({
     divisionStats:z.object({division:z.number().int().min(0).max(2),games:nonnegative,goals:nonnegative}).array(),
     prizeMoney:nonnegative.default(0),promotionBonus:nonnegative.default(0),debtWarning:z.boolean().default(false),
     forcedSale:z.string().nullable().default(null),forcedSaleAmount:nonnegative.default(0),
+    objectiveReview:objectiveReview.optional(),
   })),
 });
 export function parseSave(raw:string):GameState {
@@ -129,6 +148,8 @@ export function parseSave(raw:string):GameState {
   const parsed=worldSchema.safeParse(data);
   if(!parsed.success) throw new Error('This save is damaged or belongs to an unsupported version. It has not been overwritten.');
   const game=parsed.data;
+  if(!game.objectives)game.objectives=assignSeasonObjectives(game as GameState);
+  if(game.objectives.season!==game.season)throw new Error('Save contains objectives for a different season. It has not been overwritten.');
   const clubIds=new Set(game.clubs.map(c=>c.id));
   const playerIds=game.clubs.flatMap(c=>c.squad.map(p=>p.id));
   const allIds=[...playerIds,...game.market.map(m=>m.player.id)];
@@ -139,10 +160,14 @@ export function parseSave(raw:string):GameState {
     );
     const home=game.clubs.find(club=>club.id===pending.match.homeId),away=game.clubs.find(club=>club.id===pending.match.awayId);
     const sidePlayers=[home,away],sideKeys=['home','away'] as const;
+    const original=game.pendingRound.originalChoices;
+    const originalClub=game.clubs.find(club=>club.id===original?.clubId);
+    const originalValid=!original||(original.clubId===game.ownClubId&&Boolean(originalClub)&&
+      original.lineup.every(id=>id===null||originalClub!.squad.some(player=>player.id===id)));
     pendingIsValid=ownIndex===pending.before.length&&(pending.match.homeId===game.ownClubId||pending.match.awayId===game.ownClubId)&&pending.before.every((saved,index)=>{
       const fixture=game.leagues.flatMap(league=>league.schedule[game.round]!)[index]!;
       return saved.homeId===fixture.homeId&&saved.awayId===fixture.awayId;
-    })&&Boolean(home&&away)&&
+    })&&Boolean(home&&away)&&originalValid&&
       sidePlayers.every((club,index)=>{
         const side=sideKeys[index]!,roster=new Set(club!.squad.map(player=>player.id));
         const active=pending.match.activePlayerIds[side],used=pending.match.usedPlayerIds[side];
@@ -172,6 +197,10 @@ export function parseSave(raw:string):GameState {
     game.totals.games!==game.leagues.reduce((s,l)=>s+l.totals.games,0)||
      game.totals.totalIncome-game.totals.totalWages!==game.totals.operatingNet||!pendingIsValid) {
     throw new Error('Save contains invalid club or player records. It has not been overwritten.');
+  }
+  if(game.pendingRound&&!game.pendingRound.originalChoices) {
+    const own=game.clubs.find(club=>club.id===game.ownClubId)!;
+    game.pendingRound.originalChoices={clubId:own.id,formation:own.formation,style:own.style,lineup:[...own.lineup]};
   }
   return game as GameState;
 }

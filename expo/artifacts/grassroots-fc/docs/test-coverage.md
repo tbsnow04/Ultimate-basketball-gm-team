@@ -1,6 +1,6 @@
 # Automated test coverage
 
-The latest full run passed **76 tests, 0 failed**. One line per test:
+The latest full run passed **85 tests, 0 failed**. One line per test:
 
 1. A 15-OVR quality gap produces 65–75% strong-team wins and at most 15% losses in 5,000 games.
 2. Twenty thousand equal-60 OVR games retain 2.7 goals and 45/25/30 home/draw/away results.
@@ -16,7 +16,7 @@ The latest full run passed **76 tests, 0 failed**. One line per test:
 12. High press increases shot counts for both teams compared with possession.
 13. All divisions avoid quality deflation over 20 seasons with promotion and relegation.
 14. A ten-season mixed-strength career stays between 2.6 and 2.8 goals per match.
-15. Mid-table finances stay within £10,000 in all divisions and promotion prevents first-year losses.
+15. Position-five finance stays within £10,000 before objectives; the report then includes main and side rewards.
 16. Negative cash blocks player purchases and development spending.
 17. A debt rollover sells the most valuable player at 60% value and warns the board.
 18. Projected season balance includes remaining fixtures and the mid-table prize.
@@ -52,13 +52,13 @@ The latest full run passed **76 tests, 0 failed**. One line per test:
 48. No exact build-up line exceeds 10% of chances across twenty seeded matches.
 49. Seeded 1× examples for 0–0, 2–1 and 5+ goals stay within the target duration.
 50. Post-match injury reports remain in the saved match result.
-51. Latest match summary data survives saving and reopening unchanged.
+51. Latest match summary data, player names and ratings survive saving and reopening unchanged.
 52. Dismissals prevent later participation and cannot be undone by substitution.
 53. The tactics screen shows one measured best-fit suggestion and no second recommendation.
 54. Live playback keeps a scrollable log of revealed events.
 55. The world has three eight-club divisions and unique persistent 18-player squads.
 56. Promotion and relegation swap actual clubs simultaneously without cascading.
-57. Income, wages, cash and each division's match totals reconcile.
+57. Income, wages, cash, objective rewards and each division's match totals reconcile.
 58. All 23 AI club identities persist through a ten-season career.
 59. Midseason v2 save migration preserves the career and catches added divisions up.
 60. Save validation rejects duplicate divisions and inconsistent fixtures or finances.
@@ -72,9 +72,18 @@ The latest full run passed **76 tests, 0 failed**. One line per test:
 68. The full-time summary keeps the score and timeline inside its bounded scroll area.
 69. In 2,000 paired games, the best-fit halftime tactic improves second-half points by at least 0.05 per game.
 70. AI clubs keep measured best-fit tactics after creation, season recruitment, quick sale and an accepted transfer.
-71. A saved halftime state reloads, finishes all twelve round fixtures and applies its choices once.
+71. A saved halftime state reloads, restores original tactics and lineup after the match, and replaces unavailable players.
 72. First-half dismissals and injuries prevent later participation; substitutions stay within three and AI changes are injury-only.
 73. Yellow and red card events use different semantic colors.
 74. The Club header, tabs, content and footer scroll together as one screen.
 75. The halftime screen includes the score, stats, timeline, fit labels and substitution limit.
 76. A pending match opens directly at its saved halftime decision after reload.
+77. Every goal, assist, card, substitution and injury gets exactly one marker on the right player across twenty matches.
+78. Squad-rating rank assigns the right main goal, including Division Two's “Finish 6th or higher” target.
+79. Side goals exclude academy appearances before construction and stadium occupancy when the ground is too large for current demand.
+80. Live progress advances for cash, occupancy, academy appearances, young signings and clean sheets.
+81. Main and side completion award the expected cash and fan interest; three places above target doubles the main bonus.
+82. Objective assignment and progress survive reload, and an older v3 save receives a valid assignment.
+83. Unchanged-club main goals succeed in 27 of 60 seasons across three twenty-season seeds.
+84. Position-five finance checks include objective rewards; promoted clubs remain cash-positive in every sample.
+85. Club screen and match ratings expose live objective progress and event-derived player markers.

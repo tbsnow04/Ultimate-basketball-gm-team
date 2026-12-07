@@ -7,6 +7,7 @@ const playbackSource=readFileSync(new URL('../components/game/MatchPlayback.tsx'
 const halftimeSource=readFileSync(new URL('../components/game/HalfTimePanel.tsx',import.meta.url),'utf8');
 const screenSource=readFileSync(new URL('../app/(tabs)/index.tsx',import.meta.url),'utf8');
 const colorsSource=readFileSync(new URL('../constants/colors.ts',import.meta.url),'utf8');
+const clubSource=readFileSync(new URL('../components/game/ClubPanels.tsx',import.meta.url),'utf8');
 
 test('tactics screen shows only the measured best-fit suggestion',()=>{
   assert.equal((tacticsSource.match(/Best fit for this squad:/g)??[]).length,1);
@@ -70,4 +71,18 @@ test('a pending match resumes from the saved half-time state',()=>{
   assert.match(screenSource,/showPlayback\|\|pendingRound/);
   assert.match(screenSource,/onContinueHalfTime=\{\(choices:HalfTimeChoices,_skip:boolean\)=>\{\s*setShowPlayback\(true\);/);
   assert.match(playbackSource,/pendingRound\?'Skip to half-time':'Skip to full time'/);
+});
+
+test('match ratings use event-derived emoji markers without redundant stat labels',()=>{
+  assert.match(playbackSource,/playerEventMarkers\(match,clubId,stat\.playerId\)/);
+  assert.match(playbackSource,/stat\.playerName\?\?player\?\.name/);
+  assert.doesNotMatch(playbackSource,/· \$\{stat\.goals\}G/);
+});
+
+test('Club screen shows live board-objective progress and season-end rewards',()=>{
+  assert.match(clubSource,/Panel title="Board objectives"/);
+  assert.match(clubSource,/Current league position/);
+  assert.match(clubSource,/game\.objectives\.side\.progress/);
+  assert.match(clubSource,/objectiveReview\.mainCashReward/);
+  assert.match(clubSource,/objectiveReview\.sideCashReward/);
 });

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { benchmarkTeams, runDivisionHealth, runFinanceCheck, runHalfTimeTacticComparison, runStadium, runTacticalFitValidation, runTacticsMatrix, tacticExpectation } from '../game/benchmarks';
+import { benchmarkTeams, runDivisionHealth, runFinanceCheck, runHalfTimeTacticComparison, runObjectiveCalibration, runStadium, runTacticalFitValidation, runTacticsMatrix, tacticExpectation } from '../game/benchmarks';
 import { runDebug, runMismatch } from '../game/debug';
 import { simulateMatch } from '../game/sim';
 import { seededRandom, gameRandom } from '../game/random';
@@ -200,8 +200,16 @@ test('ten-season mixed-strength career scores between 2.6 and 2.8 goals per matc
 });
 test('mid-table prize keeps every division within £10k and promotion prevents first-year losses',()=>{
   const r=runFinanceCheck(100);console.info('FINANCE_CHECK',JSON.stringify(r));
-  assert.ok(r.position5Midtable.every(d=>d.withinTarget));
+  assert.ok(r.position5Midtable.every(d=>d.baseWithinTarget));
+  assert.ok(r.position5Midtable.every(d=>Math.abs(d.mean-d.baseMean-d.meanMainObjectiveReward-d.meanSideObjectiveReward)<.01));
   assert.ok(r.promotedPosition5.every(d=>d.everySampleNonnegative));
+  assert.ok(r.promotedPosition5.every(d=>Math.abs(d.mean-d.baseMean-d.meanMainObjectiveReward-d.meanSideObjectiveReward)<.01));
+});
+test('unchanged-club objectives meet their target in 45–65% of seasons across three seeds',()=>{
+  const report=runObjectiveCalibration([20261221,20261222,20261223],20);
+  console.info('OBJECTIVE_CALIBRATION',JSON.stringify(report));
+  assert.deepEqual(report.rows.map(row=>row.seasons),[20,20,20]);
+  assert.ok(report.overallCompletionRate>=.45&&report.overallCompletionRate<=.65,JSON.stringify(report));
 });
 test('negative cash blocks new purchases and all development spending',()=>{
   const game=createGame();game.cash=-1;

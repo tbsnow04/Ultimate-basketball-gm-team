@@ -72,7 +72,7 @@ function refreshActiveState(home:Club,away:Club,state:MatchEngineState) {
 function activeStatList(club:Club,stats:PlayerMatchStats[]) {
   return club.squad.flatMap(player=>{
     const item=stats.find(candidate=>candidate.playerId===player.id);
-    return item?[{...item}]:[];
+    return item?[{...item,playerName:item.playerName??player.name}]:[];
   });
 }
 function snapshot(home:Club,away:Club,state:MatchEngineState):MatchResult {
@@ -115,7 +115,7 @@ function simulateHalf(home:Club,away:Club,rng:Random,state:MatchEngineState):voi
         lineupChanged=true;
       } else playerStats.yellow++;
       setCount(state,team===0?'homeFouls':'awayFouls');
-      state.events.push({minute,type:red?'red':'yellow',clubId:clubs[team]!.id,playerId:player.id,text:`${player.name}: ${red?'sent off':'yellow card'}.`});
+      state.events.push({minute,type:red?'red':'yellow',clubId:clubs[team]!.id,playerId:player.id,playerName:player.name,text:`${player.name}: ${red?'sent off':'yellow card'}.`});
     }
     for(const injury of injurySlots.filter(slot=>slot.minute===minute)) {
       const team=injury.team,side=sideName(team),club=clubs[team]!;
@@ -124,7 +124,7 @@ function simulateHalf(home:Club,away:Club,rng:Random,state:MatchEngineState):voi
       const injured=choose(rng,active);
       state.activePlayerIds[side]=state.activePlayerIds[side].filter(id=>id!==injured.id);
       lineupChanged=true;
-      state.events.push({minute,type:'injury',clubId:club.id,playerId:injured.id,text:`${injured.name} is forced off with an injury.`});
+       state.events.push({minute,type:'injury',clubId:club.id,playerId:injured.id,playerName:injured.name,text:`${injured.name} is forced off with an injury.`});
       if(state.substitutionsUsed[side]>=3)continue;
       const used=new Set(state.usedPlayerIds[side]);
       const incoming=club.squad.filter(player=>available(player)&&!used.has(player.id)&&player.position===injured.position)
@@ -134,7 +134,8 @@ function simulateHalf(home:Club,away:Club,rng:Random,state:MatchEngineState):voi
       state.usedPlayerIds[side].push(incoming.id);
       state.substitutionsUsed[side]++;
       statFor(state,team,incoming.id);
-      state.events.push({minute,type:'sub',clubId:club.id,playerId:incoming.id,replacedPlayerId:injured.id,text:`${incoming.name} replaces ${injured.name}.`});
+       state.events.push({minute,type:'sub',clubId:club.id,playerId:incoming.id,replacedPlayerId:injured.id,
+         playerName:incoming.name,replacedPlayerName:injured.name,text:`${incoming.name} replaces ${injured.name}.`});
       lineupChanged=true;
     }
 
@@ -200,6 +201,7 @@ function simulateHalf(home:Club,away:Club,rng:Random,state:MatchEngineState):voi
       state.events.push({
         minute,type:outcome,clubId:club.id,playerId:shooter.id,
         ...(assist?{assistId:assist.id}:{}),
+        playerName:shooter.name,...(assist?{assistName:assist.name}:{}),
         chance:{
           attackerId:shooter.id,...(assist?{assisterId:assist.id}:{}),...(keeper?{goalkeeperId:keeper.id}:{}),
           danger:conversion,type:chanceType,outcome,
@@ -236,7 +238,8 @@ export function applyHalftimeSubstitutions(club:Club,state:MatchEngineState,chan
     state.usedPlayerIds[side].push(incoming.id);
     state.substitutionsUsed[side]++;
     statFor(state,side==='home'?0:1,incoming.id);
-    state.events.push({minute:46,type:'sub',clubId:club.id,playerId:incoming.id,replacedPlayerId:outgoing.id,text:`${incoming.name} replaces ${outgoing.name}.`});
+     state.events.push({minute:46,type:'sub',clubId:club.id,playerId:incoming.id,replacedPlayerId:outgoing.id,
+       playerName:incoming.name,replacedPlayerName:outgoing.name,text:`${incoming.name} replaces ${outgoing.name}.`});
   }
 }
 

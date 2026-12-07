@@ -2,12 +2,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { beginRoundToHalfTime, createGame, finishHalfTimeRound, markHalfTimeReached, ownClub, playRound } from '../game/game';
 import { seededRandom } from '../game/random';
-import { available } from '../game/lineup';
+import { autoLineup, available, FORMATIONS } from '../game/lineup';
 import { getPartialMatchResult, simulateFirstHalf, simulateMatch, simulateSecondHalf } from '../game/sim';
 import { CHANCE_BUILD_UP_TEMPLATES, chanceBuildUpLines } from '../game/commentary';
 import {
   buildMatchTimeline, getLastPlaybackSpeed, getPlaybackSummary, liveScore, playbackClockStep,
-  playbackDurationMs, playbackSchedule, rememberPlaybackSpeed, skipPlaybackToFullTime, skipPlaybackToHalfTime,
+  playbackDurationMs, playbackSchedule, playerEventMarkers, rememberPlaybackSpeed, skipPlaybackToFullTime, skipPlaybackToHalfTime,
 } from '../game/playback';
 import { parseSave } from '../game/save';
 import { benchmarkTeams } from '../game/benchmarks';
@@ -63,6 +63,9 @@ test('one round plays twelve fixtures with real squads and processes availabilit
 
 test('half-time saves and reloads one pending match, then applies choices once',()=>{
   const game=createGame(61230);
+  const original=ownClub(game);
+  original.formation='5-3-2';original.style='High press';original.lineup=autoLineup(original);
+  const preMatch={formation:original.formation,style:original.style,lineup:[...original.lineup]};
   beginRoundToHalfTime(game);
   const pending=game.pendingRound!;
   const home=game.clubs.find(club=>club.id===pending.match.homeId)!;
@@ -77,12 +80,24 @@ test('half-time saves and reloads one pending match, then applies choices once',
   const restored=parseSave(JSON.stringify(game));
   assert.deepEqual(restored.pendingRound,game.pendingRound);
   assert.equal(restored.pendingRound!.stage,'halftime');
+  assert.deepEqual(restored.pendingRound!.originalChoices,{clubId:restored.ownClubId,...preMatch});
   assert.equal(restored.rng,halftimeRng);
 
   const club=ownClub(restored),side=club.id===restored.pendingRound!.match.homeId?'home':'away';
   const active=restored.pendingRound!.match.activePlayerIds[side];
   const outgoing=club.lineup.find(id=>id!==null&&active.includes(id))??active[0]!;
   const incoming=club.squad.find(player=>available(player)&&!restored.pendingRound!.match.usedPlayerIds[side].includes(player.id))!;
+  const unavailableAtFullTime=club.squad.find(player=>preMatch.lineup.includes(player.id)&&player.id!==outgoing)!;
+  unavailableAtFullTime.injury=5;
+  const redCarded=club.squad.find(player=>preMatch.lineup.includes(player.id)&&player.id!==outgoing&&
+    player.id!==unavailableAtFullTime.id&&active.includes(player.id));
+  if(redCarded) {
+    restored.pendingRound!.match.activePlayerIds[side]=active.filter(id=>id!==redCarded.id);
+    const stats=restored.pendingRound!.match.playerStats[side].find(item=>item.playerId===redCarded.id)!;
+    stats.red=true;
+    restored.pendingRound!.match.events.push({minute:45,type:'red',clubId:club.id,playerId:redCarded.id,
+      playerName:redCarded.name,text:`${redCarded.name}: sent off.`});
+  }
   const halftimeChoices={formation:'4-3-3' as const,style:'Counter-attack' as const,substitutions:[{outId:outgoing,inId:incoming.id}]};
   finishHalfTimeRound(restored,halftimeChoices);
 
@@ -91,8 +106,16 @@ test('half-time saves and reloads one pending match, then applies choices once',
   assert.equal(restored.totals.games,12);
   assert.equal(restored.lastRound.length,12);
   assert.ok(restored.leagues.every(league=>league.totals.games===4&&league.table.every(row=>row.p===1)));
-  assert.equal(club.formation,'4-3-3');
-  assert.equal(club.style,'Counter-attack');
+  assert.equal(club.formation,preMatch.formation);
+  assert.equal(club.style,preMatch.style);
+  assert.equal(club.lineup.length,11);
+  assert.ok(!club.lineup.includes(unavailableAtFullTime.id),'Unavailable pre-match player should be removed from the restored lineup.');
+  if(redCarded) {
+    assert.equal(redCarded.ban,1);
+    assert.ok(!club.lineup.includes(redCarded.id),'Sent-off player should be removed from the restored lineup.');
+  }
+  assert.ok(club.lineup.every(id=>id===null||available(club.squad.find(player=>player.id===id)!)));
+  assert.ok(club.lineup.every((id,index)=>id===null||club.squad.find(player=>player.id===id)!.position===FORMATIONS[preMatch.formation][index]));
   assert.ok(restored.lastMatch!.events.some(event=>event.type==='sub'&&event.minute===46&&event.replacedPlayerId===outgoing&&event.playerId===incoming.id));
   assert.deepEqual(restored.lastMatch!.events.slice(0,partial.events.length),partial.events);
   assert.notEqual(restored.rng,halftimeRng);
@@ -358,6 +381,8 @@ test('latest match summary data survives saving and reloading unchanged',()=>{
   assert.ok(restored.lastMatch!.events.length>0);
   assert.ok(restored.lastMatch!.homePlayers.length>0);
   assert.ok(restored.lastMatch!.awayPlayers.length>0);
+  assert.ok([...restored.lastMatch!.homePlayers,...restored.lastMatch!.awayPlayers].every(player=>Boolean(player.playerName)));
+  assert.ok(restored.lastMatch!.events.every(event=>Boolean(event.playerName)));
 });
 
 test('dismissals prevent later participation and cannot be replaced by a substitute',()=>{
@@ -369,5 +394,56 @@ test('dismissals prevent later participation and cannot be replaced by a substit
       assert.ok(participated.includes(e.playerId));
       assert.ok(!r.events.some(red=>red.type==='red'&&red.playerId===e.playerId&&red.minute<e.minute));
     }
+  }
+});
+
+test('player rating markers match every event exactly across twenty matches',()=>{
+  const game=createGame(61234),observed=new Set<string>();
+  const verify=(match:NonNullable<typeof game.lastMatch>)=>{
+    const expected=new Map<number,string[]>();
+    const add=(id:number,marker:string)=>{
+      const list=expected.get(id)??[];
+      list.push(marker);expected.set(id,list);
+    };
+    for(const event of match.events) {
+      if(event.clubId!==match.homeId&&event.clubId!==match.awayId)continue;
+      observed.add(event.type);
+      if(event.type==='goal') {
+        add(event.playerId,'⚽');
+        const assister=event.assistId??event.chance?.assisterId;
+        if(assister!==undefined){add(assister,'👟');observed.add('assist');}
+      } else if(event.type==='yellow')add(event.playerId,'🟨');
+      else if(event.type==='red')add(event.playerId,'🟥');
+      else if(event.type==='injury')add(event.playerId,`🩹 ${event.minute}′`);
+      else if(event.type==='sub') {
+        add(event.playerId,`🔼 ${event.minute}′`);
+        if(event.replacedPlayerId!==undefined)add(event.replacedPlayerId,`🔽 ${event.minute}′`);
+      }
+    }
+    for(const [clubId,stats] of [[match.homeId,match.homePlayers],[match.awayId,match.awayPlayers]] as const) {
+      for(const stat of stats) {
+        const markers=playerEventMarkers(match,clubId,stat.playerId);
+        assert.deepEqual(markers,expected.get(stat.playerId)??[],`player ${stat.playerId} in ${clubId}`);
+        if(!expected.has(stat.playerId))assert.equal(markers.length,0);
+        expected.delete(stat.playerId);
+      }
+    }
+    assert.equal(expected.size,0,'Every event participant must appear in the player ratings.');
+  };
+  for(let matchNumber=0;matchNumber<20;matchNumber++) {
+    beginRoundToHalfTime(game);
+    markHalfTimeReached(game);
+    const pending=game.pendingRound!,club=ownClub(game);
+    const side=club.id===pending.match.homeId?'home':'away';
+    const active=pending.match.activePlayerIds[side];
+    const outgoing=active.find(id=>club.squad.some(player=>player.id===id));
+    const incoming=club.squad.find(player=>available(player)&&!pending.match.usedPlayerIds[side].includes(player.id));
+    finishHalfTimeRound(game,outgoing!==undefined&&incoming
+      ?{substitutions:[{outId:outgoing,inId:incoming.id}]}
+      :{});
+    verify(game.lastMatch!);
+  }
+  for(const type of ['goal','assist','yellow','red','sub','injury']) {
+    assert.ok(observed.has(type),`20 matches did not produce ${type} markers.`);
   }
 });

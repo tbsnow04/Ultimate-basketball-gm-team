@@ -1,28 +1,28 @@
 # Current verification
 
-These are actual seeded outputs from the current engine, not hand-entered targets.
+These are actual outputs from the current local implementation, not hand-entered targets.
 
-## Grassroots Expo branch verification
+## Current task verification
 
-The clean clone of `grassroots-expo` at baseline `7661d6bc77f2445f982aec3c54766675a4a4822c` reproduced the reported issues. Frozen install passed; typecheck failed because the parsed v3 clubs had legacy tempo fields and no required `style`; the full suite had **40 passed and 4 failed**, including three save parsing/migration failures and the debt message being masked by affordability.
+The full local test suite passed **85 tests, 0 failed**, and the workspace-wide typecheck passed. The seeded diagnostics, including objective calibration and reward-adjusted finance samples, also completed successfully.
 
-After the save-schema migration, debt-check precedence, and regression-test updates, a clean checkout passed frozen install, typecheck, and all **45 tests**. The fix was pushed to `grassroots-expo` at commit `774341f81c77c1299ef4beaefd1ede035f0acd16`, and a new clone of that pushed commit passed the same checks. Exact baseline, pre-push, and post-push command transcripts are in `save-fix-verification.txt`.
+The exact pushed-commit fresh-clone output is included in the task completion report.
 
 ## Commands and tests
 
 ```sh
-pnpm --filter @workspace/grassroots-fc typecheck
-pnpm --filter @workspace/grassroots-fc test
-pnpm --filter @workspace/grassroots-fc debug:seasons -- --save
+pnpm run typecheck
+pnpm --filter @workspace/grassroots-fc run test
+pnpm --filter @workspace/grassroots-fc run debug:seasons -- --save
 ```
 
-TypeScript passed. The latest suite passed **76 tests, 0 failed**. `test-coverage.md` lists every test on one line. The debug command does not mutate the live career; its seeded JSON snapshot is saved under ignored `generated-artifacts/verification/engine-checks.json`.
+All three commands passed. `test-coverage.md` lists all 85 tests. The debug command does not mutate the live career; its seeded JSON snapshot is saved under ignored `generated-artifacts/verification/engine-checks.json`.
 
 ## Ten-season career output
 
 ```text
-seed=20261202 seasons=10 clubs=24 divisions=3 matches=1680 goals=4493
-goals_per_match=2.674405 home=44.4048% draw=22.6190% away=32.9762%
+seed=20261202 seasons=10 clubs=24 divisions=3 matches=1680 goals=4528
+goals_per_match=2.695238 home=43.9286% draw=23.2738% away=32.7976%
 ```
 
 Each season includes all three divisions: 56 games per division, 168 total, across 14 rounds.
@@ -30,15 +30,15 @@ Each season includes all three divisions: 56 games per division, 168 total, acro
 | Season | Division | Pos | Age | Cash | Income | Wages | Debt warning | Forced sale | Matches D2/D1/Premier | Top 3 AI clubs by final position (squad OVR) |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | --- | --- | --- | --- |
 | 1 | Division Two | 8 | 26.83 | 73965 | 301185 | 307720 | no | none | 56/56/56 | Ironbridge United [club-2] 63.78; Frostgate Athletic [club-1] 62.50; Redwood Town [club-3] 58.22 |
-| 2 | Division Two | 8 | 27.83 | 59169 | 292648 | 307944 | no | none | 56/56/56 | Cobalt Rovers [club-4] 63.50; Redwood Town [club-3] 61.17; Thistledown FC [club-7] 63.22 |
-| 3 | Division Two | 6 | 28.83 | 48673 | 296148 | 307944 | no | none | 56/56/56 | Brambleford United [club-8] 63.00; Ashford Dynamo [club-5] 63.22; Eastmere Town [club-9] 63.56 |
-| 4 | Division Two | 8 | 29.83 | 38511 | 296610 | 307272 | no | none | 56/56/56 | Thistledown FC [club-7] 63.06; Redwood Town [club-3] 64.00; Harbour Vale [club-15] 63.39 |
-| 5 | Division Two | 8 | 30.83 | 24046 | 291131 | 306096 | no | none | 56/56/56 | Blackwater Athletic [club-17] 63.44; Cobalt Rovers [club-4] 64.67; Marlowe City [club-6] 62.78 |
-| 6 | Division Two | 8 | 31.83 | 12363 | 292009 | 304192 | no | none | 56/56/56 | Ironbridge United [club-2] 62.83; Stonehaven FC [club-12] 64.67; Eastmere Town [club-9] 62.17 |
-| 7 | Division Two | 6 | 30.67 | 8863 | 297320 | 302120 | no | none | 56/56/56 | Blackwater Athletic [club-17] 63.72; Eastmere Town [club-9] 61.72; Cobalt Rovers [club-4] 64.17 |
-| 8 | Division Two | 8 | 28.56 | 4921 | 297454 | 301896 | no | none | 56/56/56 | Ashford Dynamo [club-5] 62.89; Cobalt Rovers [club-4] 63.28; Brambleford United [club-8] 64.39 |
-| 9 | Division Two | 8 | 27.11 | 94457 | 292476 | 301840 | YES | Hugo Salgado → Aldercrest City (£98,400) | 56/56/56 | Brambleford United [club-8] 63.33; Harbour Vale [club-15] 62.00; Marlowe City [club-6] 62.00 |
-| 10 | Division Two | 8 | 28.11 | 87069 | 291544 | 299432 | no | none | 56/56/56 | Cobalt Rovers [club-4] 63.89; Ironbridge United [club-2] 62.67; Blackwater Athletic [club-17] 63.33 |
+| 2 | Division Two | 8 | 27.83 | 56069 | 289548 | 307944 | no | none | 56/56/56 | Cobalt Rovers [club-4] 63.50; Redwood Town [club-3] 61.17; Thistledown FC [club-7] 63.22 |
+| 3 | Division Two | 6 | 28.83 | 56515 | 292090 | 307944 | no | none | 56/56/56 | Brambleford United [club-8] 63.00; Ashford Dynamo [club-5] 63.22; Eastmere Town [club-9] 63.56 |
+| 4 | Division Two | 8 | 29.83 | 54184 | 298441 | 307272 | no | none | 56/56/56 | Thistledown FC [club-7] 63.06; Redwood Town [club-3] 64.00; Harbour Vale [club-15] 63.39 |
+| 5 | Division Two | 8 | 30.83 | 44433 | 289845 | 306096 | no | none | 56/56/56 | Blackwater Athletic [club-17] 63.44; Cobalt Rovers [club-4] 64.67; Marlowe City [club-6] 62.78 |
+| 6 | Division Two | 8 | 31.83 | 36491 | 289750 | 304192 | no | none | 56/56/56 | Ironbridge United [club-2] 62.83; Stonehaven FC [club-12] 64.67; Eastmere Town [club-9] 62.17 |
+| 7 | Division Two | 6 | 30.67 | 51430 | 294759 | 302120 | no | none | 56/56/56 | Blackwater Athletic [club-17] 63.72; Eastmere Town [club-9] 61.72; Cobalt Rovers [club-4] 64.17 |
+| 8 | Division Two | 8 | 28.56 | 51030 | 300996 | 301896 | no | none | 56/56/56 | Ashford Dynamo [club-5] 62.89; Cobalt Rovers [club-4] 63.28; Brambleford United [club-8] 64.39 |
+| 9 | Division Two | 8 | 27.61 | 40170 | 290480 | 301840 | no | none | 56/56/56 | Brambleford United [club-8] 63.33; Harbour Vale [club-15] 62.00; Marlowe City [club-6] 62.00 |
+| 10 | Division Two | 6 | 27.44 | 55570 | 293988 | 300888 | no | none | 56/56/56 | Ironbridge United [club-2] 62.67; Cobalt Rovers [club-4] 63.89; Crownfield United [club-18] 64.17 |
 
 AI identity and squad-rating trajectories (the first seven original clubs):
 
@@ -95,7 +95,7 @@ the final player-rating row and Return button. The half-time state survived a br
 reload; a formation change, style change and one substitution then completed to the
 full-time summary. The yellow-card border rendered as `rgb(197, 150, 0)`.
 
-Measured scroll output (CSS pixels, 390×844 Chromium viewport):
+Previous scroll baseline (CSS pixels, 390×844 Chromium viewport), captured before the new Club objective panel. The current 402×1600 preview shows the objective panel and the Club footer rendering.
 
 | Screen | Content / viewport height | Maximum scroll | End reached |
 | --- | ---: | ---: | --- |
@@ -210,29 +210,50 @@ AI-only and all-eight-club average OVR per division, seed 20261202:
 | 6 | 63.2071 | 68.5000 | 75.0425 | 62.2088 | 68.5000 | 75.0425 |
 | 7 | 62.6500 | 68.4025 | 74.9987 | 61.6937 | 68.4025 | 74.9987 |
 | 8 | 62.9443 | 68.3413 | 74.8938 | 61.9437 | 68.3413 | 74.8938 |
-| 9 | 62.8886 | 68.3812 | 74.8062 | 61.5975 | 68.3812 | 74.8062 |
-| 10 | 63.0014 | 68.2912 | 74.8188 | 61.6612 | 68.2912 | 74.8188 |
-| 11 | 62.8157 | 68.4850 | 74.5900 | 61.9225 | 68.4850 | 74.5900 |
-| 12 | 62.9786 | 68.3875 | 74.4725 | 62.1275 | 68.3875 | 74.4725 |
-| 13 | 62.6757 | 68.2763 | 74.5913 | 61.8550 | 68.2763 | 74.5913 |
-| 14 | 62.8800 | 68.2025 | 74.5350 | 62.0337 | 68.2025 | 74.5350 |
-| 15 | 62.8886 | 68.1325 | 74.6875 | 62.2775 | 68.1325 | 74.6875 |
-| 16 | 62.6743 | 68.1050 | 74.8762 | 62.2362 | 68.1050 | 74.8762 |
-| 17 | 62.6237 | 68.5871 | 74.6663 | 62.6237 | 67.5550 | 74.6663 |
-| 18 | 62.2600 | 68.2987 | 74.7625 | 62.0750 | 68.2987 | 74.7625 |
-| 19 | 62.5871 | 68.3262 | 74.7575 | 62.4300 | 68.3262 | 74.7575 |
-| 20 | 62.4529 | 68.4325 | 74.7563 | 62.5000 | 68.4325 | 74.7563 |
+| 9 | 62.8886 | 68.3812 | 74.8062 | 61.7775 | 68.3812 | 74.8062 |
+| 10 | 62.8257 | 68.2912 | 74.8188 | 61.8612 | 68.2912 | 74.8188 |
+| 11 | 62.8243 | 68.2338 | 74.7913 | 62.1587 | 68.2338 | 74.7913 |
+| 12 | 63.0314 | 68.1662 | 74.5562 | 62.4025 | 68.1662 | 74.5562 |
+| 13 | 63.1257 | 67.7475 | 74.7437 | 62.4500 | 67.7475 | 74.7437 |
+| 14 | 63.1257 | 67.8037 | 74.6088 | 62.5550 | 67.8037 | 74.6088 |
+| 15 | 62.8186 | 68.5075 | 74.1100 | 62.3063 | 68.5075 | 74.1100 |
+| 16 | 62.5400 | 68.2987 | 74.5550 | 62.2500 | 68.2987 | 74.5550 |
+| 17 | 62.7229 | 68.1175 | 74.5425 | 62.5075 | 68.1175 | 74.5425 |
+| 18 | 62.7057 | 68.2275 | 74.7638 | 62.5475 | 68.2275 | 74.7638 |
+| 19 | 63.2700 | 68.2775 | 74.4925 | 63.0487 | 68.2775 | 74.4925 |
+| 20 | 63.0243 | 68.1950 | 74.6462 | 62.8825 | 68.1950 | 74.6462 |
 
 Every displayed division stayed within two OVR points of its season-one baseline. The automated regression repeats the check at seeds 42 and 9182.
 
+## Board objective calibration
+
+Across three fixed seeds and twenty seasons per seed, an unchanged club met its main goal in **27 of 60 seasons (45%)**, inside the 45–65% target band. Side goals were passively tracked; no purchases, tactical changes or objective-specific actions were used.
+
+```json
+{
+  "seeds": [20261221, 20261222, 20261223],
+  "seasons": 20,
+  "completed": 27,
+  "totalSeasons": 60,
+  "overallCompletionRate": 0.45,
+  "rows": [
+    {"seed": 20261221, "completed": 8, "completionRate": 0.4},
+    {"seed": 20261222, "completed": 11, "completionRate": 0.55},
+    {"seed": 20261223, "completed": 8, "completionRate": 0.4}
+  ]
+}
+```
+
 ## Finance samples
 
-100 generated squads per row; mid-table finish is position 5. Values are annual net cash (mean, minimum, maximum).
+100 generated squads per row; mid-table finish is position 5. Values include objective rewards; base net excludes them. Promoted samples use the new division's rates.
 
-| Division | Mid-table net | Promoted next-division first season |
+| Division | Mid-table net (with rewards; base) | Promoted next-division first season |
 | --- | --- | --- |
-| Division Two | £1,568.88 (−£3,288 to £4,720) | Division One: £18,996.60 (£12,194 to £23,408); all nonnegative |
-| Division One | £2,196.60 (−£4,606 to £6,608) | Premier: £27,137.76 (£17,424 to £33,440); all nonnegative |
-| Premier Division | £3,137.76 (−£6,576 to £9,440) | — |
+| Division Two | £15,068.88 (£2,712 to £25,720; base £1,568.88) | Division One: £49,996.60 (£43,194 to £54,408; base £18,996.60); all nonnegative |
+| Division One | £33,196.60 (£26,394 to £37,608; base £2,196.60) | Premier: £70,137.76 (£60,424 to £76,440; base £27,137.76); all nonnegative |
+| Premier Division | £46,137.76 (£36,424 to £52,440; base £3,137.76) | — |
 
-The 10-season diagnostic also reproduces a board debt warning and a forced 60%-value sale in season 9.
+Mean main/side rewards are £7,500/£6,000 in Division Two, £22,000/£9,000 in Division One, and £31,000/£12,000 in the Premier Division. The base mid-table samples stay within ±£10,000 of break-even; every promoted sample remains nonnegative after the rewards.
+
+This current 10-season seed produced no debt warning or forced sale; objective rewards are reported separately from operating income.

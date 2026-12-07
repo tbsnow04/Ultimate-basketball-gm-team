@@ -167,6 +167,25 @@ export function getPlaybackSummary(result:MatchResult) {
   };
 }
 
+/** Converts saved events into the compact markers used beside match ratings. */
+export function playerEventMarkers(match:MatchResult,clubId:string,playerId:number):string[] {
+  const markers:string[]=[];
+  for(const event of match.events) {
+    if(event.clubId!==clubId)continue;
+    if(event.type==='goal') {
+      if(event.playerId===playerId)markers.push('⚽');
+      if((event.assistId??event.chance?.assisterId)===playerId)markers.push('👟');
+    } else if(event.type==='yellow'&&event.playerId===playerId)markers.push('🟨');
+    else if(event.type==='red'&&event.playerId===playerId)markers.push('🟥');
+    else if(event.type==='injury'&&event.playerId===playerId)markers.push(`🩹 ${event.minute}′`);
+    else if(event.type==='sub') {
+      if(event.playerId===playerId)markers.push(`🔼 ${event.minute}′`);
+      if(event.replacedPlayerId===playerId)markers.push(`🔽 ${event.minute}′`);
+    }
+  }
+  return markers;
+}
+
 export function skipPlaybackToFullTime(eventCount:number) {
   return {minute:90,eventIndex:eventCount,phase:'fulltime' as const};
 }

@@ -7,6 +7,7 @@ import { matchdayBudget, projectedSeasonEndBalance } from '@/game/finances';
 import { averageAge } from '@/game/players';
 import { startingXI, teamStrength } from '@/game/lineup';
 import { advanceProgression, accessCapacity, desiredAttendance, PROGRESSION, progressionCost, stadiumCapacity } from '@/game/progression';
+import { currentClubPosition } from '@/game/objectives';
 import { Button, Line, money, Note, Panel, s } from './UI';
 import colors from '@/constants/colors';
 export function ClubPanel({onPlayMatch,onViewLatestMatch}:{onPlayMatch:()=>void;onViewLatestMatch:()=>void}) {
@@ -21,6 +22,12 @@ export function ClubPanel({onPlayMatch,onViewLatestMatch}:{onPlayMatch:()=>void;
     {summary&&game.round===0&&<Panel title={`Season ${summary.season} review`}>
       <Text style={s.text}>{summary.outcome} · Finished {summary.position} in {DIVISIONS[summary.division]!.name}.</Text>
       <Note>End-of-season cash {money(summary.cash)}. Ages advanced; retirements and youth replacements were processed for every club.</Note>
+      {summary.objectiveReview&&<>
+        <Line label="Main objective" value={`${summary.objectiveReview.main.completed?'Completed':'Not completed'} · ${summary.objectiveReview.main.title}`}/>
+        <Note>Final position {summary.position} · main reward {money(summary.objectiveReview.mainCashReward)} · fans {summary.objectiveReview.mainFanChange>0?'+':''}{summary.objectiveReview.mainFanChange}</Note>
+        <Line label="Side objective" value={`${summary.objectiveReview.side.completed?'Completed':'Not completed'} · ${summary.objectiveReview.side.title}`}/>
+        <Note>Progress {summary.objectiveReview.side.progress}/{summary.objectiveReview.side.target} · side reward {money(summary.objectiveReview.sideCashReward)} · fans {summary.objectiveReview.sideFanChange>0?'+':''}{summary.objectiveReview.sideFanChange}</Note>
+      </>}
     </Panel>}
     <Panel title="Next match">
       <Note>{DIVISIONS[game.division]!.name} · Season {game.season} · Round {game.round+1} of 14</Note>
@@ -38,6 +45,13 @@ export function ClubPanel({onPlayMatch,onViewLatestMatch}:{onPlayMatch:()=>void;
       <Line label="Fans" value={`${club.fanInterest.toFixed(0)} / 100`}/>
       <Line label="Squad / average age" value={`${club.squad.length} players / ${averageAge(club.squad).toFixed(1)}`}/>
       <Line label="Approach" value={`${club.formation} · ${club.style}`}/>
+    </Panel>
+    <Panel title="Board objectives">
+      <Text style={s.heading}>Main · {game.objectives.main.title}</Text>
+      <Line label="Current league position" value={`${currentClubPosition(game)} / 8 · target ${game.objectives.main.target} or higher`}/>
+      <Text style={s.heading}>Side · {game.objectives.side.title}</Text>
+      <Line label="Progress" value={`${game.objectives.side.progress} / ${game.objectives.side.target}${game.objectives.side.completed?' · complete':''}`}/>
+      <Note>Main reward: about 5% of typical season income and 5 fan interest. Side reward: about 2% and 2 fan interest. There is no dismissal penalty.</Note>
     </Panel>
     {last&&<Panel title="Last match">
       <Text style={s.heading}>{game.clubs.find(c=>c.id===last.homeId)!.name} {last.homeGoals} – {last.awayGoals} {game.clubs.find(c=>c.id===last.awayId)!.name}</Text>
