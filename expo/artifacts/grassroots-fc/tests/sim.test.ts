@@ -4,7 +4,10 @@ import { createGame, ownClub, playRound } from '../game/game';
 import { seededRandom } from '../game/random';
 import { simulateMatch } from '../game/sim';
 import { CHANCE_BUILD_UP_TEMPLATES, chanceBuildUpLines } from '../game/commentary';
-import { getPlaybackSummary, playbackDurationMs, playbackSchedule, skipPlaybackToFullTime } from '../game/playback';
+import {
+  buildMatchTimeline, getLastPlaybackSpeed, getPlaybackSummary, liveScore, playbackClockStep,
+  playbackDurationMs, playbackSchedule, rememberPlaybackSpeed, skipPlaybackToFullTime,
+} from '../game/playback';
 import { parseSave } from '../game/save';
 import { benchmarkTeams } from '../game/benchmarks';
 import type { MatchEvent } from '../game/types';
@@ -75,19 +78,20 @@ test('match playback reveals the stored result and player statistics without cha
   assert.equal(JSON.stringify(match),before);
 });
 
-test('playback uses 20–30 seconds of quiet clock and stays within 60–100 seconds',()=>{
+test('playback uses about 20 seconds of quiet clock and stays within 35–55 seconds',()=>{
   const game=createGame(49);playRound(game);
   const match=game.lastMatch!;
   const schedule=playbackSchedule(match.events);
   const normal=playbackDurationMs(match,1),fast=playbackDurationMs(match,2);
-  assert.ok(schedule.quietTimeMs>=20_000&&schedule.quietTimeMs<=30_000);
-  assert.ok(normal>=60_000&&normal<=100_000);
+  assert.ok(schedule.quietTimeMs>=18_000&&schedule.quietTimeMs<=30_000);
+  assert.ok(normal>=35_000&&normal<=55_000);
+  assert.equal(schedule.halftimeMs,1_000);
   assert.equal(fast,normal/2);
   assert.equal(normal,schedule.durationMs);
   const goalIndex=match.events.findIndex(event=>event.type==='goal');
   assert.ok(goalIndex>=0);
-  assert.deepEqual(schedule.events[goalIndex]!.buildStepMs,[1_200,1_200]);
-  assert.equal(schedule.events[goalIndex]!.revealMs,2_500);
+  assert.deepEqual(schedule.events[goalIndex]!.buildStepMs,[900,900]);
+  assert.equal(schedule.events[goalIndex]!.revealMs,1_800);
   assert.deepEqual(skipPlaybackToFullTime(match.events.length),{
     minute:90,eventIndex:match.events.length,phase:'fulltime',
   });
@@ -95,7 +99,7 @@ test('playback uses 20–30 seconds of quiet clock and stays within 60–100 sec
 
 test('busy playback shortens minor events before goal build-up',()=>{
   const events:MatchEvent[]=[
-    ...Array.from({length:12},(_,i)=>({
+    ...Array.from({length:6},(_,i)=>({
       minute:i*7,type:'goal' as const,clubId:'home',playerId:i,text:'Goal',
       chance:{attackerId:i,assisterId:i+1,type:'open_play' as const,outcome:'goal' as const},
     })),
@@ -104,12 +108,12 @@ test('busy playback shortens minor events before goal build-up',()=>{
     })),
   ];
   const schedule=playbackSchedule(events);
-  assert.ok(schedule.durationMs<=100_000);
-  assert.ok(schedule.quietTimeMs>=20_000);
-  assert.ok(schedule.events.slice(0,12).every(timing=>
-    timing.buildStepMs.length===2&&timing.buildStepMs.every(ms=>ms===1_200),
+  assert.ok(schedule.durationMs<=52_000);
+  assert.ok(schedule.quietTimeMs>=18_000);
+  assert.ok(schedule.events.slice(0,6).every(timing=>
+    timing.buildStepMs.length===2&&timing.buildStepMs.every(ms=>ms===900)&&timing.revealMs===1_800,
   ));
-  assert.ok(schedule.events.slice(12).some(timing=>timing.revealMs<1_000));
+  assert.ok(schedule.events.slice(6).some(timing=>timing.revealMs<500));
 });
 
 test('low-danger misses stay brief while dangerous misses get a full build-up',()=>{
@@ -121,9 +125,66 @@ test('low-danger misses stay brief while dangerous misses get a full build-up',(
   const [lowTiming]=playbackSchedule([lowDanger]).events;
   const [highTiming]=playbackSchedule([dangerous]).events;
   assert.deepEqual(lowTiming!.buildStepMs,[]);
-  assert.equal(lowTiming!.revealMs,1_000);
-  assert.deepEqual(highTiming!.buildStepMs,[1_200,1_200]);
-  assert.equal(highTiming!.revealMs,2_500);
+  assert.equal(lowTiming!.revealMs,500);
+  assert.deepEqual(highTiming!.buildStepMs,[900,900]);
+  assert.equal(highTiming!.revealMs,1_200);
+});
+
+test('scores count only goals that have entered the reveal phase',()=>{
+  const events:MatchEvent[]=[
+    {minute:4,type:'goal',clubId:'home',playerId:1,text:'Goal'},
+    {minute:15,type:'save',clubId:'away',playerId:2,text:'Saved'},
+    {minute:52,type:'goal',clubId:'away',playerId:3,text:'Goal'},
+    {minute:81,type:'goal',clubId:'home',playerId:4,text:'Goal'},
+  ];
+  assert.deepEqual(liveScore(events,'home',0),{homeGoals:0,awayGoals:0});
+  assert.deepEqual(liveScore(events,'home',1),{homeGoals:1,awayGoals:0});
+  assert.deepEqual(liveScore(events,'home',2),{homeGoals:1,awayGoals:0});
+  assert.deepEqual(liveScore(events,'home',3),{homeGoals:1,awayGoals:1});
+  assert.deepEqual(liveScore(events,'home',4),{homeGoals:2,awayGoals:1});
+});
+
+test('playback clock advances one minute at a time and holds at events',()=>{
+  let minute=0;
+  const visited:number[]=[minute];
+  for(const target of [3,3,8,45,47,90]) {
+    while(minute<target) {
+      const next=playbackClockStep(minute,target);
+      assert.equal(next,minute+1);
+      assert.ok(next>=minute&&next<=minute+1);
+      minute=next;visited.push(minute);
+    }
+    assert.equal(playbackClockStep(minute,target),minute);
+  }
+  assert.deepEqual(visited.slice(0,4),[0,1,2,3]);
+  assert.equal(visited.at(-1),90);
+});
+
+test('last selected playback speed is used for the next match',()=>{
+  rememberPlaybackSpeed(2);
+  assert.equal(getLastPlaybackSpeed(),2);
+  rememberPlaybackSpeed(1);
+  assert.equal(getLastPlaybackSpeed(),1);
+});
+
+test('match timeline includes each goal, card, substitution and injury once in minute order',()=>{
+  const events:MatchEvent[]=[
+    {minute:80,type:'goal',clubId:'away',playerId:6,text:'Away goal'},
+    {minute:19,type:'yellow',clubId:'away',playerId:2,text:'Yellow card'},
+    {minute:4,type:'goal',clubId:'home',playerId:1,text:'Home goal'},
+    {minute:50,type:'sub',clubId:'home',playerId:4,replacedPlayerId:3,text:'Sub'},
+    {minute:55,type:'injury',clubId:'away',playerId:5,text:'Injury'},
+    {minute:32,type:'red',clubId:'home',playerId:7,text:'Red card'},
+    {minute:30,type:'save',clubId:'home',playerId:8,text:'Save'},
+  ];
+  const rows=buildMatchTimeline(events,'home');
+  assert.equal(rows.length,6);
+  assert.deepEqual(rows.map(row=>row.minute),[4,19,32,50,55,80]);
+  assert.deepEqual(rows.map(row=>row.side),['home','away','home','home','away','away']);
+  assert.deepEqual(rows.map(row=>row.event.type),['goal','yellow','red','sub','injury','goal']);
+  assert.deepEqual(rows.map(row=>row.eventIndex),[2,1,5,3,4,0]);
+  assert.deepEqual(rows.filter(row=>row.score).map(row=>row.score),['1-0','1-1']);
+  assert.equal(new Set(rows.map(row=>row.eventIndex)).size,rows.length);
 });
 
 test('chance build-up is outcome-independent and uses two narrative steps',()=>{
@@ -204,7 +265,7 @@ test('1× playback examples cover 0–0, 2–1 and high-scoring matches',()=>{
   console.info('PLAYBACK_TIMING_SAMPLES',JSON.stringify(samples));
   for(const [label,sample] of Object.entries(samples)) {
     assert.ok(sample,`no ${label} example found in 1,000 seeded matches`);
-    assert.ok(sample.seconds>=60&&sample.seconds<=100,`${label} playback was ${sample.seconds}s`);
+    assert.ok(sample.seconds>=35&&sample.seconds<=55,`${label} playback was ${sample.seconds}s`);
   }
 });
 

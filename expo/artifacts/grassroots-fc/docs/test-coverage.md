@@ -1,6 +1,6 @@
 # Automated test coverage
 
-The latest full run passed **61 tests, 0 failed**. One line per test:
+The latest full run passed **68 tests, 0 failed**. One line per test:
 
 1. A 15-OVR quality gap produces 65–75% strong-team wins and at most 15% losses in 5,000 games.
 2. Twenty thousand equal-60 OVR games retain 2.7 goals and 45/25/30 home/draw/away results.
@@ -44,7 +44,7 @@ The latest full run passed **61 tests, 0 failed**. One line per test:
 40. Injured and suspended players never appear, including as substitutes.
 41. One round plays all twelve fixtures and processes player availability.
 42. Playback reveals the stored result and player statistics without changing them.
-43. Playback keeps quiet clock time at 20–30 seconds and total 1× time at 60–100 seconds.
+43. Playback keeps quiet clock time near 20 seconds and total 1× time at 35–55 seconds.
 44. Busy playback shortens minor events before goal build-up.
 45. Low-danger misses stay brief while dangerous misses get a full build-up.
 46. Chance build-up has two outcome-independent narrative steps using player names and positions.
@@ -63,3 +63,10 @@ The latest full run passed **61 tests, 0 failed**. One line per test:
 59. Midseason v2 save migration preserves the career and catches added divisions up.
 60. Save validation rejects duplicate divisions and inconsistent fixtures or finances.
 61. The 5,000-game mismatch sample uses a 15-point gap and balanced venues.
+62. Scores count only goals that have entered the reveal phase.
+63. The playback clock advances one minute at a time and holds at events.
+64. The last selected playback speed is used for the next match.
+65. The match timeline includes each goal, card, substitution and injury exactly once in minute order.
+66. The live scoreboard derives its score from revealed events rather than the final result.
+67. The live clock uses one-minute steps and displays half-time and full-time markers.
+68. The full-time summary uses a bounded scroll area and includes the match timeline.

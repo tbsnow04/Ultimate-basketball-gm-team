@@ -16,7 +16,7 @@ pnpm --filter @workspace/grassroots-fc test
 pnpm --filter @workspace/grassroots-fc debug:seasons -- --save
 ```
 
-After the save fix, TypeScript passed and the suite passed **45 tests, 0 failed**. The latest playback and tactics changes passed TypeScript and **61 tests, 0 failed**; `test-coverage.md` lists each test on one line. The debug command does not mutate the live career; its JSON snapshot is saved under ignored `generated-artifacts/verification/engine-checks.json`.
+After the save fix, TypeScript passed and the suite passed **45 tests, 0 failed**. TypeScript passed. The latest suite passed **68 tests, 0 failed**. `test-coverage.md` lists each test on one line. The debug command does not mutate the live career; its JSON snapshot is saved under ignored `generated-artifacts/verification/engine-checks.json`.
 
 ## Ten-season career output
 
@@ -60,13 +60,28 @@ Actual seeded 1× timing samples from the test run:
 
 | Score | Seed | Events | Scheduled playback |
 | --- | ---: | ---: | ---: |
-| 0–0 | 4 | 23 | 77.6 seconds |
-| 2–1 | 14 | 22 | 82.4 seconds |
-| 3–2 (5 goals) | 9 | 27 | 100 seconds |
+| 0–0 | 4 | 23 | 45.3 seconds |
+| 2–1 | 14 | 22 | 50.2 seconds |
+| 3–2 (5 goals) | 9 | 27 | 53.2 seconds |
 
-The ordinary schedule has 25 seconds of quiet clock time, a 10-second half-time pause, two 1.2-second build-up steps and a 2.5-second reveal for goals and major chances. Low-danger wide/blocked shots and substitutions start at one second; discipline and injury events start at two seconds. When a match is event-heavy, the schedule reduces minor-event time first. Goal build-up remains at the full two steps.
+The ordinary schedule has 20 seconds of quiet clock time, a one-second half-time pause,
+two 0.9-second build-up steps and a 1.8-second goal reveal. Saves and dangerous misses
+use the same build-up with a 1.2-second reveal. Discipline and injury events start at
+1.2 seconds; low-danger misses and substitutions start at 0.5 seconds. Event-heavy
+matches reduce minor-event time first; goal build-up remains at the full two steps.
 
-Across 20 seeded matches, the variation check observed 331 chances and 639 unique lines. The most common line appeared 3 times (0.91% of chances); the regression checks that no exact line exceeds 10%. All six chance types have three alternatives at each build-up step, and the text is identical regardless of whether the chance ends in a goal, save, wide shot or block.
+Across 20 seeded matches, the variation check observed 331 chances and 639 unique
+lines. The most common line appeared 3 times (0.91% of chances); the regression
+checks that no exact line exceeds 10%. All six chance types have three alternatives
+at each build-up step, and the text is identical regardless of whether the chance
+ends in a goal, save, wide shot or block.
+
+A 390×844 browser run at 1× took **53.64 seconds** (Grassroots FC 1–2 Thistledown
+FC), with 1,165 live-state samples and no score/revealed-goal or clock-step violations.
+A separate 390×844 run reached full time at 2× and scrolled to the final rating row;
+the summary scroll area measured 551 pixels high by 1,914 pixels of content, and the
+last rating was visible at viewport coordinates y=680–711.
+
 ## Equal teams and mismatch
 
 Actual 20,000-game equal-60 sample:

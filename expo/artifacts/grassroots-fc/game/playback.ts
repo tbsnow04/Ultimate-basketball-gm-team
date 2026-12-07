@@ -1,36 +1,97 @@
 import type { MatchEvent, MatchResult, PlayerMatchStats } from './types';
 
-export const PLAYBACK_MIN_QUIET_TIME_MS=20_000;
+export const PLAYBACK_MIN_QUIET_TIME_MS=18_000;
 export const PLAYBACK_MAX_QUIET_TIME_MS=30_000;
-export const PLAYBACK_DEFAULT_QUIET_TIME_MS=25_000;
-export const PLAYBACK_HALFTIME_MS=10_000;
-export const PLAYBACK_MAX_DURATION_MS=100_000;
-export const PLAYBACK_CHANCE_STEP_MS=1_200;
-export const PLAYBACK_CHANCE_REVEAL_MS=2_500;
-export const PLAYBACK_MINOR_EVENT_MS=1_000;
-export const PLAYBACK_DISCIPLINE_EVENT_MS=2_000;
+export const PLAYBACK_DEFAULT_QUIET_TIME_MS=20_000;
+export const PLAYBACK_HALFTIME_MS=1_000;
+export const PLAYBACK_MIN_DURATION_MS=35_000;
+export const PLAYBACK_MAX_DURATION_MS=52_000;
+export const PLAYBACK_CHANCE_STEP_MS=900;
+export const PLAYBACK_GOAL_REVEAL_MS=1_800;
+export const PLAYBACK_BIG_CHANCE_REVEAL_MS=1_200;
+export const PLAYBACK_MINOR_EVENT_MS=500;
+export const PLAYBACK_DISCIPLINE_EVENT_MS=1_200;
 const MIN_MINOR_EVENT_MS=250;
+const MIN_DISCIPLINE_EVENT_MS=900;
+const MIN_NON_GOAL_CHANCE_STEP_MS=600;
+const MIN_NON_GOAL_CHANCE_REVEAL_MS=800;
 
+export type PlaybackSpeed=1|2;
 export interface PlaybackEventTiming {
   buildStepMs:number[];
   revealMs:number;
   category:'goal'|'bigChance'|'discipline'|'minor';
 }
-
 export interface PlaybackSchedule {
   quietTimeMs:number;
   halftimeMs:number;
   events:PlaybackEventTiming[];
   durationMs:number;
 }
+export interface RevealedScore {homeGoals:number;awayGoals:number}
+export interface MatchTimelineEntry {
+  eventIndex:number;
+  minute:number;
+  side:'home'|'away';
+  event:MatchEvent;
+  score?:string;
+}
+
+let lastPlaybackSpeed:PlaybackSpeed=1;
+
+export function getLastPlaybackSpeed():PlaybackSpeed {
+  return lastPlaybackSpeed;
+}
+
+export function rememberPlaybackSpeed(speed:PlaybackSpeed):void {
+  lastPlaybackSpeed=speed;
+}
+
+export function playbackClockStep(currentMinute:number,targetMinute:number):number {
+  if(currentMinute>=targetMinute)return currentMinute;
+  return Math.min(currentMinute+1,targetMinute,90);
+}
+
+export function liveScore(events:MatchEvent[],homeClubId:string,revealedEventCount:number):RevealedScore {
+  let homeGoals=0,awayGoals=0;
+  for(const event of events.slice(0,Math.max(0,revealedEventCount))) {
+    if(event.type!=='goal')continue;
+    if(event.clubId===homeClubId)homeGoals++;
+    else awayGoals++;
+  }
+  return {homeGoals,awayGoals};
+}
+
+const TIMELINE_EVENT_TYPES=new Set<MatchEvent['type']>(['goal','yellow','red','sub','injury']);
+
+export function buildMatchTimeline(events:MatchEvent[],homeClubId:string):MatchTimelineEntry[] {
+  const rows=events
+    .map((event,eventIndex)=>({event,eventIndex,minute:event.minute,side:event.clubId===homeClubId?'home' as const:'away' as const}))
+    .filter(row=>TIMELINE_EVENT_TYPES.has(row.event.type))
+    .sort((a,b)=>a.minute-b.minute||a.eventIndex-b.eventIndex);
+  let homeGoals=0,awayGoals=0;
+  return rows.map(row=>{
+    if(row.event.type!=='goal')return row;
+    if(row.side==='home')homeGoals++;
+    else awayGoals++;
+    return {...row,score:`${homeGoals}-${awayGoals}`};
+  });
+}
 
 function defaultTiming(event:MatchEvent):PlaybackEventTiming {
+  if(event.type==='goal') {
+    return {
+      buildStepMs:event.chance?[PLAYBACK_CHANCE_STEP_MS,PLAYBACK_CHANCE_STEP_MS]:[],
+      revealMs:PLAYBACK_GOAL_REVEAL_MS,
+      category:'goal',
+    };
+  }
   const dangerousMiss=(event.type==='wide'||event.type==='blocked')&&(event.chance?.danger??0)>=.22;
-  if(event.chance&&(event.type==='goal'||event.type==='save'||dangerousMiss)) {
+  if(event.type==='save'||dangerousMiss) {
     return {
       buildStepMs:[PLAYBACK_CHANCE_STEP_MS,PLAYBACK_CHANCE_STEP_MS],
-      revealMs:PLAYBACK_CHANCE_REVEAL_MS,
-      category:event.type==='goal'?'goal':'bigChance',
+      revealMs:PLAYBACK_BIG_CHANCE_REVEAL_MS,
+      category:'bigChance',
     };
   }
   if(event.type==='yellow'||event.type==='red'||event.type==='injury') {
@@ -47,44 +108,40 @@ export function playbackSchedule(events:MatchEvent[]):PlaybackSchedule {
   const total=()=>quietTimeMs+halftimeMs+sumMoments();
   let overflow=Math.max(0,total()-PLAYBACK_MAX_DURATION_MS);
 
-  // Trim short blocked-shot and substitution entries before touching big moments.
+  // Compress only short background entries before touching any chance.
   for(const timing of timings) {
     if(!overflow||timing.category!=='minor')continue;
     const reduction=Math.min(overflow,timing.revealMs-MIN_MINOR_EVENT_MS);
     timing.revealMs-=reduction;overflow-=reduction;
   }
-  // Cards and injury updates may be shortened slightly if a match is unusually event-heavy.
   for(const timing of timings) {
     if(!overflow||timing.category!=='discipline')continue;
-    const reduction=Math.min(overflow,timing.revealMs-1_000);
+    const reduction=Math.min(overflow,timing.revealMs-MIN_DISCIPLINE_EVENT_MS);
     timing.revealMs-=reduction;overflow-=reduction;
   }
-  // Quiet clock time can contract to 20s, but goal build-ups and reveals are never compressed.
   if(overflow) {
     const reduction=Math.min(overflow,quietTimeMs-PLAYBACK_MIN_QUIET_TIME_MS);
     quietTimeMs-=reduction;overflow-=reduction;
   }
-  // In an extreme event-heavy match, shorten non-goal chance pacing only as a last resort.
+  // Goal timing is fixed. Compress saves and dangerous misses only in extreme schedules.
   for(const timing of timings) {
     if(!overflow||timing.category!=='bigChance')continue;
     for(let index=0;index<timing.buildStepMs.length&&overflow>0;index++) {
-      const reduction=Math.min(overflow,timing.buildStepMs[index]!-800);
+      const reduction=Math.min(overflow,timing.buildStepMs[index]!-MIN_NON_GOAL_CHANCE_STEP_MS);
       timing.buildStepMs[index]!-=reduction;overflow-=reduction;
     }
-    const revealReduction=Math.min(overflow,timing.revealMs-1_500);
+    const revealReduction=Math.min(overflow,timing.revealMs-MIN_NON_GOAL_CHANCE_REVEAL_MS);
     timing.revealMs-=revealReduction;overflow-=revealReduction;
   }
 
-  // Low-event matches use a longer quiet interval and half-time break to stay watchable.
-  let shortfall=Math.max(0,60_000-total());
-  const quietIncrease=Math.min(shortfall,PLAYBACK_MAX_QUIET_TIME_MS-quietTimeMs);
-  quietTimeMs+=quietIncrease;shortfall-=quietIncrease;
-  halftimeMs+=Math.min(shortfall,10_000);
+  // Sparse matches get a longer quiet spell, keeping their total close to the target.
+  const shortfall=Math.max(0,PLAYBACK_MIN_DURATION_MS-total());
+  quietTimeMs+=Math.min(shortfall,PLAYBACK_MAX_QUIET_TIME_MS-quietTimeMs);
 
   return {quietTimeMs,halftimeMs,events:timings,durationMs:total()};
 }
 
-export function playbackDurationMs(result:Pick<MatchResult,'events'>,speed:1|2=1):number {
+export function playbackDurationMs(result:Pick<MatchResult,'events'>,speed:PlaybackSpeed=1):number {
   return playbackSchedule(result.events).durationMs/speed;
 }
 
