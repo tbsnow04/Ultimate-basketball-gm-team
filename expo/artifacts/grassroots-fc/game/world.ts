@@ -3,7 +3,7 @@ import { ATTRIBUTES, createPlayer, overallRating, POSITIONS, SQUAD_COUNTS } from
 import { clamp, integer } from './random';
 import { autoLineup } from './lineup';
 import { createSchedule, createTable, emptyMatchTotals } from './league';
-import { applyRecommendedTactics } from './tactics';
+import { applyBestFitTactics } from './tactics';
 export const CLUB_NAMES=[
   'Grassroots FC','Frostgate Athletic','Ironbridge United','Redwood Town','Cobalt Rovers','Ashford Dynamo','Marlowe City','Thistledown FC',
   'Brambleford United','Eastmere Town','Kingswell Rovers','Northwick Athletic','Stonehaven FC','Westbrook City','Oakridge Albion','Harbour Vale',
@@ -17,7 +17,7 @@ export function generateClub(game:Pick<GameState,'nextId'>,rng:Random,index:numb
     p.overall=overallRating(p);p.potential=clamp(p.potential+division*7,p.overall,99);
     club.squad.push(p);
   }
-  applyRecommendedTactics(club);return club;
+  applyBestFitTactics(club);return club;
 }
 export function freshLeagues(clubs:Club[]) {
   return [0,1,2].map(division=>{
@@ -66,5 +66,5 @@ export function recruitAiClub(game:GameState,club:Club,rng:Random,division:numbe
     club.squad=club.squad.filter(p=>p.id!==out.id);
     sign(out.position,rating,out.id);
   }
-  applyRecommendedTactics(club);
+  applyBestFitTactics(club);
 }

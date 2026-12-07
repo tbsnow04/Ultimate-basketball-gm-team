@@ -4,6 +4,9 @@ import { readFileSync } from 'node:fs';
 
 const tacticsSource=readFileSync(new URL('../components/game/SquadPanels.tsx',import.meta.url),'utf8');
 const playbackSource=readFileSync(new URL('../components/game/MatchPlayback.tsx',import.meta.url),'utf8');
+const halftimeSource=readFileSync(new URL('../components/game/HalfTimePanel.tsx',import.meta.url),'utf8');
+const screenSource=readFileSync(new URL('../app/(tabs)/index.tsx',import.meta.url),'utf8');
+const colorsSource=readFileSync(new URL('../constants/colors.ts',import.meta.url),'utf8');
 
 test('tactics screen shows only the measured best-fit suggestion',()=>{
   assert.equal((tacticsSource.match(/Best fit for this squad:/g)??[]).length,1);
@@ -16,9 +19,9 @@ test('live playback keeps a scrollable log of revealed events',()=>{
 });
 
 test('live scoreboard derives its score from revealed events rather than the final result',()=>{
-  assert.match(playbackSource,/liveScore\(match\.events,match\.homeId,visibleEventCount\)/);
+  assert.match(playbackSource,/liveScore\(playbackMatch\.events,playbackMatch\.homeId,visibleEventCount\)/);
   assert.match(playbackSource,/score\.homeGoals\} – \{score\.awayGoals/);
-  assert.doesNotMatch(playbackSource,/<Text style=\{styles\.score\}>\{match\.homeGoals\}/);
+  assert.doesNotMatch(playbackSource,/<Text style=\{styles\.score\}>\{playbackMatch\.homeGoals\}/);
 });
 
 test('live clock uses one-minute steps and displays half-time and full-time markers',()=>{
@@ -28,8 +31,43 @@ test('live clock uses one-minute steps and displays half-time and full-time mark
 });
 
 test('full-time summary uses a bounded scroll area and a match timeline',()=>{
-  assert.match(playbackSource,/<MatchTimeline match=\{match\}/);
+  assert.match(playbackSource,/<TimelineView match=\{playbackMatch\}/);
   assert.match(playbackSource,/summaryScroll:\{flex:1,minHeight:0/);
   assert.match(playbackSource,/screen:\{flex:1,minHeight:0/);
   assert.doesNotMatch(playbackSource,/<Text style=\{s\.heading\}>Scorers<\/Text>/);
+});
+
+test('yellow and red cards use distinct semantic accents',()=>{
+  assert.match(colorsSource,/yellow:/);
+  assert.match(playbackSource,/event\.type==='yellow'\?styles\.yellowCard:event\.type==='red'\?styles\.card/);
+  assert.match(playbackSource,/yellowCard:\{borderColor:c\.yellow/);
+  assert.match(playbackSource,/card:\{borderColor:c\.warning/);
+});
+
+test('the page header, tabs, content, and footer share the vertical screen scroll',()=>{
+  assert.match(screenSource,/<ScrollView key=\{section\} testID="whole-screen-scroll"/);
+  assert.match(screenSource,/styles\.header/);
+  assert.match(screenSource,/styles\.navigation/);
+  assert.match(screenSource,/styles\.content/);
+  assert.match(screenSource,/styles\.footer/);
+  assert.match(screenSource,/screenScrollContent:\{flexGrow:1\}/);
+});
+
+test('half-time decision screen provides score, timeline, tactic fit, and capped substitutions',()=>{
+  assert.match(halftimeSource,/HALF-TIME DECISION/);
+  assert.match(halftimeSource,/First-half statistics/);
+  assert.match(halftimeSource,/MatchTimeline/);
+  assert.match(halftimeSource,/<FitNote label=\{fit\.formations\[item\]\.label\}/);
+  assert.match(halftimeSource,/<FitNote label=\{fit\.styles\[item\]\.label\}/);
+  assert.match(halftimeSource,/Substitutions · \$\{engine\.substitutionsUsed\[side\]\+changes\.length\}\/3 used/);
+  assert.match(halftimeSource,/Injury replacements count toward your three-substitution limit/);
+  assert.match(halftimeSource,/Start second half/);
+  assert.match(halftimeSource,/Skip to full time/);
+});
+
+test('a pending match resumes from the saved half-time state',()=>{
+  assert.match(screenSource,/pendingRound\?\.stage==='halftime'/);
+  assert.match(screenSource,/showPlayback\|\|pendingRound/);
+  assert.match(screenSource,/onContinueHalfTime=\{\(choices:HalfTimeChoices,_skip:boolean\)=>\{\s*setShowPlayback\(true\);/);
+  assert.match(playbackSource,/pendingRound\?'Skip to half-time':'Skip to full time'/);
 });

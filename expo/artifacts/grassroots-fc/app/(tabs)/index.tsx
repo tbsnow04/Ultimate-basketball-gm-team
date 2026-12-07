@@ -3,7 +3,9 @@ import { ActivityIndicator, Platform, ScrollView, StyleSheet, Text, View } from 
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import colors from '@/constants/colors';
 import { useGame } from '@/context/GameContext';
-import { playRound } from '@/game/game';
+import { beginRoundToHalfTime, finishHalfTimeRound, markHalfTimeReached } from '@/game/game';
+import { getPartialMatchResult } from '@/game/sim';
+import type { HalfTimeChoices, MatchResult } from '@/game/types';
 import { ClubPanel, FinancesPanel, GroundPanel, LeaguePanel } from '@/components/game/ClubPanels';
 import { MatchPlayback } from '@/components/game/MatchPlayback';
 import { SquadPanel, TacticsPanel, TransfersPanel } from '@/components/game/SquadPanels';
@@ -15,24 +17,40 @@ export default function GameScreen() {
   const {game,ready,error,saveStatus,act,retryLoad,retrySave,newGame,restoreBackup,clearError}=useGame();
   const [section,setSection]=useState<Section>('Club'),[confirmReset,setConfirmReset]=useState(false),[showPlayback,setShowPlayback]=useState(false),[playbackAtFullTime,setPlaybackAtFullTime]=useState(false);
   const insets=useSafeAreaInsets();
-  if(ready&&game&&showPlayback&&game.lastMatch) return <View style={[styles.playbackPage,{paddingTop:Platform.OS==='web'?67:insets.top,paddingBottom:Platform.OS==='web'?34:insets.bottom}]}>
-    <View style={styles.playbackContainer}><MatchPlayback game={game} match={game.lastMatch} onClose={()=>setShowPlayback(false)} startAtFullTime={playbackAtFullTime}/></View>
+  const pendingRound=game?.pendingRound??null;
+  const pendingHome=pendingRound&&game?game.clubs.find(club=>club.id===pendingRound.match.homeId):undefined;
+  const pendingAway=pendingRound&&game?game.clubs.find(club=>club.id===pendingRound.match.awayId):undefined;
+  const playbackMatch=pendingRound&&pendingHome&&pendingAway
+    ?getPartialMatchResult(pendingHome,pendingAway,pendingRound.match)
+    :game?.lastMatch??null;
+  if(ready&&game&&playbackMatch&&(showPlayback||pendingRound)) return <View style={[styles.playbackPage,{paddingTop:Platform.OS==='web'?67:insets.top,paddingBottom:Platform.OS==='web'?34:insets.bottom}]}>
+    <View style={styles.playbackContainer}><MatchPlayback game={game} match={playbackMatch} pendingRound={pendingRound}
+      onClose={()=>setShowPlayback(false)} startAtFullTime={playbackAtFullTime}
+      initialHalfTime={pendingRound?.stage==='halftime'} onHalfTimeReached={()=>{act(markHalfTimeReached);}}
+      onContinueHalfTime={(choices:HalfTimeChoices,_skip:boolean)=>{
+         setShowPlayback(true);
+        let result:MatchResult|null=null;
+        const ok=act(next=>{finishHalfTimeRound(next,choices);result=next.lastMatch;});
+        return ok?result:null;
+      }}
+    /></View>
   </View>;
   return <View style={[styles.page,{paddingTop:Platform.OS==='web'?67:insets.top,paddingBottom:Platform.OS==='web'?34:insets.bottom}]}>
-    <View style={styles.container}>
-      <View style={styles.header}>
-        <View><Text style={styles.title}>Grassroots FC</Text><Note>Football management prototype</Note></View>
-        {game&&<Text style={s.value}>{money(game.cash)}</Text>}
-      </View>
-      {ready&&<ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.navigation} contentContainerStyle={styles.navContent}>
-        {sections.map(name=><Button key={name} title={name} secondary={section!==name} id={`nav-${name.toLowerCase()}`} onPress={()=>setSection(name)}/>)}
-      </ScrollView>}
-      {ready&&game&&(game.cash<0||game.debtWarning)&&<View style={styles.debtNotice} accessibilityRole="alert">
-        <Text style={styles.debtText}>{game.cash<0
-          ?`Board warning: club is ${money(Math.abs(game.cash))} in debt. Player purchases and development are frozen until cash is positive.`
-          :'Board warning: the club fell below £0 this season. Purchases and development are available again while cash is positive.'}</Text>
-      </View>}
-      <ScrollView key={section} style={styles.content} contentContainerStyle={styles.contentInner}>
+    <ScrollView key={section} testID="whole-screen-scroll" style={styles.screenScroll} contentContainerStyle={styles.screenScrollContent} keyboardShouldPersistTaps="handled">
+      <View style={styles.container}>
+        <View style={styles.header}>
+          <View><Text style={styles.title}>Grassroots FC</Text><Note>Football management prototype</Note></View>
+          {game&&<Text style={s.value}>{money(game.cash)}</Text>}
+        </View>
+        {ready&&<ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.navigation} contentContainerStyle={styles.navContent}>
+          {sections.map(name=><Button key={name} title={name} secondary={section!==name} id={`nav-${name.toLowerCase()}`} onPress={()=>setSection(name)}/>)}
+        </ScrollView>}
+        {ready&&game&&(game.cash<0||game.debtWarning)&&<View style={styles.debtNotice} accessibilityRole="alert">
+          <Text style={styles.debtText}>{game.cash<0
+            ?`Board warning: club is ${money(Math.abs(game.cash))} in debt. Player purchases and development are frozen until cash is positive.`
+            :'Board warning: the club fell below £0 this season. Purchases and development are available again while cash is positive.'}</Text>
+        </View>}
+        <View style={styles.content}>
         {!!error&&<Panel title={ready?'Action needs attention':'Could not load your game'}>
           <Text style={[s.text,{color:colors.light.destructive}]}>{error}</Text>
           <View style={s.row}>
@@ -44,7 +62,7 @@ export default function GameScreen() {
         </Panel>}
         {!ready&&!error&&<ActivityIndicator size="large" color={colors.light.primary}/>}
         {ready&&game&&<>
-           {section==='Club'&&<ClubPanel onPlayMatch={()=>{if(act(playRound)){setPlaybackAtFullTime(false);setSection('Club');setShowPlayback(true);}}} onViewLatestMatch={()=>{setPlaybackAtFullTime(true);setShowPlayback(true);}}/>}
+            {section==='Club'&&<ClubPanel onPlayMatch={()=>{if(act(beginRoundToHalfTime)){setPlaybackAtFullTime(false);setSection('Club');setShowPlayback(true);}}} onViewLatestMatch={()=>{setPlaybackAtFullTime(true);setShowPlayback(true);}}/>}
           {section==='Squad'&&<SquadPanel/>}
           {section==='Tactics'&&<TacticsPanel/>}
           {section==='Transfers'&&<TransfersPanel/>}
@@ -62,21 +80,23 @@ export default function GameScreen() {
             <Button title="Confirm: start new career" onPress={()=>{newGame();setConfirmReset(false);setSection('Club');}} id="confirm-new-game"/>
           </Panel>}
         </View>
-      </ScrollView>
-    </View>
+        </View>
+      </View>
+    </ScrollView>
   </View>;
 }
 const styles=StyleSheet.create({
   page:{flex:1,backgroundColor:colors.light.background},
   playbackPage:{flex:1,backgroundColor:colors.light.background},
   playbackContainer:{flex:1,width:'100%',maxWidth:900,alignSelf:'center'},
-  container:{flex:1,width:'100%',maxWidth:900,alignSelf:'center'},
+  screenScroll:{flex:1},screenScrollContent:{flexGrow:1},
+  container:{flexGrow:1,width:'100%',maxWidth:900,alignSelf:'center'},
   header:{paddingHorizontal:20,paddingVertical:16,flexDirection:'row',justifyContent:'space-between',alignItems:'center',gap:10},
   title:{fontSize:26,fontWeight:'700',color:colors.light.foreground},
   navigation:{flexGrow:0,maxHeight:64,borderBottomWidth:1,borderColor:colors.light.border},
   navContent:{paddingHorizontal:20,paddingBottom:12,gap:7},
   debtNotice:{marginHorizontal:16,marginTop:8,padding:12,borderRadius:6,backgroundColor:colors.light.warning},
   debtText:{color:colors.light.warningForeground,fontSize:14,fontWeight:'600'},
-  content:{flex:1},contentInner:{padding:16,gap:14,paddingBottom:32},
-  footer:{paddingVertical:16,gap:12},
+  content:{flexGrow:1,padding:16,gap:14,paddingBottom:32},
+  footer:{paddingHorizontal:16,paddingVertical:16,gap:12},
 });

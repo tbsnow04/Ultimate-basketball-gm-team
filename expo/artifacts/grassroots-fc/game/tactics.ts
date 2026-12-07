@@ -7,18 +7,6 @@ const STYLES:PlayStyle[]=['Possession','Counter-attack','High press'];
 const meanRating=(players:Player[],fallback:number)=>players.length?players.reduce((s,p)=>s+p.overall,0)/players.length:fallback;
 const roleMean=(players:Player[],position:Player['position'],fallback:number)=>meanRating(players.filter(p=>p.position===position),fallback);
 
-export function recommendTactics(club:Club):{formation:Formation;style:PlayStyle} {
-  const players=club.squad;
-  const fwd=roleMean(players,'FWD',0),mid=roleMean(players,'MID',0),def=roleMean(players,'DEF',0);
-  const formation:Formation=fwd>mid+1&&fwd>=def?'4-3-3':def>mid+1?'5-3-2':'4-4-2';
-  const xi=startingXI({...club,formation});
-  const attr=(keys:('passing'|'composure'|'speed'|'shooting'|'stamina'|'tackling')[])=>
-    xi.length?xi.reduce((s,p)=>s+keys.reduce((a,k)=>a+p[k]/keys.length,0),0)/xi.length:60;
-  const pass=attr(['passing','composure']),counter=attr(['speed','shooting']),press=attr(['stamina','tackling']);
-  const style:PlayStyle=press>pass+1&&press>=counter?'High press':counter>pass+1?'Counter-attack':'Possession';
-  return {formation,style};
-}
-
 export function tacticalProfile(players:Player[]) {
   const meanAttr=(keys:('passing'|'composure'|'shooting'|'speed'|'stamina'|'tackling')[])=>players.length?
     players.reduce((s,p)=>s+keys.reduce((n,key)=>n+p[key],0)/keys.length,0)/players.length:60;
@@ -148,7 +136,10 @@ export function tacticalFit(club:Club):TacticalFit {
   return {formations,styles,combinations,best:{formation:best.formation,style:best.style}};
 }
 
-export function applyRecommendedTactics(club:Club):void {
-  const pick=recommendTactics(club);
+export function applyBestFitTactics(club:Club):void {
+  // The measured comparison uses automatic XIs for all shapes. Clear an old or
+  // stale manual selection so the chosen fit remains stable after it is stored.
+  club.lineup=[];
+  const pick=tacticalFit(club).best;
   club.formation=pick.formation;club.style=pick.style;club.lineup=autoLineup(club);
 }

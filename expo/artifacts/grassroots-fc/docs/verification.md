@@ -4,9 +4,9 @@ These are actual seeded outputs from the current engine, not hand-entered target
 
 ## Grassroots Expo branch verification
 
-The baseline clone of branch grassroots-expo at 7661d6bc77f2445f982aec3c54766675a4a4822c reproduced the reported failures. With Node v24.22.3 and pnpm 10.26.1, frozen install passed, typecheck failed because style-based Club records were not represented in the schema, and the test suite had 40 passed and 4 failed. The failures covered current style saves, legacy save migration, and debt-message precedence.
+The clean clone of `grassroots-expo` at baseline `7661d6bc77f2445f982aec3c54766675a4a4822c` reproduced the reported issues. Frozen install passed; typecheck failed because the parsed v3 clubs had legacy tempo fields and no required `style`; the full suite had **40 passed and 4 failed**, including three save parsing/migration failures and the debt message being masked by affordability.
 
-After the fix, a clean checkout passed frozen install, typecheck, and all 45 tests. The fix was pushed at commit 774341f81c77c1299ef4beaefd1ede035f0acd16, and a new clone of that pushed commit passed the same checks. Exact baseline, fixed-checkout, and post-push command output is in save-fix-verification.txt.
+After the save-schema migration, debt-check precedence, and regression-test updates, a clean checkout passed frozen install, typecheck, and all **45 tests**. The fix was pushed to `grassroots-expo` at commit `774341f81c77c1299ef4beaefd1ede035f0acd16`, and a new clone of that pushed commit passed the same checks. Exact baseline, pre-push, and post-push command transcripts are in `save-fix-verification.txt`.
 
 ## Commands and tests
 
@@ -16,53 +16,53 @@ pnpm --filter @workspace/grassroots-fc test
 pnpm --filter @workspace/grassroots-fc debug:seasons -- --save
 ```
 
-After the save fix, TypeScript passed and the suite passed **45 tests, 0 failed**. TypeScript passed. The latest suite passed **68 tests, 0 failed**. `test-coverage.md` lists each test on one line. The debug command does not mutate the live career; its JSON snapshot is saved under ignored `generated-artifacts/verification/engine-checks.json`.
+TypeScript passed. The latest suite passed **76 tests, 0 failed**. `test-coverage.md` lists every test on one line. The debug command does not mutate the live career; its seeded JSON snapshot is saved under ignored `generated-artifacts/verification/engine-checks.json`.
 
 ## Ten-season career output
 
 ```text
-seed=20261202 seasons=10 clubs=24 divisions=3 matches=1680 goals=4556
-goals_per_match=2.711905 home=45.7143% draw=24.1667% away=30.1190%
+seed=20261202 seasons=10 clubs=24 divisions=3 matches=1680 goals=4493
+goals_per_match=2.674405 home=44.4048% draw=22.6190% away=32.9762%
 ```
 
-Each division plays 56 matches per season (14 rounds), so all 168 games are represented below.
+Each season includes all three divisions: 56 games per division, 168 total, across 14 rounds.
 
-| Season | Division | Pos | Cash | Income | Wages | Debt warning | Forced sale | Top three AI clubs in my division (full-squad OVR) |
-| --- | --- | ---: | ---: | ---: | ---: | --- | --- | --- |
-| 1 | Division Two | 8 | 72965 | 300185 | 307720 | no | none | Cobalt Rovers [club-4] 62.89; Thistledown FC [club-7] 62.56; Frostgate Athletic [club-1] 62.50 |
-| 2 | Division Two | 8 | 63410 | 297721 | 307776 | no | none | Ashford Dynamo [club-5] 63.22; Brambleford United [club-8] 63.89; Northwick Athletic [club-11] 64.89 |
-| 3 | Division Two | 8 | 52581 | 296391 | 307720 | no | none | Ironbridge United [club-2] 62.28; Cobalt Rovers [club-4] 64.39; Frostgate Athletic [club-1] 62.11 |
-| 4 | Division Two | 5 | 47256 | 300447 | 307272 | no | none | Redwood Town [club-3] 62.28; Frostgate Athletic [club-1] 61.89; Northwick Athletic [club-11] 62.00 |
-| 5 | Division Two | 8 | 37209 | 295549 | 306096 | no | none | Stonehaven FC [club-12] 63.39; Thistledown FC [club-7] 62.28; Harbour Vale [club-15] 63.28 |
-| 6 | Division Two | 8 | 26015 | 292778 | 304472 | no | none | Oakridge Albion [club-14] 64.06; Brambleford United [club-8] 64.33; Northwick Athletic [club-11] 61.94 |
-| 7 | Division Two | 8 | 15479 | 292708 | 303744 | no | none | Eastmere Town [club-9] 63.22; Highmoor Town [club-21] 66.56; Ashford Dynamo [club-5] 66.56 |
-| 8 | Division Two | 8 | 4729 | 292270 | 303520 | no | none | Brambleford United [club-8] 64.00; Marlowe City [club-6] 61.94; Ashford Dynamo [club-5] 63.83 |
-| 9 | Division Two | 7 | 97497 | 296596 | 303128 | YES | Hugo Salgado → Northwick Athletic (£98,400) | Highmoor Town [club-21] 63.94; Ironbridge United [club-2] 61.94; Harbour Vale [club-15] 61.78 |
-| 10 | Division Two | 8 | 86080 | 290651 | 302568 | no | none | Ashford Dynamo [club-5] 63.06; Marlowe City [club-6] 63.39; Northwick Athletic [club-11] 63.00 |
+| Season | Division | Pos | Age | Cash | Income | Wages | Debt warning | Forced sale | Matches D2/D1/Premier | Top 3 AI clubs by final position (squad OVR) |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | --- | --- | --- | --- |
+| 1 | Division Two | 8 | 26.83 | 73965 | 301185 | 307720 | no | none | 56/56/56 | Ironbridge United [club-2] 63.78; Frostgate Athletic [club-1] 62.50; Redwood Town [club-3] 58.22 |
+| 2 | Division Two | 8 | 27.83 | 59169 | 292648 | 307944 | no | none | 56/56/56 | Cobalt Rovers [club-4] 63.50; Redwood Town [club-3] 61.17; Thistledown FC [club-7] 63.22 |
+| 3 | Division Two | 6 | 28.83 | 48673 | 296148 | 307944 | no | none | 56/56/56 | Brambleford United [club-8] 63.00; Ashford Dynamo [club-5] 63.22; Eastmere Town [club-9] 63.56 |
+| 4 | Division Two | 8 | 29.83 | 38511 | 296610 | 307272 | no | none | 56/56/56 | Thistledown FC [club-7] 63.06; Redwood Town [club-3] 64.00; Harbour Vale [club-15] 63.39 |
+| 5 | Division Two | 8 | 30.83 | 24046 | 291131 | 306096 | no | none | 56/56/56 | Blackwater Athletic [club-17] 63.44; Cobalt Rovers [club-4] 64.67; Marlowe City [club-6] 62.78 |
+| 6 | Division Two | 8 | 31.83 | 12363 | 292009 | 304192 | no | none | 56/56/56 | Ironbridge United [club-2] 62.83; Stonehaven FC [club-12] 64.67; Eastmere Town [club-9] 62.17 |
+| 7 | Division Two | 6 | 30.67 | 8863 | 297320 | 302120 | no | none | 56/56/56 | Blackwater Athletic [club-17] 63.72; Eastmere Town [club-9] 61.72; Cobalt Rovers [club-4] 64.17 |
+| 8 | Division Two | 8 | 28.56 | 4921 | 297454 | 301896 | no | none | 56/56/56 | Ashford Dynamo [club-5] 62.89; Cobalt Rovers [club-4] 63.28; Brambleford United [club-8] 64.39 |
+| 9 | Division Two | 8 | 27.11 | 94457 | 292476 | 301840 | YES | Hugo Salgado → Aldercrest City (£98,400) | 56/56/56 | Brambleford United [club-8] 63.33; Harbour Vale [club-15] 62.00; Marlowe City [club-6] 62.00 |
+| 10 | Division Two | 8 | 28.11 | 87069 | 291544 | 299432 | no | none | 56/56/56 | Cobalt Rovers [club-4] 63.89; Ironbridge United [club-2] 62.67; Blackwater Athletic [club-17] 63.33 |
 
 AI identity and squad-rating trajectories (the first seven original clubs):
 
 ```text
-club-1 Frostgate Athletic | 62.50 D2 | 62.56 D2 | 62.11 D2 | 61.89 D2 | 65.83 D1 | 67.44 D1 | 67.83 D1 | 67.89 D1 | 67.94 D1 | 68.06 D1
-club-2 Ironbridge United | 63.78 D2 | 63.17 D2 | 62.28 D2 | 65.89 D1 | 63.50 D2 | 63.06 D2 | 62.39 D2 | 61.83 D2 | 61.94 D2 | 66.00 D1
-club-3 Redwood Town | 58.22 D2 | 61.17 D2 | 62.11 D2 | 62.28 D2 | 66.61 D1 | 67.67 D1 | 67.78 D1 | 67.67 D1 | 72.56 Prem | 74.50 Prem
-club-4 Cobalt Rovers | 62.89 D2 | 67.00 D1 | 64.39 D2 | 67.22 D1 | 72.28 Prem | 74.72 Prem | 75.39 Prem | 71.00 D1 | 69.50 D1 | 66.00 D2
-club-5 Ashford Dynamo | 63.06 D2 | 63.22 D2 | 66.72 D1 | 72.11 Prem | 74.50 Prem | 70.72 D1 | 66.56 D2 | 63.83 D2 | 63.11 D2 | 63.06 D2
-club-6 Marlowe City | 61.78 D2 | 62.44 D2 | 62.94 D2 | 63.00 D2 | 63.11 D2 | 63.28 D2 | 62.56 D2 | 61.94 D2 | 65.78 D1 | 63.39 D2
-club-7 Thistledown FC | 62.56 D2 | 66.78 D1 | 64.17 D2 | 63.22 D2 | 62.28 D2 | 65.94 D1 | 72.11 Prem | 74.33 Prem | 75.28 Prem | 70.78 D1
+club-1 Frostgate Athletic | 62.50 D2 | 66.33 D1 | 67.67 D1 | 68.06 D1 | 68.00 D1 | 67.72 D1 | 72.72 Prem | 69.89 D1 | 69.00 D1 | 73.50 Prem
+club-2 Ironbridge United | 63.78 D2 | 66.78 D1 | 63.94 D2 | 63.11 D2 | 63.00 D2 | 62.83 D2 | 66.00 D1 | 67.22 D1 | 63.83 D2 | 62.67 D2
+club-3 Redwood Town | 58.22 D2 | 61.17 D2 | 66.22 D1 | 64.00 D2 | 67.00 D1 | 72.56 Prem | 69.83 D1 | 69.39 D1 | 68.83 D1 | 73.00 Prem
+club-4 Cobalt Rovers | 62.89 D2 | 63.50 D2 | 67.00 D1 | 67.94 D1 | 64.67 D2 | 67.28 D1 | 64.17 D2 | 63.28 D2 | 66.78 D1 | 63.89 D2
+club-5 Ashford Dynamo | 63.06 D2 | 63.17 D2 | 63.22 D2 | 66.67 D1 | 67.83 D1 | 64.50 D2 | 63.28 D2 | 62.89 D2 | 66.33 D1 | 67.44 D1
+club-6 Marlowe City | 61.78 D2 | 62.44 D2 | 62.72 D2 | 63.17 D2 | 62.78 D2 | 63.06 D2 | 62.11 D2 | 61.94 D2 | 62.00 D2 | 61.83 D2
+club-7 Thistledown FC | 62.56 D2 | 63.22 D2 | 63.11 D2 | 63.06 D2 | 66.33 D1 | 67.56 D1 | 68.17 D1 | 72.94 Prem | 69.89 D1 | 69.06 D1
 ```
 
 The two promotion boundaries cause larger year-to-year changes for promoted or relegated clubs; the club IDs and surviving player ratings persist, and recruitment works toward the destination division over multiple seasons.
 
 ## Live playback timing and commentary
 
-Actual seeded 1× timing samples from the test run:
+Actual seeded 1× timing samples from the latest full test run:
 
 | Score | Seed | Events | Scheduled playback |
 | --- | ---: | ---: | ---: |
-| 0–0 | 4 | 23 | 45.3 seconds |
-| 2–1 | 14 | 22 | 50.2 seconds |
-| 3–2 (5 goals) | 9 | 27 | 53.2 seconds |
+| 0–0 | 10 | 18 | 41.4 seconds |
+| 2–1 | 17 | 20 | 52.0 seconds |
+| 4–3 (7 goals) | 9 | 25 | 54.75 seconds |
 
 The ordinary schedule has 20 seconds of quiet clock time, a one-second half-time pause,
 two 0.9-second build-up steps and a 1.8-second goal reveal. Saves and dangerous misses
@@ -70,70 +70,87 @@ use the same build-up with a 1.2-second reveal. Discipline and injury events sta
 1.2 seconds; low-danger misses and substitutions start at 0.5 seconds. Event-heavy
 matches reduce minor-event time first; goal build-up remains at the full two steps.
 
-Across 20 seeded matches, the variation check observed 331 chances and 639 unique
-lines. The most common line appeared 3 times (0.91% of chances); the regression
+Across 20 seeded matches, the variation check observed 354 chances and 673 unique
+lines. The most common line appeared 3 times (0.85% of chances); the regression
 checks that no exact line exceeds 10%. All six chance types have three alternatives
 at each build-up step, and the text is identical regardless of whether the chance
 ends in a goal, save, wide shot or block.
 
-A 390×844 browser run at 1× took **53.64 seconds** (Grassroots FC 1–2 Thistledown
-FC), with 1,165 live-state samples and no score/revealed-goal or clock-step violations.
-A separate 390×844 run reached full time at 2× and scrolled to the final rating row;
-the summary scroll area measured 551 pixels high by 1,914 pixels of content, and the
-last rating was visible at viewport coordinates y=680–711.
+A complete 1× browser match (Grassroots FC 0–1 Redwood Town) reached half-time after
+35.935 seconds and the full-time summary after **60.545 seconds**, with the second half
+started immediately by the test. This is the actual browser wall time; the deterministic
+schedule samples above are separate computed durations.
+
+A Chromium run at 390×844 verified all eight Club tabs. Real wheel input from both the
+header and body reached the Club footer; repeated touch swipes from either the header
+or body reached the same final content. After a wheel gesture at the bottom, the footer
+was visible in every tab (Club, Squad, Tactics, Transfers, League, Finances, Ground,
+Debug); the Debug tab fit without scrolling.
+
+The halftime and full-time screens were also exercised with touch and wheel input.
+The halftime score/statistics/timeline and substitution controls render in a scroll
+area; repeated swipes from both its header and content reached the bottom actions.
+The full-time header moved with its score when swiped, and both wheel origins reached
+the final player-rating row and Return button. The half-time state survived a browser
+reload; a formation change, style change and one substitution then completed to the
+full-time summary. The yellow-card border rendered as `rgb(197, 150, 0)`.
+
+Measured scroll output (CSS pixels, 390×844 Chromium viewport):
+
+| Screen | Content / viewport height | Maximum scroll | End reached |
+| --- | ---: | ---: | --- |
+| Club | 980 / 743 | 237 | wheel from header/body; repeated touch from header/body |
+| Squad | 3856 / 743 | 3113 | wheel; final footer visible |
+| Tactics | 2092 / 743 | 1349 | wheel; final footer visible |
+| Transfers | 1454 / 743 | 711 | wheel; final footer visible |
+| League | 1940 / 743 | 1197 | wheel; final footer visible |
+| Finances | 913 / 743 | 170 | wheel; final footer visible |
+| Ground | 2857 / 743 | 2114 | wheel; final footer visible |
+| Debug | 743 / 743 | 0 | no scrolling needed; final footer visible |
+| Half-time | 2198 / 731 | 1467 | repeated header/content touch; both bottom actions visible |
+| Full-time | 1838 / 731 | 1107 | repeated header/content touch and wheel; final row/button visible |
 
 ## Equal teams and mismatch
 
-Actual 20,000-game equal-60 sample:
+Actual 20,000-game equal-60 sample from the latest full run:
 
 ```text
-{"games":20000,"goalsPerMatch":2.6806,"homePct":44.14,"drawPct":25.81,"awayPct":30.05}
+{"games":20000,"goalsPerMatch":2.67095,"homePct":43.815,"drawPct":26.02,"awayPct":30.165}
 ```
+
+The second independent equal-team calibration sample from the same full run was
+`{"games":20000,"goalsPerMatch":2.67695,"homePct":44.16,"drawPct":25.385,"awayPct":30.455}`.
 
 Actual 5,000-game mismatch sample, 75 versus 60 OVR with 2,500 games at each venue:
 
 ```json
 {
   "seed": 500015,
-  "goalsPerMatch": 2.7582,
-  "wins": 3462,
-  "draws": 921,
-  "losses": 617,
-  "winPct": 69.24,
-  "drawPct": 18.42,
-  "lossPct": 12.34
+  "goalsPerMatch": 2.7632,
+  "wins": 3481,
+  "draws": 918,
+  "losses": 601,
+  "winPct": 69.62,
+  "drawPct": 18.360000000000003,
+  "lossPct": 12.02
 }
 ```
 
 ## Formation and style matrix
 
-Each cell contains 4,000 games, split evenly between home and away, against a balanced 60-OVR 4-4-2 Possession opponent. The nine balanced-squad PPGs span 1.303–1.348 (range 0.0445); each focused roster's best recommended tactic exceeds its next-best by at least 0.10.
+Each cell contains 4,000 games, split evenly between home and away, against a balanced 60-OVR 4-4-2 Possession opponent. The nine balanced-squad PPGs span 1.311–1.357 (range 0.046).
 
 | Formation | Style | Balanced PPG | Strong DEF PPG | Strong MID PPG | Strong FWD PPG | Fast PPG |
 | --- | --- | ---: | ---: | ---: | ---: | ---: |
-| 4-4-2 | Possession | 1.339 | 1.345 | 1.970 | 1.607 | 1.398 |
-| 4-4-2 | Counter-attack | 1.306 | 1.222 | 1.500 | 2.038 | 1.552 |
-| 4-4-2 | High press | 1.309 | 1.750 | 1.545 | 1.556 | 1.353 |
-| 4-3-3 | Possession | 1.335 | 1.223 | 1.579 | 1.810 | 1.636 |
-| 4-3-3 | Counter-attack | 1.308 | 1.117 | 1.122 | 2.269 | 1.812 |
-| 4-3-3 | High press | 1.303 | 1.649 | 1.146 | 1.780 | 1.593 |
-| 5-3-2 | Possession | 1.348 | 1.497 | 1.787 | 1.593 | 1.431 |
-| 5-3-2 | Counter-attack | 1.317 | 1.359 | 1.326 | 2.041 | 1.583 |
-| 5-3-2 | High press | 1.313 | 1.925 | 1.361 | 1.557 | 1.388 |
-
-Balanced-team goals and shots per game (for/against), same samples:
-
-| Formation | Style | Goals F/A | Shots F/A |
-| --- | --- | --- | --- |
-| 4-4-2 | Possession | 1.289 / 1.332 | 8.700 / 8.795 |
-| 4-4-2 | Counter-attack | 1.258 / 1.330 | 8.327 / 9.161 |
-| 4-4-2 | High press | 1.305 / 1.393 | 8.808 / 9.197 |
-| 4-3-3 | Possession | 1.288 / 1.336 | 8.836 / 8.931 |
-| 4-3-3 | Counter-attack | 1.263 / 1.331 | 8.448 / 9.275 |
-| 4-3-3 | High press | 1.306 / 1.405 | 8.920 / 9.354 |
-| 5-3-2 | Possession | 1.293 / 1.322 | 8.575 / 8.652 |
-| 5-3-2 | Counter-attack | 1.263 / 1.324 | 8.213 / 9.019 |
-| 5-3-2 | High press | 1.306 / 1.396 | 8.663 / 9.077 |
+| 4-4-2 | Possession | 1.356 | 1.355 | 1.973 | 1.601 | 1.405 |
+| 4-4-2 | Counter-attack | 1.315 | 1.238 | 1.523 | 2.046 | 1.555 |
+| 4-4-2 | High press | 1.322 | 1.766 | 1.553 | 1.536 | 1.363 |
+| 4-3-3 | Possession | 1.353 | 1.235 | 1.569 | 1.813 | 1.645 |
+| 4-3-3 | Counter-attack | 1.317 | 1.133 | 1.126 | 2.259 | 1.798 |
+| 4-3-3 | High press | 1.311 | 1.647 | 1.145 | 1.796 | 1.593 |
+| 5-3-2 | Possession | 1.357 | 1.501 | 1.792 | 1.598 | 1.437 |
+| 5-3-2 | Counter-attack | 1.329 | 1.372 | 1.347 | 2.050 | 1.595 |
+| 5-3-2 | High press | 1.317 | 1.918 | 1.372 | 1.552 | 1.391 |
 
 ## Tactical fit hints
 
@@ -142,8 +159,9 @@ The seeded 24-squad comparison evaluated all nine choices in 1,500 games per
 choice against a balanced 4-4-2 Possession opponent at each generated squad's
 rounded average OVR, alternating venues.
 The predicted best was within 0.05 points per game of the measured best for
-**22 of 24 squads** (target: 20); the worst observed gap was **0.078 PPG**. Complete row-level output:
-`tactical-fit-validation.json`.
+**21 of 24 squads** (target: 20); the worst observed gap was **0.106 PPG**.
+The `TACTICAL_FIT_VALIDATION` row-level output is in the complete test transcript
+under `generated-artifacts/verification/fresh-clone-tests.txt`.
 
 Reproduce with:
 
@@ -151,54 +169,59 @@ Reproduce with:
 pnpm --filter @workspace/grassroots-fc exec tsx --test --test-name-pattern='seeded fit ranking' tests/engine.test.ts
 ```
 
+The paired halftime test used 2,000 games per choice. The measured best-fit tactic
+earned **1.926 PPG** in the second half (1.0055 goals for, 0.3455 against), compared
+with **1.397 PPG** for the poor fit (0.707 goals for, 0.5965 against), a **+0.529 PPG**
+difference.
+
 Balanced-team goals and shots per game (for/against), same samples:
 
 | Formation | Style | Goals F/A | Shots F/A |
 | --- | --- | --- | --- |
-| 4-4-2 | Possession | 1.289 / 1.332 | 8.700 / 8.795 |
-| 4-4-2 | Counter-attack | 1.258 / 1.330 | 8.327 / 9.161 |
-| 4-4-2 | High press | 1.305 / 1.393 | 8.808 / 9.197 |
-| 4-3-3 | Possession | 1.288 / 1.336 | 8.836 / 8.931 |
-| 4-3-3 | Counter-attack | 1.263 / 1.331 | 8.448 / 9.275 |
-| 4-3-3 | High press | 1.306 / 1.405 | 8.920 / 9.354 |
-| 5-3-2 | Possession | 1.293 / 1.322 | 8.575 / 8.652 |
-| 5-3-2 | Counter-attack | 1.263 / 1.324 | 8.213 / 9.019 |
-| 5-3-2 | High press | 1.306 / 1.396 | 8.663 / 9.077 |
+| 4-4-2 | Possession | 1.296 / 1.316 | 8.701 / 8.804 |
+| 4-4-2 | Counter-attack | 1.262 / 1.323 | 8.321 / 9.166 |
+| 4-4-2 | High press | 1.307 / 1.387 | 8.805 / 9.226 |
+| 4-3-3 | Possession | 1.300 / 1.319 | 8.839 / 8.942 |
+| 4-3-3 | Counter-attack | 1.265 / 1.323 | 8.450 / 9.294 |
+| 4-3-3 | High press | 1.307 / 1.396 | 8.940 / 9.379 |
+| 5-3-2 | Possession | 1.296 / 1.313 | 8.572 / 8.663 |
+| 5-3-2 | Counter-attack | 1.271 / 1.313 | 8.219 / 9.024 |
+| 5-3-2 | High press | 1.306 / 1.381 | 8.668 / 9.089 |
 
 ## Stadium and 20-season division health
 
 Full occupancy plus tier 7 versus baseline, 20,000 paired games each, seed 20261204:
 
 ```text
-baseline:    8,903 wins / 5,075 draws / 6,022 losses = 44.515% home wins
-full + tier7: 9,788 wins / 4,982 draws / 5,230 losses = 48.940% home wins
-increase: +4.425 percentage points
+baseline:    8,865 wins / 5,064 draws / 6,071 losses = 44.325% home wins
+full + tier7: 9,781 wins / 4,971 draws / 5,248 losses = 48.905% home wins
+increase: +4.580 percentage points
 ```
 
 AI-only and all-eight-club average OVR per division, seed 20261202:
 
 | Season | D2 AI | D1 AI | Premier AI | D2 all 8 | D1 all 8 | Premier all 8 |
 | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| 1 | 62.1129 | 68.0337 | 75.4862 | 61.9525 | 68.0337 | 75.4862 |
-| 2 | 63.0486 | 69.0487 | 75.1662 | 62.7650 | 69.0487 | 75.1662 |
-| 3 | 63.0557 | 69.0200 | 75.1100 | 62.7150 | 69.0200 | 75.1100 |
-| 4 | 63.1914 | 68.7500 | 74.9025 | 62.6887 | 68.7500 | 74.9025 |
-| 5 | 63.1586 | 68.4025 | 74.9312 | 62.4588 | 68.4025 | 74.9312 |
-| 6 | 63.2071 | 68.3312 | 75.0275 | 62.4100 | 68.3312 | 75.0275 |
-| 7 | 63.6286 | 68.3812 | 74.7563 | 62.7513 | 68.3812 | 74.7563 |
-| 8 | 62.9571 | 68.2375 | 74.8038 | 62.1150 | 68.2375 | 74.8038 |
-| 9 | 62.8800 | 68.2925 | 74.9250 | 61.9788 | 68.2925 | 74.9250 |
-| 10 | 63.3829 | 68.3612 | 74.5975 | 62.5225 | 68.3612 | 74.5975 |
-| 11 | 62.9743 | 68.2212 | 74.6112 | 62.3450 | 68.2212 | 74.6112 |
-| 12 | 62.7614 | 68.2500 | 74.5912 | 62.2562 | 68.2500 | 74.5912 |
-| 13 | 63.0557 | 68.1750 | 74.5350 | 62.6875 | 68.1750 | 74.5350 |
-| 14 | 62.8800 | 68.2037 | 74.5975 | 62.5275 | 68.2037 | 74.5975 |
-| 15 | 62.4514 | 68.3888 | 74.8063 | 62.3050 | 68.3888 | 74.8063 |
-| 16 | 62.9357 | 68.1475 | 74.7288 | 62.8188 | 68.1475 | 74.7288 |
-| 17 | 62.7088 | 68.7057 | 74.6937 | 62.7088 | 68.1100 | 74.6937 |
-| 18 | 62.5400 | 68.2413 | 74.7850 | 62.8062 | 68.2413 | 74.7850 |
-| 19 | 62.5775 | 68.6114 | 74.8125 | 62.5775 | 68.2225 | 74.8125 |
-| 20 | 62.6375 | 68.4529 | 74.6813 | 62.6375 | 68.1387 | 74.6813 |
+| 1 | 62.1129 | 68.0337 | 75.4862 | 61.9738 | 68.0337 | 75.4862 |
+| 2 | 63.2614 | 68.4788 | 75.5200 | 62.9787 | 68.4788 | 75.5200 |
+| 3 | 63.4829 | 68.7150 | 75.1875 | 63.0887 | 68.7150 | 75.1875 |
+| 4 | 63.4943 | 68.9150 | 75.0337 | 62.9537 | 68.9150 | 75.0337 |
+| 5 | 63.4286 | 68.3738 | 75.3400 | 62.6600 | 68.3738 | 75.3400 |
+| 6 | 63.2071 | 68.5000 | 75.0425 | 62.2088 | 68.5000 | 75.0425 |
+| 7 | 62.6500 | 68.4025 | 74.9987 | 61.6937 | 68.4025 | 74.9987 |
+| 8 | 62.9443 | 68.3413 | 74.8938 | 61.9437 | 68.3413 | 74.8938 |
+| 9 | 62.8886 | 68.3812 | 74.8062 | 61.5975 | 68.3812 | 74.8062 |
+| 10 | 63.0014 | 68.2912 | 74.8188 | 61.6612 | 68.2912 | 74.8188 |
+| 11 | 62.8157 | 68.4850 | 74.5900 | 61.9225 | 68.4850 | 74.5900 |
+| 12 | 62.9786 | 68.3875 | 74.4725 | 62.1275 | 68.3875 | 74.4725 |
+| 13 | 62.6757 | 68.2763 | 74.5913 | 61.8550 | 68.2763 | 74.5913 |
+| 14 | 62.8800 | 68.2025 | 74.5350 | 62.0337 | 68.2025 | 74.5350 |
+| 15 | 62.8886 | 68.1325 | 74.6875 | 62.2775 | 68.1325 | 74.6875 |
+| 16 | 62.6743 | 68.1050 | 74.8762 | 62.2362 | 68.1050 | 74.8762 |
+| 17 | 62.6237 | 68.5871 | 74.6663 | 62.6237 | 67.5550 | 74.6663 |
+| 18 | 62.2600 | 68.2987 | 74.7625 | 62.0750 | 68.2987 | 74.7625 |
+| 19 | 62.5871 | 68.3262 | 74.7575 | 62.4300 | 68.3262 | 74.7575 |
+| 20 | 62.4529 | 68.4325 | 74.7563 | 62.5000 | 68.4325 | 74.7563 |
 
 Every displayed division stayed within two OVR points of its season-one baseline. The automated regression repeats the check at seeds 42 and 9182.
 

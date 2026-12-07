@@ -1,9 +1,9 @@
-import type { Club, GameState, LegacyGameState, MatchResult, Random, SeasonTotals } from './types';
+import type { Club, GameState, HalfTimeChoices, LegacyGameState, MatchResult, Random, SeasonTotals } from './types';
 import { gameRandom, seededRandom, clamp, choose, integer } from './random';
 import { agePlayer, averageAge, createPlayer, POSITIONS, SQUAD_COUNTS } from './players';
 import { autoLineup } from './lineup';
 import { applyTableResult, countMatch, divisionState, emptyMatchTotals, sortedTable, prizeMoney, promotionBonus } from './league';
-import { simulateMatch } from './sim';
+import { applyHalftimeSubstitutions, simulateFirstHalf, simulateMatch, simulateSecondHalf } from './sim';
 import { applyFinances, STARTING_CASH } from './finances';
 import { desiredAttendance, hasFacility, stadiumCapacity, stadiumTier, stadiumHomeBonus } from './progression';
 import { refreshMarket, tickOffers, transferPlayerToAi } from './transfers';
@@ -31,15 +31,17 @@ export function createGame(seed=20261202):GameState {
 }
 function applyPlayerAfterMatch(game:GameState,club:Club,result:MatchResult,rng:Random):void {
   const stats=club.id===result.homeId?result.homePlayers:result.awayPlayers;
+  const newlyInjured=new Set(result.events.filter(event=>event.type==='injury'&&event.clubId===club.id&&event.minute<90).map(event=>event.playerId));
   const medical=club.id===game.ownClubId&&hasFacility(game,'medical');
   for(const p of club.squad) {
-    p.ban=Math.max(0,p.ban-1); p.injury=Math.max(0,p.injury-1);
+    p.ban=Math.max(0,p.ban-1);
+    p.injury=newlyInjured.has(p.id)?Math.max(p.injury,integer(rng,1,medical?1:4)):Math.max(0,p.injury-1);
     const s=stats.find(s=>s.playerId===p.id);
     if(!s) continue;
     p.history=[...p.history,s.rating].slice(-5);
     if(s.red) p.ban=1;
     const lateRisk=club.id===result.homeId?(result.homeLateInjuryRisk??0):(result.awayLateInjuryRisk??0);
-    if(rng()<(.035+lateRisk)*(medical?.34:1)) {
+    if(!newlyInjured.has(p.id)&&rng()<(.035+lateRisk)*(medical?.34:1)) {
       p.injury=integer(rng,1,medical?1:4);
       result.events.push({minute:90,type:'injury',clubId:club.id,playerId:p.id,text:`${p.name} is listed with an injury after the match.`});
     }
@@ -59,7 +61,79 @@ function applyPlayerAfterMatch(game:GameState,club:Club,result:MatchResult,rng:R
     return null;
   });
 }
+export function beginRoundToHalfTime(game:GameState):void {
+  if(game.pendingRound)throw new Error('A match is already waiting for its half-time decision.');
+  const rng=gameRandom(game),before:MatchResult[]=[];
+  for(const league of game.leagues)for(const fixture of league.schedule[game.round]!) {
+    const home=game.clubs.find(club=>club.id===fixture.homeId)!,away=game.clubs.find(club=>club.id===fixture.awayId)!;
+    if(home.id===game.ownClubId||away.id===game.ownClubId) {
+      let bonus=0;
+      if(home.id===game.ownClubId) {
+        const fill=Math.min(1,desiredAttendance(home.fanInterest)/stadiumCapacity(game));
+        bonus=stadiumHomeBonus(fill,stadiumTier(game));
+      }
+      const match=simulateFirstHalf(home,away,rng,bonus);
+      game.pendingRound={stage:'firstHalfPlayback',before,match};
+      return;
+    }
+    const result=simulateMatch(home,away,rng);
+    applyPlayerAfterMatch(game,home,result,rng);
+    applyPlayerAfterMatch(game,away,result,rng);
+    before.push(result);
+  }
+  throw new Error('No player-club fixture was found in this round.');
+}
+export function markHalfTimeReached(game:GameState):void {
+  if(game.pendingRound)game.pendingRound.stage='halftime';
+}
+function fixturesForRound(game:GameState):{league:GameState['leagues'][number];fixture:GameState['leagues'][number]['schedule'][number][number]}[] {
+  return game.leagues.flatMap(league=>league.schedule[game.round]!.map(fixture=>({league,fixture})));
+}
+export function finishHalfTimeRound(game:GameState,choices:HalfTimeChoices={}):void {
+  const pending=game.pendingRound;
+  if(!pending)throw new Error('There is no match waiting at half-time.');
+  if(pending.stage!=='halftime')throw new Error('The first half must finish before the second half begins.');
+  const rng=gameRandom(game),own=ownClub(game);
+  if(choices.formation)own.formation=choices.formation;
+  if(choices.style)own.style=choices.style;
+  const substitutions=choices.substitutions??[];
+  if(substitutions.length>3)throw new Error('A team may make at most three substitutions.');
+  applyHalftimeSubstitutions(own,pending.match,substitutions);
+  for(const change of substitutions) {
+    own.lineup=own.lineup.map(id=>id===change.outId?change.inId:id);
+  }
+  const allFixtures=fixturesForRound(game);
+  const ownIndex=allFixtures.findIndex(({fixture})=>
+    (fixture.homeId===pending.match.homeId&&fixture.awayId===pending.match.awayId));
+  if(ownIndex<0||ownIndex!==pending.before.length)throw new Error('Saved half-time fixture order is invalid.');
+  const home=game.clubs.find(club=>club.id===pending.match.homeId)!,away=game.clubs.find(club=>club.id===pending.match.awayId)!;
+  const ownResult=simulateSecondHalf(home,away,rng,pending.match);
+  const results=[...pending.before,ownResult];
+  applyPlayerAfterMatch(game,home,ownResult,rng);
+  applyPlayerAfterMatch(game,away,ownResult,rng);
+  for(let i=ownIndex+1;i<allFixtures.length;i++) {
+    const {fixture}=allFixtures[i]!;
+    const nextHome=game.clubs.find(club=>club.id===fixture.homeId)!,nextAway=game.clubs.find(club=>club.id===fixture.awayId)!;
+    const result=simulateMatch(nextHome,nextAway,rng);
+    results.push(result);
+    applyPlayerAfterMatch(game,nextHome,result,rng);
+    applyPlayerAfterMatch(game,nextAway,result,rng);
+  }
+  for(let i=0;i<allFixtures.length;i++) {
+    const {league}=allFixtures[i]!,result=results[i]!;
+    applyTableResult(league.table,result);
+    countMatch(game.totals,result);countMatch(league.totals,result);
+  }
+  game.lastRound=results;game.lastMatch=ownResult;
+  delete game.pendingRound;
+  applyFinances(game,ownResult.homeId===game.ownClubId);
+  if(game.cash<0)game.debtWarning=true;
+  refreshMarket(game,rng);tickOffers(game,rng);
+  game.round++;
+  if(game.round===14)rolloverSeason(game);
+}
 export function playRound(game:GameState):void {
+  if(game.pendingRound)throw new Error('Finish the current half-time decision before playing another round.');
   const rng=gameRandom(game);
   const results:MatchResult[]=[];
   for(const league of game.leagues) for(const fixture of league.schedule[game.round]!) {

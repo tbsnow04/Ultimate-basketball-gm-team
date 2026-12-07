@@ -1,6 +1,6 @@
 # Automated test coverage
 
-The latest full run passed **68 tests, 0 failed**. One line per test:
+The latest full run passed **76 tests, 0 failed**. One line per test:
 
 1. A 15-OVR quality gap produces 65–75% strong-team wins and at most 15% losses in 5,000 games.
 2. Twenty thousand equal-60 OVR games retain 2.7 goals and 45/25/30 home/draw/away results.
@@ -44,7 +44,7 @@ The latest full run passed **68 tests, 0 failed**. One line per test:
 40. Injured and suspended players never appear, including as substitutes.
 41. One round plays all twelve fixtures and processes player availability.
 42. Playback reveals the stored result and player statistics without changing them.
-43. Playback keeps quiet clock time near 20 seconds and total 1× time at 35–55 seconds.
+43. Playback keeps quiet clock time near 20 seconds, total 1× time at 35–55 seconds, and separate half-time/full-time skips.
 44. Busy playback shortens minor events before goal build-up.
 45. Low-danger misses stay brief while dangerous misses get a full build-up.
 46. Chance build-up has two outcome-independent narrative steps using player names and positions.
@@ -69,4 +69,12 @@ The latest full run passed **68 tests, 0 failed**. One line per test:
 65. The match timeline includes each goal, card, substitution and injury exactly once in minute order.
 66. The live scoreboard derives its score from revealed events rather than the final result.
 67. The live clock uses one-minute steps and displays half-time and full-time markers.
-68. The full-time summary uses a bounded scroll area and includes the match timeline.
+68. The full-time summary keeps the score and timeline inside its bounded scroll area.
+69. In 2,000 paired games, the best-fit halftime tactic improves second-half points by at least 0.05 per game.
+70. AI clubs keep measured best-fit tactics after creation, season recruitment, quick sale and an accepted transfer.
+71. A saved halftime state reloads, finishes all twelve round fixtures and applies its choices once.
+72. First-half dismissals and injuries prevent later participation; substitutions stay within three and AI changes are injury-only.
+73. Yellow and red card events use different semantic colors.
+74. The Club header, tabs, content and footer scroll together as one screen.
+75. The halftime screen includes the score, stats, timeline, fit labels and substitution limit.
+76. A pending match opens directly at its saved halftime decision after reload.

@@ -38,6 +38,29 @@ export interface MatchResult extends Fixture {
   possessions?:{home:number;away:number};
   homeLateInjuryRisk?:number;awayLateInjuryRisk?:number;
 }
+export interface MatchEngineState extends Fixture {
+  homeBonus:number;
+  nextMinute:number;
+  activePlayerIds:{home:number[];away:number[]};
+  usedPlayerIds:{home:number[];away:number[]};
+  playerStats:{home:PlayerMatchStats[];away:PlayerMatchStats[]};
+  homeGoals:number;awayGoals:number;homeShots:number;awayShots:number;
+  homeSOT:number;awaySOT:number;homePossession:number;
+  homeCorners:number;awayCorners:number;homeFouls:number;awayFouls:number;
+  possessions:{home:number;away:number};
+  substitutionsUsed:{home:number;away:number};
+  events:MatchEvent[];
+}
+export interface PendingRoundState {
+  stage:'firstHalfPlayback'|'halftime';
+  before:MatchResult[];
+  match:MatchEngineState;
+}
+export interface HalfTimeChoices {
+  formation?:Formation;
+  style?:PlayStyle;
+  substitutions?:{outId:number;inId:number}[];
+}
 export interface LedgerEntry { season: number; round: number; description: string; amount: number }
 export interface MarketPlayer { player: Player; price: number }
 export interface Offer { id: number; clubId: string; amount: number }
@@ -60,6 +83,7 @@ export interface GameState {
   season: number; round: number; division: number; cash: number; progressIndex: number;
   leagues: DivisionState[]; market: MarketPlayer[]; listings: Listing[];
   ledger: LedgerEntry[]; lastMatch: MatchResult | null; lastRound: MatchResult[];
+  pendingRound?:PendingRoundState;
   summaries: SeasonSummary[]; totals: SeasonTotals;
   aiQualityTargets?:number[];
   aiTransfers?:{season:number;clubId:string;playerId:number;replacedId?:number;reason:'vacancy'|'signing'}[];

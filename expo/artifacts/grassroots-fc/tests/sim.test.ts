@@ -1,12 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createGame, ownClub, playRound } from '../game/game';
+import { beginRoundToHalfTime, createGame, finishHalfTimeRound, markHalfTimeReached, ownClub, playRound } from '../game/game';
 import { seededRandom } from '../game/random';
-import { simulateMatch } from '../game/sim';
+import { available } from '../game/lineup';
+import { getPartialMatchResult, simulateFirstHalf, simulateMatch, simulateSecondHalf } from '../game/sim';
 import { CHANCE_BUILD_UP_TEMPLATES, chanceBuildUpLines } from '../game/commentary';
 import {
   buildMatchTimeline, getLastPlaybackSpeed, getPlaybackSummary, liveScore, playbackClockStep,
-  playbackDurationMs, playbackSchedule, rememberPlaybackSpeed, skipPlaybackToFullTime,
+  playbackDurationMs, playbackSchedule, rememberPlaybackSpeed, skipPlaybackToFullTime, skipPlaybackToHalfTime,
 } from '../game/playback';
 import { parseSave } from '../game/save';
 import { benchmarkTeams } from '../game/benchmarks';
@@ -60,6 +61,69 @@ test('one round plays twelve fixtures with real squads and processes availabilit
   }
 });
 
+test('half-time saves and reloads one pending match, then applies choices once',()=>{
+  const game=createGame(61230);
+  beginRoundToHalfTime(game);
+  const pending=game.pendingRound!;
+  const home=game.clubs.find(club=>club.id===pending.match.homeId)!;
+  const away=game.clubs.find(club=>club.id===pending.match.awayId)!;
+  const partial=getPartialMatchResult(home,away,pending.match);
+  assert.equal(pending.match.nextMinute,46);
+  assert.equal(pending.match.possessions.home+pending.match.possessions.away,270);
+  assert.equal(game.round,0);
+  assert.ok(game.leagues.every(league=>league.totals.games===0&&league.table.every(row=>row.p===0)));
+  markHalfTimeReached(game);
+  const halftimeRng=game.rng;
+  const restored=parseSave(JSON.stringify(game));
+  assert.deepEqual(restored.pendingRound,game.pendingRound);
+  assert.equal(restored.pendingRound!.stage,'halftime');
+  assert.equal(restored.rng,halftimeRng);
+
+  const club=ownClub(restored),side=club.id===restored.pendingRound!.match.homeId?'home':'away';
+  const active=restored.pendingRound!.match.activePlayerIds[side];
+  const outgoing=club.lineup.find(id=>id!==null&&active.includes(id))??active[0]!;
+  const incoming=club.squad.find(player=>available(player)&&!restored.pendingRound!.match.usedPlayerIds[side].includes(player.id))!;
+  const halftimeChoices={formation:'4-3-3' as const,style:'Counter-attack' as const,substitutions:[{outId:outgoing,inId:incoming.id}]};
+  finishHalfTimeRound(restored,halftimeChoices);
+
+  assert.equal(restored.pendingRound,undefined);
+  assert.equal(restored.round,1);
+  assert.equal(restored.totals.games,12);
+  assert.equal(restored.lastRound.length,12);
+  assert.ok(restored.leagues.every(league=>league.totals.games===4&&league.table.every(row=>row.p===1)));
+  assert.equal(club.formation,'4-3-3');
+  assert.equal(club.style,'Counter-attack');
+  assert.ok(restored.lastMatch!.events.some(event=>event.type==='sub'&&event.minute===46&&event.replacedPlayerId===outgoing&&event.playerId===incoming.id));
+  assert.deepEqual(restored.lastMatch!.events.slice(0,partial.events.length),partial.events);
+  assert.notEqual(restored.rng,halftimeRng);
+  assert.throws(()=>finishHalfTimeRound(restored),/no match waiting/i);
+  assert.equal(parseSave(JSON.stringify(restored)).totals.games,12);
+});
+
+test('first-half dismissals and injuries remove players from the remaining match',()=>{
+  const game=createGame(61231),home=game.clubs[0]!,away=game.clubs[1]!;
+  let verified=false;
+  for(let seed=1;seed<=200&&!verified;seed++) {
+    const rng=seededRandom(seed),state=simulateFirstHalf(home,away,rng);
+    const removal=state.events.find(event=>event.type==='red'||event.type==='injury');
+    if(!removal)continue;
+    const side=removal.clubId===home.id?'home':'away';
+    assert.ok(!state.activePlayerIds[side].includes(removal.playerId));
+    const removalIndex=state.events.indexOf(removal);
+    const result=simulateSecondHalf(home,away,rng,state);
+    assert.ok(!state.activePlayerIds[side].includes(removal.playerId));
+    assert.ok(!result.events.slice(removalIndex+1).some(event=>event.clubId===removal.clubId&&event.playerId===removal.playerId));
+    for(const club of [home,away]) {
+      const substitutions=result.events.filter(event=>event.type==='sub'&&event.clubId===club.id);
+      assert.ok(substitutions.length<=3);
+      assert.ok(substitutions.every(event=>result.events.some(injury=>injury.type==='injury'&&injury.clubId===club.id&&
+        injury.playerId===event.replacedPlayerId&&injury.minute===event.minute)));
+    }
+    verified=true;
+  }
+  assert.ok(verified,'seed search did not find a first-half card or injury');
+});
+
 test('match playback reveals the stored result and player statistics without changing them',()=>{
   const game=createGame(48);playRound(game);
   const match=game.lastMatch!;
@@ -94,6 +158,9 @@ test('playback uses about 20 seconds of quiet clock and stays within 35–55 sec
   assert.equal(schedule.events[goalIndex]!.revealMs,1_800);
   assert.deepEqual(skipPlaybackToFullTime(match.events.length),{
     minute:90,eventIndex:match.events.length,phase:'fulltime',
+  });
+  assert.deepEqual(skipPlaybackToHalfTime(match.events.length),{
+    minute:45,eventIndex:match.events.length,phase:'halftime',
   });
 });
 
@@ -273,7 +340,10 @@ test('post-match injury reports are retained in the saved match result',()=>{
   const game=createGame(1);playRound(game);
   const injuries=game.lastMatch!.events.filter(event=>event.type==='injury');
   assert.ok(injuries.length>0);
-  assert.ok(injuries.every(event=>event.minute===90));
+  const duringMatch=injuries.filter(event=>event.minute<90);
+  const afterMatch=injuries.filter(event=>event.minute===90&&event.text.includes('after the match'));
+  assert.ok(duringMatch.length>0);
+  assert.ok(afterMatch.length>0);
   const restored=parseSave(JSON.stringify(game));
   assert.deepEqual(restored.lastMatch!.events.filter(event=>event.type==='injury'),injuries);
 });

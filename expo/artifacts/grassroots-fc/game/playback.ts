@@ -133,6 +133,17 @@ export function playbackSchedule(events:MatchEvent[]):PlaybackSchedule {
     const revealReduction=Math.min(overflow,timing.revealMs-MIN_NON_GOAL_CHANCE_REVEAL_MS);
     timing.revealMs-=revealReduction;overflow-=revealReduction;
   }
+  // If a rare match contains many chances, keep 1× playback under the hard
+  // wall-clock cap by shortening only non-goal chance narration further.
+  for(const timing of timings) {
+    if(!overflow||timing.category!=='bigChance')continue;
+    for(let index=0;index<timing.buildStepMs.length&&overflow>0;index++) {
+      const reduction=Math.min(overflow,timing.buildStepMs[index]!-350);
+      timing.buildStepMs[index]!-=reduction;overflow-=reduction;
+    }
+    const revealReduction=Math.min(overflow,timing.revealMs-500);
+    timing.revealMs-=revealReduction;overflow-=revealReduction;
+  }
 
   // Sparse matches get a longer quiet spell, keeping their total close to the target.
   const shortfall=Math.max(0,PLAYBACK_MIN_DURATION_MS-total());
@@ -158,4 +169,7 @@ export function getPlaybackSummary(result:MatchResult) {
 
 export function skipPlaybackToFullTime(eventCount:number) {
   return {minute:90,eventIndex:eventCount,phase:'fulltime' as const};
+}
+export function skipPlaybackToHalfTime(eventCount:number) {
+  return {minute:45,eventIndex:eventCount,phase:'halftime' as const};
 }

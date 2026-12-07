@@ -30,7 +30,7 @@ export function ClubPanel({onPlayMatch,onViewLatestMatch}:{onPlayMatch:()=>void;
       <Line label="Selected players" value={`${startingXI(club).length} / 11`}/>
       {startingXI(club).length<11&&<Note>Your side is short because of injuries or suspensions. Change formation or recruit cover; unavailable players will not play.</Note>}
       <Button title="Play next match" id="play-match" onPress={onPlayMatch}/>
-      <Note>Computes all 12 fixtures across three divisions and saves your progress before playback begins.</Note>
+      <Note>Saves the first half before playback. Other fixtures finish after your half-time decision.</Note>
     </Panel>
     <Panel title="Club overview">
       <Line label="League position" value={`${position} / 8`}/>

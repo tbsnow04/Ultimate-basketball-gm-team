@@ -28,6 +28,21 @@ const result=fixture.extend({
   homeLateInjuryRisk:z.number().min(0).max(1).optional(),awayLateInjuryRisk:z.number().min(0).max(1).optional(),
   homePlayers:z.array(stats),awayPlayers:z.array(stats),
 });
+const matchEngine=fixture.extend({
+  homeBonus:z.number().min(0).max(2),nextMinute:z.literal(46),
+  activePlayerIds:z.object({home:z.array(nonnegative),away:z.array(nonnegative)}),
+  usedPlayerIds:z.object({home:z.array(nonnegative),away:z.array(nonnegative)}),
+  playerStats:z.object({home:z.array(stats),away:z.array(stats)}),
+  homeGoals:nonnegative,awayGoals:nonnegative,homeShots:nonnegative,awayShots:nonnegative,
+  homeSOT:nonnegative,awaySOT:nonnegative,homePossession:z.number(),
+  homeCorners:nonnegative,awayCorners:nonnegative,homeFouls:nonnegative,awayFouls:nonnegative,
+  possessions:z.object({home:nonnegative,away:nonnegative}),
+  substitutionsUsed:z.object({home:nonnegative,away:nonnegative}),
+  events:result.shape.events,
+});
+const pendingRound=z.object({
+  stage:z.enum(['firstHalfPlayback','halftime']),before:result.array(),match:matchEngine,
+});
 const matchTotals=z.object({goals:nonnegative,games:nonnegative,homeWins:nonnegative,draws:nonnegative,awayWins:nonnegative});
 const totals=matchTotals.extend({operatingNet:z.number()});
 const oldClub=z.object({
@@ -61,6 +76,7 @@ const worldTotals=totals.extend({totalIncome:nonnegative,totalWages:nonnegative}
 const worldSchema=legacySchema.omit({table:true,schedule:true}).extend({
   version:z.literal(3),
   debtWarning:z.boolean().optional(),
+  pendingRound:pendingRound.optional(),
   aiQualityTargets:z.array(z.number().min(1).max(99)).length(3).optional(),
   aiTransfers:z.array(z.object({season:nonnegative,clubId:z.string(),playerId:nonnegative,replacedId:nonnegative.optional(),
     reason:z.enum(['vacancy','signing'])})).optional(),
@@ -116,6 +132,29 @@ export function parseSave(raw:string):GameState {
   const clubIds=new Set(game.clubs.map(c=>c.id));
   const playerIds=game.clubs.flatMap(c=>c.squad.map(p=>p.id));
   const allIds=[...playerIds,...game.market.map(m=>m.player.id)];
+  let pendingIsValid=true;
+  if(game.pendingRound) {
+    const pending=game.pendingRound,ownIndex=game.leagues.flatMap(league=>league.schedule[game.round]!).findIndex(
+      fixture=>fixture.homeId===pending.match.homeId&&fixture.awayId===pending.match.awayId,
+    );
+    const home=game.clubs.find(club=>club.id===pending.match.homeId),away=game.clubs.find(club=>club.id===pending.match.awayId);
+    const sidePlayers=[home,away],sideKeys=['home','away'] as const;
+    pendingIsValid=ownIndex===pending.before.length&&(pending.match.homeId===game.ownClubId||pending.match.awayId===game.ownClubId)&&pending.before.every((saved,index)=>{
+      const fixture=game.leagues.flatMap(league=>league.schedule[game.round]!)[index]!;
+      return saved.homeId===fixture.homeId&&saved.awayId===fixture.awayId;
+    })&&Boolean(home&&away)&&
+      sidePlayers.every((club,index)=>{
+        const side=sideKeys[index]!,roster=new Set(club!.squad.map(player=>player.id));
+        const active=pending.match.activePlayerIds[side],used=pending.match.usedPlayerIds[side];
+        const statsForSide=pending.match.playerStats[side];
+        return new Set(active).size===active.length&&new Set(used).size===used.length&&active.length<=11&&
+          active.every(id=>roster.has(id)&&used.includes(id))&&used.every(id=>roster.has(id))&&
+          statsForSide.every(item=>roster.has(item.playerId))&&
+          pending.match.substitutionsUsed[side]<=3;
+      })&&pending.match.possessions.home+pending.match.possessions.away===270&&
+      pending.match.events.every(event=>event.minute>=1&&event.minute<=45&&
+        (event.clubId===pending.match.homeId||event.clubId===pending.match.awayId));
+  }
   const leaguesValid=new Set(game.leagues.map(l=>l.division)).size===3&&game.leagues.every(l=>{
     const members=game.clubs.filter(c=>c.division===l.division).map(c=>c.id),ids=new Set(members);
     const fixtures=l.schedule.flat();
@@ -131,7 +170,7 @@ export function parseSave(raw:string):GameState {
     allIds.some(id=>id>=game.nextId)||!leaguesValid||
     game.clubs.find(c=>c.id===game.ownClubId)?.division!==game.division||
     game.totals.games!==game.leagues.reduce((s,l)=>s+l.totals.games,0)||
-    game.totals.totalIncome-game.totals.totalWages!==game.totals.operatingNet) {
+     game.totals.totalIncome-game.totals.totalWages!==game.totals.operatingNet||!pendingIsValid) {
     throw new Error('Save contains invalid club or player records. It has not been overwritten.');
   }
   return game as GameState;

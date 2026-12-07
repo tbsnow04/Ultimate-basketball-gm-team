@@ -1,18 +1,18 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { benchmarkTeams, runDivisionHealth, runFinanceCheck, runStadium, runTacticalFitValidation, runTacticsMatrix, tacticExpectation } from '../game/benchmarks';
+import { benchmarkTeams, runDivisionHealth, runFinanceCheck, runHalfTimeTacticComparison, runStadium, runTacticalFitValidation, runTacticsMatrix, tacticExpectation } from '../game/benchmarks';
 import { runDebug, runMismatch } from '../game/debug';
 import { simulateMatch } from '../game/sim';
 import { seededRandom, gameRandom } from '../game/random';
 import { assignSlot, autoLineup, startingXI } from '../game/lineup';
-import { createGame, playRound, rolloverSeason } from '../game/game';
+import { createGame, ownClub, playRound, rolloverSeason } from '../game/game';
 import { recruitAiClub } from '../game/world';
 import { parseSave } from '../game/save';
-import { quickSellPlayer, buyPlayer } from '../game/transfers';
+import { quickSellPlayer, buyPlayer, acceptOffer, canSell } from '../game/transfers';
 import { advanceProgression } from '../game/progression';
 import { matchdayBudget, projectedSeasonEndBalance } from '../game/finances';
 import { prizeMoney } from '../game/league';
-import { recommendTactics, tacticalFit } from '../game/tactics';
+import { applyBestFitTactics, tacticalFit } from '../game/tactics';
 import { ATTRIBUTES, overallRating, playerValue } from '../game/players';
 import type { SquadArchetype } from '../game/benchmarks';
 let matrix:ReturnType<typeof runTacticsMatrix>|undefined;
@@ -58,6 +58,36 @@ test('seeded fit ranking stays within 0.05 PPG for at least 20 of 24 squads',()=
   console.info('TACTICAL_FIT_VALIDATION',JSON.stringify(r));
   assert.equal(r.squads,24);assert.equal(r.gamesPerCombination,1500);
   assert.ok(r.withinTolerance>=20,`${r.withinTolerance}/24 predicted choices within 0.05 PPG`);
+});
+test('best-fit halftime tactic earns more second-half points than a poor-fit choice',()=>{
+  const r=runHalfTimeTacticComparison(2000,20261215);
+  console.info('HALFTIME_TACTIC_COMPARISON',JSON.stringify(r));
+  assert.equal(r.games,2000);
+  assert.ok(r.bestSecondHalf.pointsPerGame>r.poorSecondHalf.pointsPerGame,JSON.stringify(r));
+  assert.ok(r.improvementPointsPerGame>=.05,JSON.stringify(r));
+});
+test('AI clubs use measured best-fit tactics after creation, season recruitment, and transfers',()=>{
+  const game=createGame(20261216),own=ownClub(game);
+  const verify=(phase:string)=>{
+    for(const club of game.clubs.filter(candidate=>candidate.id!==game.ownClubId)) {
+      assert.deepEqual(tacticalFit(club).best,{formation:club.formation,style:club.style},`${phase}: ${club.name}`);
+    }
+  };
+  verify('creation');
+  recruitAiClub(game,game.clubs[1]!,gameRandom(game),game.clubs[1]!.division);
+  verify('recruitment');
+  game.round=14;
+  for(const league of game.leagues)for(const row of league.table)Object.assign(row,{p:14,w:7,d:0,l:7,pts:21,gf:20,ga:10});
+  rolloverSeason(game);
+  verify('season start');
+  const quickSale=own.squad.find(player=>canSell(game,player))!;
+  quickSellPlayer(game,quickSale.id);
+  verify('quick sale to AI');
+  const listed=own.squad.find(player=>canSell(game,player))!;
+  const buyer=game.clubs.find(club=>club.id!==own.id)!;
+  game.listings.push({playerId:listed.id,maxOffers:1,offers:[{id:998812,clubId:buyer.id,amount:20000}]});
+  acceptOffer(game,listed.id,998812);
+  verify('accepted AI transfer');
 });
 test('tactical fit recalculates from player attributes and overall ratings',()=>{
   const [club]=benchmarkTeams(60);
@@ -117,7 +147,7 @@ test('injured and suspended starters are excluded from tactical fit like match l
 test('tactics cannot overcome a 10-OVR squad-quality deficit',()=>{
   const [weak,strong]=benchmarkTeams(),rng=seededRandom(20261206);
   for(const p of weak.squad){for(const key of ['passing','shooting','tackling','speed','stamina','composure'] as const)p[key]-=10;p.overall=overallRating(p);}
-  const expected=recommendTactics(weak);weak.formation=expected.formation;weak.style=expected.style;weak.lineup=autoLineup(weak);
+  applyBestFitTactics(weak);
   let weakPoints=0,strongPoints=0;const games=10000;
   for(let i=0;i<games;i++){
     const home=i%2===0,r=simulateMatch(home?weak:strong,home?strong:weak,rng);

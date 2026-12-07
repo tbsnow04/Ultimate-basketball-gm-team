@@ -2,7 +2,7 @@ import { createGame, playRound } from './game';
 import { ATTRIBUTES, overallRating } from './players';
 import { autoLineup } from './lineup';
 import { integer, seededRandom } from './random';
-import { simulateMatch } from './sim';
+import { simulateFirstHalf, simulateMatch, simulateSecondHalf } from './sim';
 import { tacticalFit } from './tactics';
 import { stadiumHomeBonus } from './progression';
 import { matchdayBudget } from './finances';
@@ -115,6 +115,40 @@ export function runTacticalFitValidation(games=1500,seed=20261207,squadCount=24)
   return {seed,squads:squadCount,gamesPerCombination:games,combinations:formations.length*styles.length,
     opponent:'Balanced squad at each generated squad’s rounded average OVR, 4-4-2 Possession; venues alternated evenly',
     withinTolerance:rows.filter(row=>row.withinTolerance).length,requiredWithinTolerance:20,rows};
+}
+
+export function runHalfTimeTacticComparison(games=2000,seed=20261215) {
+  const [team,opponent]=archetypeTeam('strong FWD');
+  const fit=tacticalFit(team);
+  const best=fit.best;
+  const poor=[...fit.combinations].sort((a,b)=>a.score-b.score)[0]!;
+  let bestPoints=0,poorPoints=0,bestGoalsFor=0,bestGoalsAgainst=0,poorGoalsFor=0,poorGoalsAgainst=0;
+  for(let game=0;game<games;game++) {
+    team.formation='4-4-2';team.style='Possession';team.lineup=autoLineup(team);
+    const isHome=game%2===0;
+    const home=isHome?team:opponent,away=isHome?opponent:team;
+    const bestRng=seededRandom(seed+game),poorRng=seededRandom(seed+game);
+    const bestState=simulateFirstHalf(home,away,bestRng);
+    const poorState=simulateFirstHalf(home,away,poorRng);
+    const firstHomeGoals=bestState.homeGoals,firstAwayGoals=bestState.awayGoals;
+    team.formation=best.formation;team.style=best.style;
+    const bestResult=simulateSecondHalf(home,away,bestRng,bestState);
+    team.formation=poor.formation;team.style=poor.style;
+    const poorResult=simulateSecondHalf(home,away,poorRng,poorState);
+    const bestFor=isHome?bestResult.homeGoals-firstHomeGoals:bestResult.awayGoals-firstAwayGoals;
+    const bestAgainst=isHome?bestResult.awayGoals-firstAwayGoals:bestResult.homeGoals-firstHomeGoals;
+    const poorFor=isHome?poorResult.homeGoals-firstHomeGoals:poorResult.awayGoals-firstAwayGoals;
+    const poorAgainst=isHome?poorResult.awayGoals-firstAwayGoals:poorResult.homeGoals-firstHomeGoals;
+    bestGoalsFor+=bestFor;bestGoalsAgainst+=bestAgainst;poorGoalsFor+=poorFor;poorGoalsAgainst+=poorAgainst;
+    if(bestFor>bestAgainst)bestPoints+=3;else if(bestFor===bestAgainst)bestPoints++;
+    if(poorFor>poorAgainst)poorPoints+=3;else if(poorFor===poorAgainst)poorPoints++;
+  }
+  return {
+    seed,games,team:'strong FWD',bestTactic:best,poorTactic:{formation:poor.formation,style:poor.style},
+    bestSecondHalf:{points:bestPoints,pointsPerGame:bestPoints/games,goalsFor:bestGoalsFor/games,goalsAgainst:bestGoalsAgainst/games},
+    poorSecondHalf:{points:poorPoints,pointsPerGame:poorPoints/games,goalsFor:poorGoalsFor/games,goalsAgainst:poorGoalsAgainst/games},
+    improvementPointsPerGame:(bestPoints-poorPoints)/games,
+  };
 }
 
 export function runStadium(games=20000,seed=20261204) {

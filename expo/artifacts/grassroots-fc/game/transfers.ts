@@ -1,6 +1,7 @@
 import type { GameState, Player, Position, Random } from './types';
 import { choose, integer } from './random';
 import { createPlayer, playerValue } from './players';
+import { applyBestFitTactics } from './tactics';
 export const MAX_SQUAD_SIZE=20;
 const minimum:Record<Position,number>={GK:2,DEF:5,MID:4,FWD:3};
 export function canSell(game:GameState,player:Player):boolean {
@@ -34,6 +35,7 @@ export function transferPlayerToAi(game:GameState,playerId:number,cause:'quick'|
   if(!replaced)throw new Error(`${buyer.name} has no replaceable player in this position.`);
   const amount=Math.round(playerValue(player)*.6),playerName=player.name;
   buyer.squad=buyer.squad.filter(p=>p.id!==replaced.id);buyer.squad.push(player);buyer.lineup=[];
+  applyBestFitTactics(buyer);
   own.squad=own.squad.filter(p=>p.id!==player.id);own.lineup=own.lineup.map(slot=>slot===playerId?null:slot);
   game.market.push({player:replaced,price:playerValue(replaced)});
   game.cash+=amount;
@@ -75,6 +77,7 @@ export function acceptOffer(game:GameState,playerId:number,offerId:number):void 
   const replaced=buyer.squad.filter(p=>p.position===player.position).sort((a,b)=>a.overall-b.overall)[0]!;
   buyer.squad=buyer.squad.filter(p=>p.id!==replaced.id);
   buyer.squad.push(player); buyer.lineup=[];
+  applyBestFitTactics(buyer);
   game.market.push({player:replaced,price:playerValue(replaced)});
   own.squad=own.squad.filter(p=>p.id!==playerId); own.lineup=own.lineup.map(id=>id===playerId?null:id);
   game.cash+=offer.amount; withdrawListing(game,playerId);
