@@ -1,0 +1,6 @@
+- [Engine review protocol](engine-review-protocol.md) — the reviewer reproduces seeded branch diagnostics; deliver raw outputs for engine changes.
+- [AI recruitment progression](ai-recruitment-progression.md) — smooth division transitions without letting quality averages drift beyond the long-run tolerance.
+- [Academy cohort calibration](academy-development-calibration.md) — tune loans against identical 10-intake seeded cohorts and report target misses instead of hiding them.
+- [Grassroots Expo branch workflow](fresh-clone-verification.md) — publish through the `expo/` subtree and verify clean clones; never merge placeholder `main`.
+- [Expo web preview routing](expo-web-preview-routing.md) — nested Expo Router previews need static output; single-bundle export produced a blank page with “No routes found.”
+- [Board objective eligibility](board-objective-eligibility.md) — exclude side goals that are impossible with the club's current facilities or demand.

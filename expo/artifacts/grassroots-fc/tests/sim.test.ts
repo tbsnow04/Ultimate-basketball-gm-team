@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { beginRoundToHalfTime, createGame, finishHalfTimeRound, markHalfTimeReached, ownClub, playRound } from '../game/game';
 import { seededRandom } from '../game/random';
 import { autoLineup, available, FORMATIONS } from '../game/lineup';
-import { getPartialMatchResult, simulateFirstHalf, simulateMatch, simulateSecondHalf } from '../game/sim';
+import { applyHalftimeSubstitutions, getPartialMatchResult, simulateFirstHalf, simulateMatch, simulateSecondHalf } from '../game/sim';
 import { CHANCE_BUILD_UP_TEMPLATES, chanceBuildUpLines } from '../game/commentary';
 import {
   buildMatchTimeline, getLastPlaybackSpeed, getPlaybackSummary, liveScore, playbackClockStep,
@@ -121,6 +121,20 @@ test('half-time saves and reloads one pending match, then applies choices once',
   assert.notEqual(restored.rng,halftimeRng);
   assert.throws(()=>finishHalfTimeRound(restored),/no match waiting/i);
   assert.equal(parseSave(JSON.stringify(restored)).totals.games,12);
+});
+
+test('a fourth planned half-time substitution is rejected',()=>{
+  const game=createGame(61235),club=ownClub(game),opponent=game.clubs.find(item=>item.id!==club.id)!;
+  const state=simulateFirstHalf(club,opponent,seededRandom(615));
+  const side=club.id===state.homeId?'home':'away';
+  const outgoing=state.activePlayerIds[side][0]!;
+  const incoming=club.squad.find(player=>available(player)&&!state.usedPlayerIds[side].includes(player.id));
+  assert.ok(incoming,'A healthy unused bench player is available for the test.');
+  state.substitutionsUsed[side]=3;
+  assert.throws(
+    ()=>applyHalftimeSubstitutions(club,state,[{outId:outgoing,inId:incoming.id}]),
+    /at most three substitutions/,
+  );
 });
 
 test('first-half dismissals and injuries remove players from the remaining match',()=>{

@@ -1,0 +1,254 @@
+uploads = []
+generated = []
+
+[[outputs]]
+id = "v9cK6xpUzhL1yn_R-3o-R"
+uri = "file://generated-artifacts/verification/diagnostics.txt"
+type = "text"
+title = "Raw season and mismatch output"
+description = "Unedited stdout: ten seasons, income/wages, top AI clubs, original seven rating trajectories and 5,000 mismatch games."
+logical_id = "79d7c295-a5d1-46a9-bdec-b77e51e53d40"
+content_hash = "sha256:5a53e1344b7b2437ba9d06e9562549e0a4b8e0cf597c821d9a17778b47b347ed"
+size = 4225
+mtime_ms = 1796516945487
+storage_uri = "gcs://replit-rams-assets-spock/rams/assets/repl:e4fc93e0-b092-4954-b850-ecd16c5a49a2/79d7c295-a5d1-46a9-bdec-b77e51e53d40/60b86a9b-0398-4acf-b113-baeaa30fe4df"
+storage_version_token = "1796517105021068"
+content_type = "text/plain"
+
+[[outputs]]
+id = "2GbyGmZBztAc0XQW5vgoa"
+uri = "file://generated-artifacts/verification/unit-tests.txt"
+type = "text"
+title = "Raw unit-test output"
+description = "Unedited test output showing all 26 passing checks, including the original 19."
+logical_id = "50f461f2-1ce2-4210-9d4e-6996e8da48ca"
+content_hash = "sha256:c33862b35b41d96a15e49c0db6073f71e2bedc8c06c4d46cfc96a56ebcc96407"
+size = 2757
+mtime_ms = 1796516943755
+storage_uri = "gcs://replit-rams-assets-spock/rams/assets/repl:e4fc93e0-b092-4954-b850-ecd16c5a49a2/50f461f2-1ce2-4210-9d4e-6996e8da48ca/19468389-f1ed-4c60-bd4e-2a902754ad90"
+storage_version_token = "1796517105589650"
+content_type = "text/plain"
+
+[[outputs]]
+id = "ghgp8r3LR9dFTF1glWcCM"
+uri = "file://generated-artifacts/verification/ten-seasons-and-mismatch.json"
+type = "unspecified"
+title = "Full diagnostic data"
+description = "Complete measured results, including all 23 AI club snapshots for each season."
+logical_id = "4974fa92-4611-4eaf-832c-0533fcc4e101"
+content_hash = "sha256:73e5b706d8b25ac7cf81beee1bd19e9ce98c03bbc0e4a68031412be3db7bcd24"
+size = 48350
+mtime_ms = 1796516945487
+storage_uri = "gcs://replit-rams-assets-spock/rams/assets/repl:e4fc93e0-b092-4954-b850-ecd16c5a49a2/4974fa92-4611-4eaf-832c-0533fcc4e101/544b2f98-d3da-4fdd-8c10-1dcc16605527"
+storage_version_token = "1796517106148858"
+content_type = "application/octet-stream"
+
+[[outputs]]
+id = "pP9ZJW140mQ5rfTB2VZEo"
+uri = "file://generated-artifacts/verification/engine-tests.txt"
+type = "text"
+title = "Full raw engine test output"
+description = "All 34 tests, calibration metrics and three independent 20-season stability runs."
+logical_id = "bbe18680-a47d-4da4-8cca-e85b0c58e499"
+content_hash = "sha256:92e1f84be392365a71e8fa3aa4e9a36f1d1c79bf03674a6d13832a1d5a513544"
+size = 21484
+mtime_ms = 1796519884266
+storage_uri = "gcs://replit-rams-assets-spock/rams/assets/repl:e4fc93e0-b092-4954-b850-ecd16c5a49a2/bbe18680-a47d-4da4-8cca-e85b0c58e499/8046d351-5032-4b7e-8e7d-bd1544613483"
+storage_version_token = "1796520083804482"
+content_type = "text/plain"
+
+[[outputs]]
+id = "WWQKpl_ZpZpcw4lrCO_9k"
+uri = "file://generated-artifacts/verification/engine-diagnostics.txt"
+type = "text"
+title = "Raw engine diagnostics"
+description = "Actual ten-season, mismatch, nine tactical trials, stadium comparison and 20-season division averages."
+logical_id = "14c2e283-81b7-47a8-8794-9b9d3577187e"
+content_hash = "sha256:9ed77ea136532c5f89eb53a2d3b2435a5ef27e4715162300b38fe3f75b781af5"
+size = 6763
+mtime_ms = 1796519788146
+storage_uri = "gcs://replit-rams-assets-spock/rams/assets/repl:e4fc93e0-b092-4954-b850-ecd16c5a49a2/14c2e283-81b7-47a8-8794-9b9d3577187e/3d76719a-efc3-4bad-b6aa-a311d298d629"
+storage_version_token = "1796520084409744"
+content_type = "text/plain"
+
+[[outputs]]
+id = "BkrWN5Hm2vnnB3fKCnnmS"
+uri = "file://generated-artifacts/verification/engine-checks.json"
+type = "unspecified"
+title = "Complete engine diagnostic data"
+description = "Machine-readable results, including every season’s AI club snapshots."
+logical_id = "18ab701d-5689-4ac6-b245-40d466397240"
+content_hash = "sha256:c721347637524b265ce10a2d3a9dcaf936a9a31210fbef0f7438141b71cef745"
+size = 62120
+mtime_ms = 1796519788150
+storage_uri = "gcs://replit-rams-assets-spock/rams/assets/repl:e4fc93e0-b092-4954-b850-ecd16c5a49a2/18ab701d-5689-4ac6-b245-40d466397240/c12716e9-dff8-456b-b353-6b69df4660f5"
+storage_version_token = "1796520084995983"
+content_type = "application/octet-stream"
+
+[[outputs]]
+id = "pbunS1kVBd61moY3yDPi4"
+uri = "file://generated-artifacts/verification/match-timeline-390x844.png"
+type = "image"
+title = "Full-time match timeline · 390×844"
+description = "Phone-sized screenshot showing the live match summary and vertical event timeline."
+logical_id = "899af103-0d18-4257-80cc-e03614a20bde"
+content_hash = "sha256:35b861407d4917db9432297a3a1c80797663a9d720317f76783e4d18d3ec7f5a"
+size = 38187
+mtime_ms = 1796647462331
+storage_uri = "gcs://replit-rams-assets-spock/rams/assets/repl:e4fc93e0-b092-4954-b850-ecd16c5a49a2/899af103-0d18-4257-80cc-e03614a20bde/8311eead-5276-4811-9459-08eb3f6a1f5f"
+storage_version_token = "1796648178062515"
+content_type = "image/png"
+
+[[outputs]]
+id = "2UohWpsJtUZOK0XYIvdZC"
+uri = "file://generated-artifacts/verification/ratings-bottom-390x844.png"
+type = "image"
+title = "Player ratings at the bottom · 390×844"
+description = "Phone-sized screenshot after scrolling to the final player-rating row."
+logical_id = "2b95bb32-90d5-4453-8408-9160e5f0bc64"
+content_hash = "sha256:bcb18bedf51344822bebcb1c444690cfba30a98a70a158e2cc04464d6046d649"
+size = 46070
+mtime_ms = 1796647462627
+storage_uri = "gcs://replit-rams-assets-spock/rams/assets/repl:e4fc93e0-b092-4954-b850-ecd16c5a49a2/2b95bb32-90d5-4453-8408-9160e5f0bc64/1912b2ab-96bc-4b0c-b62d-81213f20c41e"
+storage_version_token = "1796648178668226"
+content_type = "image/png"
+
+[[outputs]]
+id = "idCVtH2UdFtyKkLglhEGk"
+uri = "file://generated-artifacts/verification/grassroots-fc-full-verification.txt"
+type = "text"
+title = "Grassroots FC verification output"
+description = "Complete seeded diagnostic output, all 108 fresh-clone test results, frozen install and typecheck for commit 6b8f228."
+logical_id = "5fee6c5c-87ba-435c-b9dc-423bcd973784"
+content_hash = "sha256:da5de84dafdaa2fefe1ef02ad9303d5faa5d4d4097e3739df6e502629dd52ac9"
+size = 73410
+mtime_ms = 1796735670112
+storage_uri = "gcs://replit-rams-assets-spock/rams/assets/repl:e4fc93e0-b092-4954-b850-ecd16c5a49a2/5fee6c5c-87ba-435c-b9dc-423bcd973784/5b94d1d9-6a47-46d1-bec1-4a3026461799"
+storage_version_token = "1796735694434575"
+content_type = "text/plain"
+
+[[outputs]]
+id = "cN7aqlf9SIdskBizlXNnp"
+uri = "file://generated-artifacts/verification/academy-loans-fresh-clone.txt"
+type = "text"
+title = "Academy loan fresh-clone verification"
+description = "Raw frozen-install, typecheck and 109-test output from commit bc69b33, including exact Academy and finance diagnostics."
+logical_id = "87f3b6f6-4a98-4edc-af03-fc8a50e2845e"
+content_hash = "sha256:95bd853b01f3b8d19adbede96d8cd5f4c507080c9f308ab46cbf3e579477c1cf"
+size = 57925
+mtime_ms = 1796737829241
+storage_uri = "gcs://replit-rams-assets-spock/rams/assets/repl:e4fc93e0-b092-4954-b850-ecd16c5a49a2/87f3b6f6-4a98-4edc-af03-fc8a50e2845e/9b58818c-5ac0-4207-955e-2a4949c66feb"
+storage_version_token = "1796737835183687"
+content_type = "text/plain"
+
+[[outputs]]
+id = "Z2BIAeV_E4twoPzZdGL8k"
+uri = "file://generated-artifacts/verification/non-league-loans-fresh-clone.txt"
+type = "text"
+title = "Non-league loans fresh-clone verification log"
+description = "Full fresh-clone install, typecheck, 111-test run, cohort A/B diagnostics, and finance checks for commit d10f3b0278e81c5f042508a636397587539263c0."
+logical_id = "327024e3-0f72-4e8a-b7fc-e28b32fb5566"
+content_hash = "sha256:b9b12a71dee4ec9177d313486669b98e34e57d0ca9c67541482aa318a13f81b0"
+size = 61246
+mtime_ms = 1796744300396
+storage_uri = "gcs://replit-rams-assets-spock/rams/assets/repl:e4fc93e0-b092-4954-b850-ecd16c5a49a2/327024e3-0f72-4e8a-b7fc-e28b32fb5566/c5e59afd-ccf7-4dcc-b64e-9c78361314a0"
+storage_version_token = "1796746766108722"
+content_type = "text/plain"
+
+[[outputs]]
+id = "Lvz3qlNPQIMZ29g6qL7dL"
+uri = "file://generated-artifacts/grassroots-ui/club-comparison.png"
+type = "image"
+title = "Club before and after · 390×844"
+description = "Side-by-side screenshots from the original UI and updated phone layout."
+logical_id = "8bd90b53-c22b-4f94-9525-1fae675da696"
+content_hash = "sha256:561ff3f48eff4b962938fd5f3e36c48924801cdb749bf2693aa22b5954d369e6"
+size = 116628
+mtime_ms = 1796762321056
+storage_uri = "gcs://replit-rams-assets-spock/rams/assets/repl:e4fc93e0-b092-4954-b850-ecd16c5a49a2/8bd90b53-c22b-4f94-9525-1fae675da696/8a990b48-8396-4106-9411-c147290ce5f1"
+storage_version_token = "1796763782748014"
+content_type = "image/png"
+
+[[outputs]]
+id = "4sJZgBM--Ge5W4LRnFxn_"
+uri = "file://generated-artifacts/grassroots-ui/squad-comparison.png"
+type = "image"
+title = "Squad before and after · 390×844"
+description = "Side-by-side screenshots from the original UI and updated phone layout."
+logical_id = "0f6dd3a3-cede-46f1-b4d4-d44836d340d1"
+content_hash = "sha256:3c75801291d44f8e022a1813a8f355da599593de50fc3067ace8438e0318d019"
+size = 116656
+mtime_ms = 1796762321640
+storage_uri = "gcs://replit-rams-assets-spock/rams/assets/repl:e4fc93e0-b092-4954-b850-ecd16c5a49a2/0f6dd3a3-cede-46f1-b4d4-d44836d340d1/420d9553-e2a8-4fef-9a2e-6b260c665f11"
+storage_version_token = "1796763783297140"
+content_type = "image/png"
+
+[[outputs]]
+id = "_F2RoztBtJxqYO8Vi-KDA"
+uri = "file://generated-artifacts/grassroots-ui/academy-comparison.png"
+type = "image"
+title = "Academy before and after · 390×844"
+description = "Side-by-side screenshots from the original UI and updated phone layout."
+logical_id = "2eb3ae25-524d-4040-9173-d46bcaaf9998"
+content_hash = "sha256:f3b8694a328b040d73d01de4d36f4544ee684333936878f9b21417775d359604"
+size = 69620
+mtime_ms = 1796762322240
+storage_uri = "gcs://replit-rams-assets-spock/rams/assets/repl:e4fc93e0-b092-4954-b850-ecd16c5a49a2/2eb3ae25-524d-4040-9173-d46bcaaf9998/9382d241-5769-4728-9ffe-dfc98d685da9"
+storage_version_token = "1796763783828018"
+content_type = "image/png"
+
+[[outputs]]
+id = "vUbdWhLzKldtEVPT7X3YI"
+uri = "file://generated-artifacts/grassroots-ui/pitch-442-after-390x844.png"
+type = "image"
+title = "4-4-2 pitch · 390×844"
+description = "Tactics pitch with fit labels, bench, and visible graduate/wonderkid badges."
+logical_id = "3abeaafc-fd71-4390-a248-4b8c6a54ba37"
+content_hash = "sha256:8118f58899b48dfc577d93e9ab4e0d77d94f2e557b125289ad3a504572663d62"
+size = 52021
+mtime_ms = 1796762412969
+storage_uri = "gcs://replit-rams-assets-spock/rams/assets/repl:e4fc93e0-b092-4954-b850-ecd16c5a49a2/3abeaafc-fd71-4390-a248-4b8c6a54ba37/8785c857-690c-4170-a05f-a9db37b35cce"
+storage_version_token = "1796763784372801"
+content_type = "image/png"
+
+[[outputs]]
+id = "gLQKEzmXBCecO_vFL9IuI"
+uri = "file://generated-artifacts/grassroots-ui/pitch-433-after-390x844.png"
+type = "image"
+title = "4-3-3 pitch · 390×844"
+description = "Tactics pitch with three forwards and the compact bench."
+logical_id = "9a5fa007-e1e7-4ecb-a6a3-4fa018ddaf10"
+content_hash = "sha256:fbb05bb539b88f6ec202c42d925810aaf4fd38b93d5620f42f1dd3742683cd51"
+size = 52742
+mtime_ms = 1796762413625
+storage_uri = "gcs://replit-rams-assets-spock/rams/assets/repl:e4fc93e0-b092-4954-b850-ecd16c5a49a2/9a5fa007-e1e7-4ecb-a6a3-4fa018ddaf10/c893f304-95e1-41f2-ae4b-238f89bd9695"
+storage_version_token = "1796763784910739"
+content_type = "image/png"
+
+[[outputs]]
+id = "0_QyaUfbgAsFwuPqrRH7b"
+uri = "file://generated-artifacts/grassroots-ui/pitch-532-after-390x844.png"
+type = "image"
+title = "5-3-2 pitch · 390×844"
+description = "Tactics pitch with five defenders and the compact bench."
+logical_id = "b2283281-e1a4-4a97-a98c-22b450e1f653"
+content_hash = "sha256:2535a8cc21eedcf80d14ea634b4c12e72532ed5d363c96d515dd8edd80405b43"
+size = 53205
+mtime_ms = 1796762414277
+storage_uri = "gcs://replit-rams-assets-spock/rams/assets/repl:e4fc93e0-b092-4954-b850-ecd16c5a49a2/b2283281-e1a4-4a97-a98c-22b450e1f653/fab6e9d2-8253-4f21-9f4b-520f92e862f6"
+storage_version_token = "1796763785453726"
+content_type = "image/png"
+
+[[outputs]]
+id = "oCX4wJQ81wh_L-xHKD6cz"
+uri = "file://generated-artifacts/grassroots-ui/halftime-pitch-after-390x844.png"
+type = "image"
+title = "Half-time pitch substitutions · 390×844"
+description = "Shared pitch component on the half-time screen; three-sub cap also exercised."
+logical_id = "147cc18c-44e7-48d4-905c-20517dffef03"
+content_hash = "sha256:6aa446d0665586b09f8c26b014a0dd1797780c44f31a3c540185655629df21c0"
+size = 55214
+mtime_ms = 1796762445644
+storage_uri = "gcs://replit-rams-assets-spock/rams/assets/repl:e4fc93e0-b092-4954-b850-ecd16c5a49a2/147cc18c-44e7-48d4-905c-20517dffef03/facb9fa6-55c0-4c30-8183-0bbfda84da3e"
+storage_version_token = "1796763786018051"
+content_type = "image/png"

@@ -8,7 +8,8 @@ import { getPartialMatchResult } from '@/game/sim';
 import type { HalfTimeChoices, MatchResult } from '@/game/types';
 import { ClubPanel, FinancesPanel, GroundPanel, LeaguePanel } from '@/components/game/ClubPanels';
 import { MatchPlayback } from '@/components/game/MatchPlayback';
-import { SquadPanel, TacticsPanel, TransfersPanel } from '@/components/game/SquadPanels';
+import { SquadPanel, TransfersPanel } from '@/components/game/SquadPanels';
+import { LineupScreen } from '@/components/game/LineupScreen';
 import { DebugPanel } from '@/components/game/DebugPanel';
 import { AcademyPanel } from '@/components/game/AcademyPanel';
 import { Button, money, Note, Panel, s } from '@/components/game/UI';
@@ -16,8 +17,13 @@ const sections=['Club','Squad','Tactics','Transfers','Academy','League','Finance
 type Section=typeof sections[number];
 export default function GameScreen() {
   const {game,ready,error,saveStatus,act,retryLoad,retrySave,newGame,restoreBackup,clearError}=useGame();
-  const [section,setSection]=useState<Section>('Club'),[confirmReset,setConfirmReset]=useState(false),[showPlayback,setShowPlayback]=useState(false),[playbackAtFullTime,setPlaybackAtFullTime]=useState(false);
+  const [section,setSection]=useState<Section>('Club'),[lineupReturnSection,setLineupReturnSection]=useState<Section>('Club');
+  const [confirmReset,setConfirmReset]=useState(false),[showPlayback,setShowPlayback]=useState(false),[playbackAtFullTime,setPlaybackAtFullTime]=useState(false);
   const insets=useSafeAreaInsets();
+  const navigateSection=(name:Section)=>{
+    if(name==='Tactics'&&section!=='Tactics')setLineupReturnSection(section);
+    setSection(name);
+  };
   const pendingRound=game?.pendingRound??null;
   const pendingHome=pendingRound&&game?game.clubs.find(club=>club.id===pendingRound.match.homeId):undefined;
   const pendingAway=pendingRound&&game?game.clubs.find(club=>club.id===pendingRound.match.awayId):undefined;
@@ -36,6 +42,9 @@ export default function GameScreen() {
       }}
     /></View>
   </View>;
+  if(ready&&game&&section==='Tactics')return <View style={[styles.page,{paddingTop:Platform.OS==='web'?67:insets.top,paddingBottom:Platform.OS==='web'?34:insets.bottom}]}>
+    <LineupScreen onBack={()=>setSection(lineupReturnSection)}/>
+  </View>;
   return <View style={[styles.page,{paddingTop:Platform.OS==='web'?67:insets.top,paddingBottom:Platform.OS==='web'?34:insets.bottom}]}>
     <ScrollView key={section} testID="whole-screen-scroll" style={styles.screenScroll} contentContainerStyle={styles.screenScrollContent} keyboardShouldPersistTaps="handled">
       <View style={styles.container}>
@@ -44,7 +53,7 @@ export default function GameScreen() {
           {game&&<Text style={s.value}>{money(game.cash)}</Text>}
         </View>
         {ready&&<ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.navigation} contentContainerStyle={styles.navContent}>
-          {sections.map(name=><Button key={name} title={name} secondary={section!==name} id={`nav-${name.toLowerCase()}`} onPress={()=>setSection(name)}/>)}
+          {sections.map(name=><Button key={name} title={name} secondary={section!==name} id={`nav-${name.toLowerCase()}`} onPress={()=>navigateSection(name)}/>)}
         </ScrollView>}
         {ready&&game&&(game.cash<0||game.debtWarning)&&<View style={styles.debtNotice} accessibilityRole="alert">
           <Text style={styles.debtText}>{game.cash<0
@@ -65,7 +74,6 @@ export default function GameScreen() {
         {ready&&game&&<>
             {section==='Club'&&<ClubPanel onPlayMatch={()=>{if(act(beginRoundToHalfTime)){setPlaybackAtFullTime(false);setSection('Club');setShowPlayback(true);}}} onViewLatestMatch={()=>{setPlaybackAtFullTime(true);setShowPlayback(true);}} onOpenAcademy={()=>setSection('Academy')}/>}
           {section==='Squad'&&<SquadPanel/>}
-          {section==='Tactics'&&<TacticsPanel/>}
           {section==='Transfers'&&<TransfersPanel/>}
             {section==='Academy'&&<AcademyPanel/>}
           {section==='League'&&<LeaguePanel/>}

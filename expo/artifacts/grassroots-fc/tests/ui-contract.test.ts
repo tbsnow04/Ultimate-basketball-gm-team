@@ -6,14 +6,22 @@ const tacticsSource=readFileSync(new URL('../components/game/SquadPanels.tsx',im
 const playbackSource=readFileSync(new URL('../components/game/MatchPlayback.tsx',import.meta.url),'utf8');
 const halftimeSource=readFileSync(new URL('../components/game/HalfTimePanel.tsx',import.meta.url),'utf8');
 const screenSource=readFileSync(new URL('../app/(tabs)/index.tsx',import.meta.url),'utf8');
+const lineupSource=readFileSync(new URL('../components/game/LineupScreen.tsx',import.meta.url),'utf8');
+const lineupControlsSource=readFileSync(new URL('../components/game/LineupControls.tsx',import.meta.url),'utf8');
+const pitchSource=readFileSync(new URL('../components/game/PitchBoard.tsx',import.meta.url),'utf8');
 const colorsSource=readFileSync(new URL('../constants/colors.ts',import.meta.url),'utf8');
 const clubSource=readFileSync(new URL('../components/game/ClubPanels.tsx',import.meta.url),'utf8');
 const academySource=readFileSync(new URL('../components/game/AcademyPanel.tsx',import.meta.url),'utf8');
 const playerBadgesSource=readFileSync(new URL('../components/game/playerBadges.ts',import.meta.url),'utf8');
 
-test('tactics screen shows only the measured best-fit suggestion',()=>{
-  assert.equal((tacticsSource.match(/Best fit for this squad:/g)??[]).length,1);
-  assert.doesNotMatch(tacticsSource,/recommendTactics|Recommendation:/);
+test('lineup opens full-screen with opponent, formation, fit, and auto-pick controls',()=>{
+  assert.match(screenSource,/section==='Tactics'/);
+  assert.match(screenSource,/<LineupScreen onBack=/);
+  assert.match(lineupSource,/<Text style=\{styles\.title\}>Lineup<\/Text>/);
+  assert.match(lineupSource,/Next: \{opponent\?\.name/);
+  assert.match(lineupControlsSource,/fitLabel/);
+  assert.match(lineupControlsSource,/Auto-pick/);
+  assert.doesNotMatch(lineupSource,/Best fit for this squad:/);
 });
 
 test('live playback keeps a scrollable log of revealed events',()=>{
@@ -56,14 +64,15 @@ test('the page header, tabs, content, and footer share the vertical screen scrol
   assert.match(screenSource,/screenScrollContent:\{flexGrow:1\}/);
 });
 
-test('half-time decision screen provides score, timeline, tactic fit, and capped substitutions',()=>{
-  assert.match(halftimeSource,/HALF-TIME DECISION/);
+test('half-time decision screen reuses lineup controls and caps substitutions',()=>{
+  assert.match(halftimeSource,/HALF-TIME ·/);
   assert.match(halftimeSource,/First-half statistics/);
   assert.match(halftimeSource,/MatchTimeline/);
-  assert.match(halftimeSource,/<FitNote label=\{fit\.formations\[item\]\.label\}/);
-  assert.match(halftimeSource,/<FitNote label=\{fit\.styles\[item\]\.label\}/);
-  assert.match(halftimeSource,/Substitutions · \$\{engine\.substitutionsUsed\[side\]\+changes\.length\}\/3 used/);
-  assert.match(halftimeSource,/Injury replacements count toward your three-substitution limit/);
+  assert.match(halftimeSource,/<LineupControls prefix="halftime"/);
+  assert.match(halftimeSource,/currentTacticalFitLabel/);
+  assert.match(halftimeSource,/SUBSTITUTIONS/);
+  assert.match(halftimeSource,/engine\.substitutionsUsed\[side\]\+changes\.length\}\/3 used/);
+  assert.match(halftimeSource,/Injury replacements count/);
   assert.match(halftimeSource,/Start second half/);
   assert.match(halftimeSource,/Skip to full time/);
 });
@@ -91,7 +100,7 @@ test('Academy gem note, player badges and badge explanations use the persisted f
   assert.match(academySource,/formatPlayerName\(candidate\)/);
   assert.match(tacticsSource,/formatPlayerName\(p\)/);
   assert.match(tacticsSource,/playerBadgeExplanations\(p\)/);
-  assert.match(halftimeSource,/formatPlayerName\(selectedPlayer\)/);
+  assert.match(pitchSource,/playerBadgePrefix\(selectedPlayer\)/);
   assert.match(halftimeSource,/<PitchBoard formation=\{formation\}/);
   assert.match(playbackSource,/playerBadgePrefix\(/);
   assert.match(playbackSource,/formatPlayerNamesInText\(buildupLines/);

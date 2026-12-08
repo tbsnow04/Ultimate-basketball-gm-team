@@ -1,0 +1,24 @@
+kind = "web"
+previewPath = "/grassroots-fc-web/"
+title = "Grassroots FC Web"
+description = "A browser-playable web version of Grassroots FC, exported from the verified Expo game and served as static files by a small Autoscale host while preserving the existing mobile app."
+version = "1.0.0"
+id = "artifacts/grassroots-fc-web"
+router = "path"
+
+[[services]]
+name = "web"
+paths = [ "/grassroots-fc-web/" ]
+localPort = 23247
+
+[services.development]
+run = "pnpm --filter @workspace/grassroots-fc-web run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/grassroots-fc-web", "run", "build" ]
+run = ["pnpm", "--filter", "@workspace/grassroots-fc-web", "run", "serve"]
+
+
+[services.env]
+PORT = "23247"
+BASE_PATH = "/grassroots-fc-web/"

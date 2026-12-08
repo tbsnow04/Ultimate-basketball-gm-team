@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { assignSlot, autoLineup, available, FORMATIONS } from '../game/lineup';
 import type { Club, Player, Position } from '../game/types';
+import colors from '../constants/colors';
+import { contrastRatio, ratingBand, ratingBubbleColor, shirtNumber } from '../components/game/lineupUi';
 
 const player=(id:number,position:Position,overrides:Partial<Player>={}):Player=>({
   id,name:`Player ${id}`,position,subPosition:position,age:24,overall:60+id,potential:70,
@@ -45,18 +47,44 @@ test('unavailable players cannot be assigned to a pitch slot',()=>{
   assert.throws(()=>assignSlot(team,slot,injured.id),/available player/);
 });
 
-test('pitch UI only offers available reserves and halftime keeps the 3-sub limit and choices payload',()=>{
+test('pitch UI shows badges, fixed 448px field, and only enables eligible swaps',()=>{
   const pitch=readFileSync(new URL('../components/game/PitchBoard.tsx',import.meta.url),'utf8');
-  const tactics=readFileSync(new URL('../components/game/SquadPanels.tsx',import.meta.url),'utf8');
+  const lineup=readFileSync(new URL('../components/game/LineupScreen.tsx',import.meta.url),'utf8');
   const halftime=readFileSync(new URL('../components/game/HalfTimePanel.tsx',import.meta.url),'utf8');
-  assert.match(pitch,/disabled=!available\(player\)/);
+  assert.match(pitch,/available\(player\)/);
+  assert.match(pitch,/allowPitchSwaps=true/);
   assert.match(pitch,/playerBadgePrefix\(player\)/);
-  assert.match(pitch,/Academy graduate · ⭐ Wonderkid/);
-  assert.match(pitch,/selectedId!==null&&selectedId===id/);
-  assert.match(tactics,/!available\(player\)\|\|player\.position!==positions\[selectedSlot\]/);
-  assert.match(tactics,/<FitNote label=\{fit\.formations\[club\.formation\]\.label\}\/>\s*<FitNote label=\{fit\.styles\[club\.style\]\.label\}\/>/);
+  assert.match(pitch,/player\.academyGraduate\?'🎓 '/);
+  assert.match(pitch,/player\.wonderkidGem&&player\.wonderkidDiscovered/);
+  assert.match(pitch,/const isSelected=selectedId!==null&&selectedId===id/);
+  assert.match(lineup,/positions\[target\]!==positions\[selectedSlot\]/);
+  assert.match(lineup,/!available\(player\)/);
+  assert.match(pitch,/pitchHeight/);
+});
+
+test('rating bubbles follow the four OVR bands with readable white text',()=>{
+  assert.equal(ratingBand(70),'high');
+  assert.equal(ratingBand(63),'olive');
+  assert.equal(ratingBand(58),'amber');
+  assert.equal(ratingBand(57),'rust');
+  for(const rating of [0,57,58,62,63,69,70,90,100]) {
+    assert.ok(contrastRatio(colors.light.primaryForeground,ratingBubbleColor(rating))>=4.5);
+  }
+});
+
+test('shirt numbers remain unique within each formation',()=>{
+  for(const formation of Object.keys(FORMATIONS) as (keyof typeof FORMATIONS)[]) {
+    const numbers=FORMATIONS[formation].map((_,index)=>shirtNumber(formation,index));
+    assert.equal(new Set(numbers).size,11);
+  }
+});
+
+test('halftime pitch reuses the bench, prevents invalid changes, and keeps the 3-sub limit',()=>{
+  const halftime=readFileSync(new URL('../components/game/HalfTimePanel.tsx',import.meta.url),'utf8');
   assert.match(halftime,/Math\.max\(0,3-engine\.substitutionsUsed\[side\]-changes\.length\)/);
   assert.match(halftime,/if\(selectedOut===null\|\|remaining<=0\)return/);
   assert.match(halftime,/const choices:HalfTimeChoices=\{formation,style,substitutions:changes\}/);
   assert.match(halftime,/onPressBench=\{addChange\}/);
+  assert.match(halftime,/allowPitchSwaps=\{false\}/);
+  assert.match(halftime,/incoming\.position!==outgoing\.position/);
 });
