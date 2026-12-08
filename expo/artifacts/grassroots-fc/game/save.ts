@@ -2,7 +2,7 @@ import { z } from 'zod';
 import type { GameState } from './types';
 import { migrateLegacyGame } from './game';
 import { assignSeasonObjectives } from './objectives';
-import { academyCapacity, academySigningSlots, createAcademyState } from './academy';
+import { academyCapacity, academySigningSlots, createAcademyState, NON_LEAGUE_CLUBS } from './academy';
 import { hasFacility, migrateLegacyDevelopment } from './progression';
 
 export const SAVE_KEY='grassroots-fc-expo-v2';
@@ -24,7 +24,7 @@ const academyCandidate=player.extend({
 });
 const academyPlayer=academyCandidate.extend({keptThroughSeason:nonnegative.optional()});
 const loanSource=z.enum(['academy','first_team']);
-const loanPlayingTime=z.enum(['High','Medium','Low']);
+const loanPlayingTime=z.enum(['High','Regular','Medium','Low']);
 const academy=z.object({
   level:z.number().int().min(0).max(4),players:academyPlayer.array(),candidates:academyCandidate.array(),
   intakeSeason:z.number().int().positive().nullable(),signedThisIntake:nonnegative,
@@ -185,6 +185,8 @@ export function parseSave(raw:string):GameState {
   if(!game.objectives)game.objectives=assignSeasonObjectives(game as GameState);
   if(game.objectives.season!==game.season)throw new Error('Save contains objectives for a different season. It has not been overwritten.');
   const clubIds=new Set(game.clubs.map(c=>c.id));
+  const nonLeagueIds=new Set<string>(NON_LEAGUE_CLUBS.map(club=>club.id));
+  const loanDestinationIds=new Set([...clubIds,...nonLeagueIds]);
   const playerIds=game.clubs.flatMap(c=>c.squad.map(p=>p.id));
   const academyIds=[...game.academy.candidates,...game.academy.players].map(player=>player.id);
   const allIds=[...playerIds,...game.market.map(m=>m.player.id),...academyIds];
@@ -207,12 +209,19 @@ export function parseSave(raw:string):GameState {
       const player=loan.source==='academy'
         ?game.academy!.players.find(item=>item.id===loan.playerId)
         :game.clubs.find(club=>club.id===game.ownClubId)?.squad.find(item=>item.id===loan.playerId);
-      return Boolean(player?.onLoan)&&clubIds.has(loan.clubId);
+      return Boolean(player?.onLoan)&&loanDestinationIds.has(loan.clubId)&&
+        (nonLeagueIds.has(loan.clubId)
+          ?loan.source==='academy'&&loan.playingTime==='Regular'
+          :loan.playingTime!=='Regular');
     })&&game.academy.offers.every(set=>{
       const player=set.source==='academy'
         ?game.academy!.players.find(item=>item.id===set.playerId)
         :game.clubs.find(club=>club.id===game.ownClubId)?.squad.find(item=>item.id===set.playerId);
-      return Boolean(player)&&new Set(set.offers.map(offer=>offer.clubId)).size===3&&set.offers.every(offer=>clubIds.has(offer.clubId));
+      return Boolean(player)&&new Set(set.offers.map(offer=>offer.clubId)).size===3&&set.offers.every(offer=>
+        loanDestinationIds.has(offer.clubId)&&(
+          nonLeagueIds.has(offer.clubId)
+            ?set.source==='academy'&&offer.playingTime==='Regular'
+            :offer.playingTime!=='Regular'));
     });
   let pendingIsValid=true;
   if(game.pendingRound) {

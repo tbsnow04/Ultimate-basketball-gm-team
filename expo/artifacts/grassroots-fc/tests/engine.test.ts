@@ -216,8 +216,8 @@ test('Academy cohorts scout, accept their best loan offers and resolve age-19 pl
     assert.ok(report.rows.every(row=>row.signed>0));
     assert.equal(report.totalPromotedAt19+report.totalReleasedAt19,report.totalSigned);
     assert.equal(report.totalScouted,seeds.length*10*2);
-    assert.equal(report.loanOffers.High+report.loanOffers.Medium+report.loanOffers.Low,
-      (report.acceptedLoans.High+report.acceptedLoans.Medium+report.acceptedLoans.Low)*3);
+    assert.equal(report.loanOffers.High+report.loanOffers.Regular+report.loanOffers.Medium+report.loanOffers.Low,
+      (report.acceptedLoans.High+report.acceptedLoans.Regular+report.acceptedLoans.Medium+report.acceptedLoans.Low)*3);
     assert.ok(report.totalReachedDivisionAverage<=report.totalSigned);
     assert.ok(report.totalReached70<=report.totalReachedDivisionAverage);
   }

@@ -20,7 +20,7 @@ export interface AcademyPlayer extends Player {
   scouted:boolean;
   keptThroughSeason?:number;
 }
-export type LoanPlayingTime='High'|'Medium'|'Low';
+export type LoanPlayingTime='High'|'Regular'|'Medium'|'Low';
 export type LoanSource='academy'|'first_team';
 export interface LoanOffer { clubId:string; playingTime:LoanPlayingTime }
 export interface LoanOfferSet { playerId:number; source:LoanSource; offers:LoanOffer[] }

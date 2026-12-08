@@ -21,6 +21,12 @@ export const ACADEMY_LEVELS = [
 ] as const;
 export const ACADEMY_UPGRADE_COST:Record<number,number>={2:30000,3:60000,4:100000};
 export const ACADEMY_SCOUT_BASE_COST=1500;
+export const NON_LEAGUE_CLUBS=[
+  {id:'non-league-briar-moors',name:'Briar Moors'},
+  {id:'non-league-eastvale-athletic',name:'Eastvale Athletic'},
+  {id:'non-league-fenwick-town',name:'Fenwick Town'},
+  {id:'non-league-westmere-rovers',name:'Westmere Rovers'},
+] as const;
 export { potentialRangeWidth } from './players';
 
 export const createAcademyState=(level=0):YouthAcademy=>({
@@ -182,12 +188,18 @@ export function createLoanOffers(game:GameState,id:number,source:LoanSource):str
   const own=game.clubs.find(club=>club.id===game.ownClubId)!;
   // Loans go to the same or a lower competitive division; a higher-tier move is not a playing-time guarantee.
   const eligible=game.clubs.filter(club=>club.id!==own.id&&club.division<=own.division);
-  if(eligible.length<3)throw new Error('There are not enough eligible loan clubs.');
+  const leagueOfferCount=source==='academy'?2:3;
+  if(eligible.length<leagueOfferCount)throw new Error('There are not enough eligible loan clubs.');
   const player=findLoanedPlayer(game,id)!;
   const rng=gameRandom(game),pool=[...eligible],offers=[];
-  for(let index=0;index<3;index++) {
+  for(let index=0;index<leagueOfferCount;index++) {
     const club=choose(rng,pool);pool.splice(pool.indexOf(club),1);
     offers.push({clubId:club.id,playingTime:loanPlayingTimeFor(player.overall,club)});
+  }
+  if(source==='academy') {
+    const destination=choose(rng,NON_LEAGUE_CLUBS);
+    const index=integer(rng,0,offers.length);
+    offers.splice(index,0,{clubId:destination.id,playingTime:'Regular'});
   }
   game.academy.offers=game.academy.offers.filter(set=>set.playerId!==id);
   game.academy.offers.push({playerId:id,source,offers});
@@ -219,8 +231,13 @@ export function loanPlayingTimeFor(playerOverall:number,club:Club):LoanPlayingTi
   if(deficit<=14)return 'Medium';
   return 'Low';
 }
+export function loanDestinationName(game:Pick<GameState,'clubs'>,id:string):string {
+  return game.clubs.find(club=>club.id===id)?.name
+    ??NON_LEAGUE_CLUBS.find(club=>club.id===id)?.name
+    ??'Loan club';
+}
 export function recordLoanRound(game:GameState,rng:Random=gameRandom(game)):void {
-  const chance:Record<LoanPlayingTime,number>={High:.82,Medium:.54,Low:.27};
+  const chance:Record<LoanPlayingTime,number>={High:.82,Regular:1,Medium:.54,Low:.27};
   for(const loan of game.academy.loans) {
     if(rng()>=chance[loan.playingTime])continue;
     const player=loan.source==='academy'
@@ -233,15 +250,17 @@ export function recordLoanRound(game:GameState,rng:Random=gameRandom(game)):void
   }
 }
 function loanRoute(playingTime:LoanPlayingTime):DevelopmentRoute {
-  return playingTime==='High'?'high_loan':playingTime==='Medium'?'medium_loan':'low_loan';
+  if(playingTime==='High')return 'high_loan';
+  if(playingTime==='Regular')return 'non_league';
+  return playingTime==='Medium'?'medium_loan':'low_loan';
 }
-export type DevelopmentRoute='academy'|'high_loan'|'medium_loan'|'low_loan';
+export type DevelopmentRoute='academy'|'high_loan'|'non_league'|'medium_loan'|'low_loan';
 export function developPlayer(player:Player,route:DevelopmentRoute,level:number,rng:Random,trainingFacilities=0):number {
   const ageFactor=player.age<=15?1.05:player.age===16?1:player.age===17?.95:player.age===18?.85:player.age===19?.65:player.age===20?.45:player.age===21?.2:0;
   if(ageFactor===0)return 0;
-  const base=route==='academy'?2+.2*(level-1):route==='high_loan'?5.2:route==='medium_loan'?3.2:1.1;
+  const base=route==='academy'?2+.2*(level-1):route==='high_loan'?5.2:route==='non_league'?3:route==='medium_loan'?3.2:1.1;
   const facilities=route==='academy'?1+trainingFacilities*.2:1;
-  const cap=route==='academy'?4.8:route==='high_loan'?5.2:route==='medium_loan'?3.2:1.1;
+  const cap=route==='academy'?4.8:route==='high_loan'?5.2:route==='non_league'?3:route==='medium_loan'?3.2:1.1;
   const gain=Math.min(Math.max(0,player.potential-player.overall),cap,base*facilities*(.9+rng()*.2)*ageFactor);
   if(gain<=0)return 0;
   const before=player.overall;

@@ -4,7 +4,7 @@ import { createGame, ownClub, playRound } from '../game/game';
 import {
   acceptLoanOffer, academyCapacity, academyCandidateCount, academySigningSlots,
   academyWages, createAcademyState, createLoanOffers, developPlayer, generateAcademyIntake,
-  loanPlayingTimeFor,
+  loanDestinationName, loanPlayingTimeFor, NON_LEAGUE_CLUBS,
   promoteAcademyPlayer, recordLoanRound, releaseAcademyPlayer, releaseAllAcademyCandidates,
   potentialRangeWidth, rolloverAcademy, scoutAcademyCandidate, signAcademyCandidate, upgradeAcademy,
 } from '../game/academy';
@@ -135,6 +135,16 @@ test('academy and loan development reflect level, facilities and playing time',(
   assert.ok(levelFour>levelTwo&&withTraining>levelTwo,`${levelFour}, ${withTraining} > ${levelTwo}`);
 });
 
+test('non-league development is regular time at 3.0 OVR per age-adjusted season',()=>{
+  const at16=samplePlayer(701);at16.age=16;
+  const at17=samplePlayer(702);at17.age=17;
+  const before16=at16.passing,before17=at17.passing;
+  developPlayer(at16,'non_league',2,()=>.5);
+  developPlayer(at17,'non_league',2,()=>.5);
+  assert.equal(at16.passing-before16,3);
+  assert.ok(Math.abs((at17.passing-before17)-3*.95)<1e-9);
+});
+
 test('loan playing time depends on the player deficit to a club starting XI',()=>{
   const game=createGame(600),club=game.clubs.find(item=>item.id!=='club-0')!;
   const xi=startingXI(club),average=xi.reduce((sum,player)=>sum+player.overall,0)/xi.length;
@@ -155,10 +165,13 @@ test('loans offer three clubs with graded playing time, remove players from matc
   const set=game.academy.offers.find(item=>item.playerId===youth.id)!;
   assert.equal(set.offers.length,3);
   assert.equal(new Set(set.offers.map(offer=>offer.clubId)).size,3);
-  assert.ok(set.offers.every(offer=>game.clubs.find(club=>club.id===offer.clubId)!.division<=game.division));
-  assert.ok(set.offers.every(offer=>
-    offer.playingTime===loanPlayingTimeFor(youth.overall,game.clubs.find(club=>club.id===offer.clubId)!)));
-  const rank={High:3,Medium:2,Low:1} as const;
+  assert.equal(set.offers.filter(offer=>NON_LEAGUE_CLUBS.some(club=>club.id===offer.clubId)).length,1);
+  assert.ok(set.offers.every(offer=>{
+    const destination=game.clubs.find(club=>club.id===offer.clubId);
+    if(!destination)return NON_LEAGUE_CLUBS.some(club=>club.id===offer.clubId)&&offer.playingTime==='Regular';
+    return destination.division<=game.division&&offer.playingTime===loanPlayingTimeFor(youth.overall,destination);
+  }));
+  const rank={High:4,Regular:3,Medium:2,Low:1} as const;
   const best=[...set.offers].sort((a,b)=>rank[b.playingTime]-rank[a.playingTime])[0]!;
   acceptLoanOffer(game,youth.id,best.clubId);
   assert.equal(available(youth),false);
@@ -179,10 +192,36 @@ test('loans offer three clubs with graded playing time, remove players from matc
   assert.ok(youth.overall>=before);
 });
 
+test('non-league destinations have names, persist in saves and pay Academy wages',()=>{
+  const game=buildAcademy(611);game.academy.level=2;
+  generateAcademyIntake(game,seededRandom(612));
+  const youth=signAcademyCandidate(game,game.academy.candidates[0]!.id);
+  youth.age=17;
+  createLoanOffers(game,youth.id,'academy');
+  const set=game.academy.offers.find(item=>item.playerId===youth.id)!;
+  const offer=set.offers.find(item=>NON_LEAGUE_CLUBS.some(club=>club.id===item.clubId))!;
+  assert.ok(offer);
+  assert.equal(offer.playingTime,'Regular');
+  assert.notEqual(loanDestinationName(game,offer.clubId),'Loan club');
+  assert.equal(game.clubs.length,24); // Destinations do not join the simulated league world.
+  assert.deepEqual(parseSave(JSON.stringify(game)).academy.offers,game.academy.offers);
+  acceptLoanOffer(game,youth.id,offer.clubId);
+  assert.equal(academyWages(game),0);
+  recordLoanRound(game,()=>.999);
+  assert.equal(game.academy.loans[0]!.appearances,1);
+  const restored=parseSave(JSON.stringify(game));
+  assert.deepEqual(restored.academy.loans,game.academy.loans);
+  assert.equal(restored.academy.loans[0]!.playingTime,'Regular');
+  assert.equal(loanDestinationName(restored,restored.academy.loans[0]!.clubId),loanDestinationName(game,offer.clubId));
+});
+
 test('first-team loans are unavailable and wages are paid by the loan club',()=>{
   const game=buildAcademy(7),club=ownClub(game),player=club.squad.find(item=>item.age<=21)!;
   const wagesBefore=matchdayBudget(game,true).wages,ageBefore=player.age;
   createLoanOffers(game,player.id,'first_team');
+  const firstTeamOffers=game.academy.offers[0]!.offers;
+  assert.equal(firstTeamOffers.length,3);
+  assert.ok(firstTeamOffers.every(offer=>offer.playingTime!=='Regular'&&game.clubs.some(item=>item.id===offer.clubId)));
   const offer=game.academy.offers[0]!.offers[0]!;
   acceptLoanOffer(game,player.id,offer.clubId);
   assert.equal(available(player),false);

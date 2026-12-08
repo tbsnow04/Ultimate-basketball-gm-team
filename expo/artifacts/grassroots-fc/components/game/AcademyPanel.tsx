@@ -5,7 +5,7 @@ import { ownClub } from '@/game/game';
 import {
   acceptLoanOffer, academyCapacity, academySigningSlots,
   academyScoutCost, academyUpgradeCost, cancelLoanOffers, createLoanOffers,
-  currentAcademyPlayer, currentOwnPlayer, markAcademyPlayerKept, promoteAcademyPlayer,
+  currentAcademyPlayer, currentOwnPlayer, loanDestinationName, markAcademyPlayerKept, promoteAcademyPlayer,
   rejectAcademyCandidate, releaseAcademyPlayer, releaseAllAcademyCandidates,
   scoutAcademyCandidate, signAcademyCandidate, upgradeAcademy,
 } from '@/game/academy';
@@ -96,10 +96,10 @@ export function AcademyPanel() {
     </Panel>}
 
     {built&&<Panel title="On loan and offers">
-      <Note>Loans last one season. Offers come from the same or a lower division; the loan club pays wages.</Note>
+      <Note>Loans last one season, and the destination pays wages. Academy players aged 17+ can also receive one regular-playing-time non-league offer at a lower standard.</Note>
       {academy.loans.map(loan=><View key={`loan-${loan.playerId}`} style={s.separator}>
         <Text style={[s.text,{fontWeight:'700'}]}>{loanName(loan.playerId,loan.source)} · {loan.playingTime} playing time</Text>
-        <Line label="Club" value={game.clubs.find(item=>item.id===loan.clubId)?.name??'Loan club'}/>
+        <Line label="Club" value={loanDestinationName(game,loan.clubId)}/>
         <Line label="Appearances" value={loan.appearances}/>
         <Line label="Recent ratings" value={loan.ratingTrend.length?loan.ratingTrend.join(' · '):'No appearances yet'}/>
         <Note>{loan.source==='academy'?'Still occupies an academy space. ':''}Returns at season rollover.</Note>
@@ -107,7 +107,7 @@ export function AcademyPanel() {
       {academy.offers.map(set=><View key={`offers-${set.playerId}`} style={s.separator}>
         <Text style={[s.text,{fontWeight:'700'}]}>{loanName(set.playerId,set.source)} · loan offers</Text>
         {set.offers.map(offer=><View key={offer.clubId} style={s.separator}>
-          <Line label={game.clubs.find(item=>item.id===offer.clubId)?.name??'Loan club'} value={`${offer.playingTime} playing time`}/>
+          <Line label={loanDestinationName(game,offer.clubId)} value={`${offer.playingTime} playing time${offer.playingTime==='Regular'?' · non-league':''}`}/>
           <Button title="Accept loan" id={`accept-loan-${set.playerId}-${offer.clubId}`}
             onPress={()=>message(next=>{acceptLoanOffer(next,set.playerId,offer.clubId);})}/>
         </View>)}

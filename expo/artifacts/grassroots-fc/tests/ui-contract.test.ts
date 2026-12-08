@@ -97,6 +97,8 @@ test('Academy screen exposes candidate decisions, development, promotion and loa
   assert.match(academySource,/academy-promote-\$\{player\.id\}/);
   assert.match(academySource,/Panel title="On loan and offers"/);
   assert.match(academySource,/Recent ratings/);
+  assert.match(academySource,/loanDestinationName/);
+  assert.match(academySource,/non-league/);
 });
 
 test('Club screen warns about intake deadlines and the age-19 academy rule',()=>{

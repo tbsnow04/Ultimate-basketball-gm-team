@@ -4,7 +4,7 @@ These are actual outputs from the current local implementation, not hand-entered
 
 ## Current task verification
 
-The current implementation passed app typecheck, the full local suite (**109 tests, 0 failed**) and the seeded diagnostics. The Expo preview loaded the Club screen at 402×874; source-level UI tests cover the Ground facilities list.
+The current implementation passed app typecheck, the full local suite (**111 tests, 0 failed**), the three-seed Academy cohort checks and 100-seed finance checks. The Expo preview loaded the Club screen at 402×874; source-level UI tests cover the Academy loan destination display.
 
 ## Commands and tests
 
@@ -15,7 +15,7 @@ pnpm --filter @workspace/grassroots-fc run debug:seasons -- --save
 pnpm --filter @workspace/grassroots-fc exec expo export --platform ios --platform android --output-dir ../../generated-artifacts/native-check
 ```
 
-Typecheck, full tests and the seeded debug command passed. `test-coverage.md` lists all 109 tests. The debug command does not mutate the live career; its seeded JSON snapshot is saved under ignored `generated-artifacts/verification/engine-checks.json`.
+Typecheck and the full tests passed. `test-coverage.md` lists all 111 tests. The debug command does not mutate the live career; its seeded JSON snapshot is saved under ignored `generated-artifacts/verification/engine-checks.json`.
 
 ## Ten-season career output
 
@@ -285,29 +285,29 @@ Actual range validation output:
 }
 ```
 
-Loan offers now use the selected club's actual starting XI average. A player qualifies for High time when they are no more than 6 OVR below that average (stronger players also qualify); Medium applies at a 7–14 OVR deficit, and Low applies above 14. Each player receives three unique same-or-lower-division club options, and the cohort simulation accepts the best playing-time offer. Growth rates are unchanged.
+League loan offers use the selected club's actual starting XI average. A player qualifies for High time when they are no more than 6 OVR below that average (stronger players also qualify); Medium applies at a 7–14 OVR deficit, and Low applies above 14. Academy players aged 17+ receive two eligible same-or-lower-division league destinations and one of four named non-league destinations. These fictional destinations do not join league tables or fixtures; they provide guaranteed Regular playing time and pay the player's wages. Non-league development is now **+3.0 OVR at age 16** and **+2.85 at age 17** before the same age factors used by other routes. This is a reduction from the initial +3.5 route after the committed scenario exceeded its target; all other growth rates remain unchanged. First-team players still receive three league offers only.
 
-The revised three-seed cohort diagnostic runs ten intake seasons, then follows the signed cohort until players are promoted or released at age 19 and promoted players reach age 21. It scouts the top two visible potential estimates per intake and signs up to the Academy's slots and available capacity. It assumes facilities and upgrades are already built, charges paid scouting, and excludes fixtures and wages. Promoted players are tracked outside the first-team roster limit.
+The three-seed cohort diagnostic runs ten intake seasons, then follows the signed cohort until players are promoted or released at age 19 and promoted players reach age 21. It scouts the top two visible potential estimates per intake and signs up to the Academy's slots and available capacity. It assumes facilities and upgrades are already built, charges paid scouting, and excludes fixtures and wages. It accepts the best playing-time grade in the order High, Regular, Medium, Low. Promoted players are tracked outside the first-team roster limit.
 
 **Scenario A** uses Academy Level 2, Scouting and Training Pitch:
 
-| Seed | Signed | Reached division average | Reached 70+ | High/Medium/Low offers | Best offers accepted (H/M/L) | Promoted / released |
+| Seed | Signed | Reached division average | Reached 70+ by 21 | Offers (H/R/M/L) | Accepted (H/R/M/L) | Promoted / released |
 | ---: | ---: | ---: | ---: | --- | --- | --- |
-| 20261230 | 30 | 1 | 0 | 2 / 58 / 120 | 2 / 24 / 34 | 1 / 29 |
-| 20261231 | 31 | 3 | 2 | 3 / 65 / 118 | 2 / 31 / 29 | 3 / 28 |
-| 20261232 | 29 | 3 | 2 | 3 / 70 / 101 | 3 / 29 / 26 | 3 / 26 |
-| **Total** | **90** | **7** | **4** | **8 / 193 / 339** | **7 / 84 / 89** | **7 / 83** |
+| 20261230 | 30 | 0 | 0 | 0 / 60 / 41 / 79 | 0 / 60 / 0 / 0 | 0 / 30 |
+| 20261231 | 29 | 1 | 1 | 1 / 58 / 50 / 65 | 1 / 57 / 0 / 0 | 1 / 28 |
+| 20261232 | 28 | 1 | 0 | 2 / 56 / 76 / 34 | 1 / 55 / 0 / 0 | 1 / 27 |
+| **Total** | **87** | **2** | **1** | **3 / 174 / 167 / 178** | **2 / 172 / 0 / 0** | **2 / 85** |
 
 **Scenario B** adds Academy Level 4 and Indoor Training:
 
-| Seed | Signed | Reached division average | Reached 70+ | High/Medium/Low offers | Best offers accepted (H/M/L) | Promoted / released |
+| Seed | Signed | Reached division average | Reached 70+ by 21 | Offers (H/R/M/L) | Accepted (H/R/M/L) | Promoted / released |
 | ---: | ---: | ---: | ---: | --- | --- | --- |
-| 20261230 | 43 | 4 | 3 | 13 / 100 / 145 | 8 / 43 / 35 | 4 / 39 |
-| 20261231 | 42 | 7 | 6 | 9 / 107 / 136 | 6 / 41 / 37 | 7 / 35 |
-| 20261232 | 43 | 6 | 6 | 13 / 132 / 113 | 7 / 47 / 32 | 6 / 37 |
-| **Total** | **128** | **17** | **15** | **35 / 339 / 394** | **21 / 131 / 104** | **17 / 111** |
+| 20261230 | 41 | 8 | 8 | 10 / 82 / 87 / 67 | 9 / 73 / 0 / 0 | 8 / 33 |
+| 20261231 | 42 | 8 | 8 | 15 / 84 / 87 / 66 | 12 / 73 / 0 / 0 | 8 / 34 |
+| 20261232 | 43 | 3 | 3 | 3 / 86 / 90 / 79 | 3 / 83 / 0 / 0 | 3 / 40 |
+| **Total** | **126** | **19** | **19** | **28 / 252 / 264 / 212** | **24 / 229 / 0 / 0** | **19 / 107** |
 
-Across three seeds, Scenario A produced 4 players at 70+ (1.33 per seed); Scenario B produced 15 (5.00 per seed). The Level-4 result is 3, 6 and 6 by seed. All three seeds spent £30,000 on 20 paid scouts.
+Across three seeds, Scenario A produced 1 player at 70+ (0.33 per seed), below the 2–4 target. Scenario B produced 19 (6.33 per seed), with results of 8, 8 and 3; two seeds remain above the 4–6 target. Reducing non-league development from 3.5 to 3.0 lowered the B total from the initial 22 to 19, but the targets are not fully met. Each seed spent £30,000 on 20 paid scouts.
 
 ## Stadium track and independent facilities
 

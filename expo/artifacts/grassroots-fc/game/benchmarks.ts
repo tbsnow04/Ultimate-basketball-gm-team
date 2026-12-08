@@ -380,8 +380,8 @@ export function runAcademyDevelopment(
       measuredAt21:boolean;
     }>();
     const promotedPlayers:AcademyPlayer[]=[];
-    const loanTypes:Record<LoanPlayingTime,number>={High:0,Medium:0,Low:0};
-    const acceptedLoanTypes:Record<LoanPlayingTime,number>={High:0,Medium:0,Low:0};
+    const loanTypes:Record<LoanPlayingTime,number>={High:0,Regular:0,Medium:0,Low:0};
+    const acceptedLoanTypes:Record<LoanPlayingTime,number>={High:0,Regular:0,Medium:0,Low:0};
     let signed=0,scouted=0,paidScoutSpend=0,promoted=0,released=0,cycle=0;
     const training=Number(facilities.includes('trainingPitch'))+Number(facilities.includes('indoorTraining'));
     while(cycle<seasons||game.academy.players.length>0||promotedPlayers.some(player=>player.age<21)) {
@@ -434,7 +434,7 @@ export function runAcademyDevelopment(
         createLoanOffers(game,player.id,'academy');
         const set=game.academy.offers.find(item=>item.playerId===player.id)!;
         for(const offer of set.offers)loanTypes[offer.playingTime]++;
-        const rank:Record<LoanPlayingTime,number>={High:3,Medium:2,Low:1};
+        const rank:Record<LoanPlayingTime,number>={High:4,Regular:3,Medium:2,Low:1};
         const best=[...set.offers].sort((a,b)=>rank[b.playingTime]-rank[a.playingTime])[0]!;
         acceptedLoanTypes[best.playingTime]++;
         acceptLoanOffer(game,player.id,best.clubId);
@@ -463,6 +463,7 @@ export function runAcademyDevelopment(
   });
   const sumLoanTypes=(key:'loanOffers'|'acceptedLoans')=>({
     High:rows.reduce((sum,row)=>sum+row[key].High,0),
+    Regular:rows.reduce((sum,row)=>sum+row[key].Regular,0),
     Medium:rows.reduce((sum,row)=>sum+row[key].Medium,0),
     Low:rows.reduce((sum,row)=>sum+row[key].Low,0),
   });
@@ -470,7 +471,7 @@ export function runAcademyDevelopment(
     scenario, seeds,seasons,level,facilities,
     selection:'Scout the top 2 by visible potential range each intake; sign up to level slots and available Academy capacity.',
     progression:'At age 19, promote players at or above the original division average and release the rest; promoted players continue with normal first-team aging through age 21.',
-    loans:'Generate 3 club offers for each Academy player aged 17+ and accept the best playing-time type offered.',
+    loans:'Generate two league offers and one non-league offer per eligible Academy player; accept the best playing-time grade.',
     setupCosts:'Facilities and Academy upgrades assumed already built; paid scouting fees are charged. Fixtures and wages are not simulated.',
     rows,totalSigned:rows.reduce((sum,row)=>sum+row.signed,0),
     totalReachedDivisionAverage:rows.reduce((sum,row)=>sum+row.reachedDivisionAverage,0),
