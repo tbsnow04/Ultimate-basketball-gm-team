@@ -12,7 +12,7 @@ import { MatchTimeline } from './MatchPlaybackTimeline';
 import { formatPlayerName } from './playerBadges';
 import { PitchBoard } from './PitchBoard';
 
-const FORMATIONS:Formation[]=['4-4-2','4-3-3','5-3-2'];
+const FORMATION_OPTIONS:Formation[]=['4-4-2','4-3-3','5-3-2'];
 const STYLES:PlayStyle[]=['Possession','Counter-attack','High press'];
 
 export function HalfTimePanel({game,match,pending,onContinue}:{
@@ -83,7 +83,7 @@ export function HalfTimePanel({game,match,pending,onContinue}:{
     <MatchTimeline match={match} homePlayers={home.squad} awayPlayers={away.squad} halfTimeOnly/>
     <Panel title="Change formation">
       <Note>Choose a different shape for the second half. Labels use the players still available after first-half dismissals and injuries.</Note>
-      <View style={s.row}>{FORMATIONS.map(item=><View key={item}>
+      <View style={s.row}>{FORMATION_OPTIONS.map(item=><View key={item}>
         <Button title={`${formation===item?'Selected: ':''}${item}`} secondary={formation!==item}
           id={`halftime-formation-${item}`} onPress={()=>setFormation(item)}/>
         <FitNote label={fit.formations[item].label}/>
