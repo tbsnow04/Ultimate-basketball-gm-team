@@ -1,6 +1,6 @@
 # Automated test coverage
 
-The latest full run passed **108 tests, 0 failed**. One line per test:
+The latest full run passed **109 tests, 0 failed**. One line per test:
 
 1. A 15-OVR quality gap produces 65–75% strong-team wins and at most 15% losses in 5,000 games.
 2. Twenty thousand equal-60 OVR games retain 2.7 goals and 45/25/30 home/draw/away results.
@@ -94,19 +94,20 @@ The latest full run passed **108 tests, 0 failed**. One line per test:
 90. Academy signing obeys yearly limits and available space; releases remove players.
 91. Candidates not decided by the first match are released, and Release All clears the intake.
 92. Academy development improves with level and training; High loans outperform Academy training, which outperforms Low loans.
-93. Academy loans offer three eligible clubs, track appearances and ratings, remove players from matches, exclude wages and return after one season.
-94. First-team loans remove players from matches and payroll until they return.
-95. Age-19 academy players block the next season until promoted or released.
-96. Promoted academy players retain the appearance-objective marker.
-97. Older saves preserve first-team graduates and initialize a previously purchased academy at Level 1.
-98. Level-2 Academy cohorts are measured over ten seasons across three seeds without paid scouting or loans.
-99. The Academy screen exposes candidate decisions, development, promotion and loan controls.
-100. The Club screen warns about intake deadlines and the age-19 rule.
-101. Five thousand generated prospects have randomized, accurate potential ranges and safe narrowing.
-102. Scouting and save/load keep a candidate's range stable and inside its previous estimate.
-103. The stadium uses a separate, repriced 17-step track.
-104. Facilities can be purchased in any order without changing stadium progress.
-105. Debt, insufficient cash and duplicate purchases block facility or stadium construction.
-106. Version-3 saves retain stadium progress and every previously built facility.
-107. Three seeded budget scenarios reach Grand Entrance and Women's Stadium within the target windows.
-108. The Ground screen separates the stadium path from independent facility purchases.
+93. Loan playing time is graded against the selected club's actual starting-XI average and the prospect's OVR.
+94. Academy loans offer three same-or-lower-division clubs, track appearances and ratings, remove players from matches, and return after one season.
+95. First-team loans remove players from matches and payroll until they return.
+96. Age-19 academy players block the next season until promoted or released.
+97. Promoted academy players retain the appearance-objective marker.
+98. Older saves preserve first-team graduates and initialize a previously purchased academy at Level 1.
+99. Ten-season Academy cohorts scout, compare three offer types, accept the best loan, and resolve players at 19.
+100. The Academy screen exposes candidate decisions, development, promotion and loan controls.
+101. The Club screen warns about intake deadlines and the age-19 rule.
+102. Five thousand generated prospects have randomized, accurate potential ranges and safe narrowing.
+103. Scouting and save/load keep a candidate's range stable and inside its previous estimate.
+104. The stadium uses a separate, repriced 17-step track.
+105. Facilities can be purchased in any order without changing stadium progress.
+106. Debt, insufficient cash and duplicate purchases block facility or stadium construction.
+107. Version-3 saves retain stadium progress and every previously built facility.
+108. Three seeded budget scenarios reach Grand Entrance and Women's Stadium within the target windows.
+109. The Ground screen separates the stadium path from independent facility purchases.

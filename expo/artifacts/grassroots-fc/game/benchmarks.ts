@@ -13,9 +13,12 @@ import { DIVISIONS, promotionBonus, prizeMoney } from './league';
 import type { Club, Formation, PlayStyle } from './types';
 import { assignSeasonObjectives, settleSeasonObjectives } from './objectives';
 import {
-  createAcademyState, developPlayer, generateAcademyIntake, releaseAllAcademyCandidates,
-  signAcademyCandidate, upgradeAcademy,
+  acceptLoanOffer, academyCapacity, academySigningSlots, createAcademyState,
+  createLoanOffers, developPlayer, generateAcademyIntake,
+  releaseAcademyPlayer, releaseAllAcademyCandidates, rolloverAcademy,
+  scoutAcademyCandidate, signAcademyCandidate, upgradeAcademy,
 } from './academy';
+import type { AcademyPlayer, LoanPlayingTime } from './types';
 
 export function benchmarkTeams(rating=60):[Club,Club] {
   const game=createGame(20261202),home:Club=JSON.parse(JSON.stringify(game.clubs[0]));
@@ -353,48 +356,129 @@ export function runFinanceCheck(seeds=100) {
   return {position5Midtable:divisions,promotedPosition5:promoted};
 }
 
-export function runAcademyDevelopment(seeds=[20261230,20261231,20261232],seasons=10) {
+export function runAcademyDevelopment(
+  seeds=[20261230,20261231,20261232],
+  seasons=10,
+  scenario:'A'|'B'='A',
+) {
+  const level=scenario==='A'?2:4;
+  const facilities=['academy','scouting','trainingPitch',...(scenario==='B'?['indoorTraining']:[])];
   const rows=seeds.map(seed=>{
     const game=createGame(seed);
-    game.facilities=['academy'];
-    game.academy=createAcademyState(2);
+    game.facilities=[...facilities];
+    game.academy=createAcademyState(level);
     const sameDivision=game.clubs.filter(club=>club.division===game.division);
     const divisionAverage=sameDivision.flatMap(club=>club.squad)
       .reduce((sum,player)=>sum+player.overall,0)/sameDivision.reduce((sum,club)=>sum+club.squad.length,0);
     const rng=gameRandom(game);
-    let signed=0,reachedDivisionAverage=0,reached70=0;
-    const evaluated=new Set<number>();
-    for(let season=1;season<=seasons;season++) {
-      generateAcademyIntake(game,rng);
-      const freeSpaces=Math.max(0,10-game.academy.players.length);
-      const slots=Math.min(4,freeSpaces);
-      const selected=[...game.academy.candidates]
-        .sort((a,b)=>b.potentialRange.max-a.potentialRange.max||b.overall-a.overall||b.potentialRange.min-a.potentialRange.min)
-        .slice(0,slots);
-      for(const candidate of selected) {
-        signAcademyCandidate(game,candidate.id);
-        signed++;
-      }
-      releaseAllAcademyCandidates(game);
-      for(const player of game.academy.players) {
-        if(player.age<19) {
-          developPlayer(player,'academy',2,rng,0);
-          player.age++;
+    const cohort=new Map<number,{
+      player:AcademyPlayer;
+      promoted:boolean;
+      released:boolean;
+      reachedDivisionAverage:boolean;
+      reached70:boolean;
+      measuredAt21:boolean;
+    }>();
+    const promotedPlayers:AcademyPlayer[]=[];
+    const loanTypes:Record<LoanPlayingTime,number>={High:0,Medium:0,Low:0};
+    const acceptedLoanTypes:Record<LoanPlayingTime,number>={High:0,Medium:0,Low:0};
+    let signed=0,scouted=0,paidScoutSpend=0,promoted=0,released=0,cycle=0;
+    const training=Number(facilities.includes('trainingPitch'))+Number(facilities.includes('indoorTraining'));
+    while(cycle<seasons||game.academy.players.length>0||promotedPlayers.some(player=>player.age<21)) {
+      if(cycle>seasons+8)throw new Error(`Academy cohort did not mature within the follow-up window for seed ${seed}.`);
+      // At the new season boundary, resolve every age-19 player before filling intake places.
+      for(const player of [...game.academy.players].filter(item=>item.age>=19)) {
+        const record=cohort.get(player.id);
+        if(!record)throw new Error(`Academy player ${player.id} has no cohort record.`);
+        releaseAcademyPlayer(game,player.id);
+        if(player.overall>=divisionAverage) {
+          record.promoted=true;
+          record.reachedDivisionAverage=true;
+          record.reached70=player.overall>=70;
+          promotedPlayers.push(player);
+          promoted++;
         } else {
-          agePlayer(player,rng,0,'normal',potentialRangeWidth(player.age+1,false));
-        }
-        if(player.age===21&&!evaluated.has(player.id)) {
-          evaluated.add(player.id);
-          if(player.overall>=divisionAverage)reachedDivisionAverage++;
-          if(player.overall>=70)reached70++;
+          record.released=true;
+          record.reached70=player.overall>=70;
+          released++;
         }
       }
+
+      if(cycle<seasons) {
+        generateAcademyIntake(game,rng);
+        const topVisible=[...game.academy.candidates]
+          .sort((a,b)=>b.potentialRange.max-a.potentialRange.max||b.overall-a.overall||b.potentialRange.min-a.potentialRange.min)
+          .slice(0,2);
+        for(const candidate of topVisible) {
+          paidScoutSpend+=scoutAcademyCandidate(game,candidate.id);
+          scouted++;
+        }
+        const freeSpaces=Math.max(0,academyCapacity(level)-game.academy.players.length);
+        const slots=Math.min(academySigningSlots(level),freeSpaces);
+        const selected=[...game.academy.candidates]
+          .sort((a,b)=>b.potentialRange.max-a.potentialRange.max||b.overall-a.overall||b.potentialRange.min-a.potentialRange.min)
+          .slice(0,slots);
+        for(const candidate of selected) {
+          const player=signAcademyCandidate(game,candidate.id);
+          cohort.set(player.id,{
+            player,promoted:false,released:false,reachedDivisionAverage:false,
+            reached70:false,measuredAt21:false,
+          });
+          signed++;
+        }
+        releaseAllAcademyCandidates(game);
+      }
+
+      // Offer the real generated club choices and accept the best playing-time option.
+      for(const player of [...game.academy.players].filter(item=>item.age>=17&&!item.onLoan)) {
+        createLoanOffers(game,player.id,'academy');
+        const set=game.academy.offers.find(item=>item.playerId===player.id)!;
+        for(const offer of set.offers)loanTypes[offer.playingTime]++;
+        const rank:Record<LoanPlayingTime,number>={High:3,Medium:2,Low:1};
+        const best=[...set.offers].sort((a,b)=>rank[b.playingTime]-rank[a.playingTime])[0]!;
+        acceptedLoanTypes[best.playingTime]++;
+        acceptLoanOffer(game,player.id,best.clubId);
+      }
+
+      rolloverAcademy(game,rng);
+      for(const player of promotedPlayers) {
+        agePlayer(player,rng,training,'normal');
+        const record=cohort.get(player.id)!;
+        if(player.age===21&&!record.measuredAt21) {
+          record.measuredAt21=true;
+          record.reachedDivisionAverage ||= player.overall>=divisionAverage;
+          record.reached70 ||= player.overall>=70;
+        }
+      }
+      cycle++;
     }
-    return {seed,seasons,level:2,divisionAverage:+divisionAverage.toFixed(2),signed,age21:evaluated.size,
-      reachedDivisionAverage,reached70};
+    const records=[...cohort.values()];
+    return {
+      seed,seasons,level,divisionAverage:+divisionAverage.toFixed(2),signed,
+      reachedDivisionAverage:records.filter(record=>record.reachedDivisionAverage).length,
+      reached70:records.filter(record=>record.reached70).length,
+      promotedAt19:promoted,releasedAt19:released,scouted,paidScoutSpend,
+      loanOffers:loanTypes,acceptedLoans:acceptedLoanTypes,
+    };
   });
-  return {seeds,seasons,level:2,selection:'Highest visible potential range, then current OVR; no paid scouting, loans, or training facilities. Age-19 prospects are projected as promoted for first-team growth; roster space is not simulated.',
+  const sumLoanTypes=(key:'loanOffers'|'acceptedLoans')=>({
+    High:rows.reduce((sum,row)=>sum+row[key].High,0),
+    Medium:rows.reduce((sum,row)=>sum+row[key].Medium,0),
+    Low:rows.reduce((sum,row)=>sum+row[key].Low,0),
+  });
+  return {
+    scenario, seeds,seasons,level,facilities,
+    selection:'Scout the top 2 by visible potential range each intake; sign up to level slots and available Academy capacity.',
+    progression:'At age 19, promote players at or above the original division average and release the rest; promoted players continue with normal first-team aging through age 21.',
+    loans:'Generate 3 club offers for each Academy player aged 17+ and accept the best playing-time type offered.',
+    setupCosts:'Facilities and Academy upgrades assumed already built; paid scouting fees are charged. Fixtures and wages are not simulated.',
     rows,totalSigned:rows.reduce((sum,row)=>sum+row.signed,0),
     totalReachedDivisionAverage:rows.reduce((sum,row)=>sum+row.reachedDivisionAverage,0),
-    totalReached70:rows.reduce((sum,row)=>sum+row.reached70,0)};
+    totalReached70:rows.reduce((sum,row)=>sum+row.reached70,0),
+    totalPromotedAt19:rows.reduce((sum,row)=>sum+row.promotedAt19,0),
+    totalReleasedAt19:rows.reduce((sum,row)=>sum+row.releasedAt19,0),
+    totalScouted:rows.reduce((sum,row)=>sum+row.scouted,0),
+    totalPaidScoutSpend:rows.reduce((sum,row)=>sum+row.paidScoutSpend,0),
+    loanOffers:sumLoanTypes('loanOffers'),acceptedLoans:sumLoanTypes('acceptedLoans'),
+  };
 }

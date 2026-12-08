@@ -67,13 +67,17 @@ console.info(JSON.stringify(finance,null,2));
 const objectiveCalibration=runObjectiveCalibration([20261221,20261222,20261223],20);
 console.info('OBJECTIVE_CALIBRATION_3_SEEDS_20_SEASONS');
 console.info(JSON.stringify(objectiveCalibration,null,2));
-const academyDevelopment=runAcademyDevelopment([20261230,20261231,20261232],10);
-console.info('ACADEMY_DEVELOPMENT_3_SEEDS_10_SEASONS');
-console.info(JSON.stringify(academyDevelopment,null,2));
+const academyTypical=runAcademyDevelopment([20261230,20261231,20261232],10,'A');
+const academyCommitted=runAcademyDevelopment([20261230,20261231,20261232],10,'B');
+console.info('ACADEMY_DEVELOPMENT_SCENARIO_A_3_SEEDS_10_INTAKES');
+console.info(JSON.stringify(academyTypical,null,2));
+console.info('ACADEMY_DEVELOPMENT_SCENARIO_B_3_SEEDS_10_INTAKES');
+console.info(JSON.stringify(academyCommitted,null,2));
 if(process.argv.includes('--save')) {
   const dir=resolve('../../generated-artifacts/verification');mkdirSync(dir,{recursive:true});
   writeFileSync(resolve(dir,'ten-seasons-and-mismatch.json'),JSON.stringify({report,mismatch},null,2));
   writeFileSync(resolve(dir,'engine-checks.json'),JSON.stringify({
-    report,mismatch,potentialRange,stadiumTimeline,tactics,stadium,health,finance,objectiveCalibration,academyDevelopment,
+    report,mismatch,potentialRange,stadiumTimeline,tactics,stadium,health,finance,objectiveCalibration,
+    academyTypical,academyCommitted,
   },null,2));
 }

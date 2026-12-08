@@ -1,5 +1,5 @@
 import type {
-  AcademyCandidate, AcademyPlayer, GameState, LoanPlayingTime, LoanSource,
+  AcademyCandidate, AcademyPlayer, Club, GameState, LoanPlayingTime, LoanSource,
   Player, Random, YouthAcademy,
 } from './types';
 import { clamp, choose, gameRandom, integer } from './random';
@@ -10,6 +10,7 @@ import {
 import { DIVISIONS } from './league';
 import { hasFacility } from './progression';
 import { MAX_SQUAD_SIZE } from './constants';
+import { startingXI } from './lineup';
 
 export const ACADEMY_LEVELS = [
   null,
@@ -179,12 +180,14 @@ export function createLoanOffers(game:GameState,id:number,source:LoanSource):str
   loanPlayer(game,id,source);
   if(game.academy.loans.some(loan=>loan.playerId===id))throw new Error('This player is already out on loan.');
   const own=game.clubs.find(club=>club.id===game.ownClubId)!;
-  const eligible=game.clubs.filter(club=>club.id!==own.id&&club.division>=own.division);
+  // Loans go to the same or a lower competitive division; a higher-tier move is not a playing-time guarantee.
+  const eligible=game.clubs.filter(club=>club.id!==own.id&&club.division<=own.division);
   if(eligible.length<3)throw new Error('There are not enough eligible loan clubs.');
-  const rng=gameRandom(game),pool=[...eligible],times:LoanPlayingTime[]=['High','Medium','Low'],offers=[];
-  for(const playingTime of times) {
+  const player=findLoanedPlayer(game,id)!;
+  const rng=gameRandom(game),pool=[...eligible],offers=[];
+  for(let index=0;index<3;index++) {
     const club=choose(rng,pool);pool.splice(pool.indexOf(club),1);
-    offers.push({clubId:club.id,playingTime});
+    offers.push({clubId:club.id,playingTime:loanPlayingTimeFor(player.overall,club)});
   }
   game.academy.offers=game.academy.offers.filter(set=>set.playerId!==id);
   game.academy.offers.push({playerId:id,source,offers});
@@ -205,6 +208,16 @@ export function acceptLoanOffer(game:GameState,id:number,clubId:string):void {
 }
 export function cancelLoanOffers(game:GameState,id:number):void {
   game.academy.offers=game.academy.offers.filter(set=>set.playerId!==id);
+}
+/** A player above a club's level is ready for High time; below it, minutes fall by squad gap. */
+export function loanPlayingTimeFor(playerOverall:number,club:Club):LoanPlayingTime {
+  const xi=startingXI(club);
+  if(!xi.length)throw new Error(`Cannot grade a loan offer for ${club.name}: no starting XI is available.`);
+  const startingAverage=xi.reduce((sum,player)=>sum+player.overall,0)/xi.length;
+  const deficit=startingAverage-playerOverall;
+  if(deficit<=6)return 'High';
+  if(deficit<=14)return 'Medium';
+  return 'Low';
 }
 export function recordLoanRound(game:GameState,rng:Random=gameRandom(game)):void {
   const chance:Record<LoanPlayingTime,number>={High:.82,Medium:.54,Low:.27};

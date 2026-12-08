@@ -4,7 +4,7 @@ These are actual outputs from the current local implementation, not hand-entered
 
 ## Current task verification
 
-The current implementation passed app typecheck, the full local suite (**108 tests, 0 failed**) and the seeded diagnostics. The Expo preview loaded the Club screen at 402×874; source-level UI tests cover the Ground facilities list.
+The current implementation passed app typecheck, the full local suite (**109 tests, 0 failed**) and the seeded diagnostics. The Expo preview loaded the Club screen at 402×874; source-level UI tests cover the Ground facilities list.
 
 ## Commands and tests
 
@@ -15,7 +15,7 @@ pnpm --filter @workspace/grassroots-fc run debug:seasons -- --save
 pnpm --filter @workspace/grassroots-fc exec expo export --platform ios --platform android --output-dir ../../generated-artifacts/native-check
 ```
 
-Typecheck, full tests and the seeded debug command passed. `test-coverage.md` lists all 108 tests. The debug command does not mutate the live career; its seeded JSON snapshot is saved under ignored `generated-artifacts/verification/engine-checks.json`.
+Typecheck, full tests and the seeded debug command passed. `test-coverage.md` lists all 109 tests. The debug command does not mutate the live career; its seeded JSON snapshot is saved under ignored `generated-artifacts/verification/engine-checks.json`.
 
 ## Ten-season career output
 
@@ -285,15 +285,29 @@ Actual range validation output:
 }
 ```
 
-The Level-2, ten-season cohort check uses three seeds. Candidates are chosen by their visible upper potential estimate, then current OVR; space limits the 30 total signings to 10. At age 19, prospects are projected as promoted and receive first-team growth through age 21. This is a cohort projection: first-team roster space is not simulated.
+Loan offers now use the selected club's actual starting XI average. A player qualifies for High time when they are no more than 6 OVR below that average (stronger players also qualify); Medium applies at a 7–14 OVR deficit, and Low applies above 14. Each player receives three unique same-or-lower-division club options, and the cohort simulation accepts the best playing-time offer. Growth rates are unchanged.
 
-| Seed | Division average OVR | Signed | Evaluated at 21 | Reached division average | Reached 70+ |
-| ---: | ---: | ---: | ---: | ---: | ---: |
-| 20261230 | 61.64 | 10 | 10 | 6 | 0 |
-| 20261231 | 61.81 | 10 | 10 | 2 | 0 |
-| 20261232 | 61.47 | 10 | 10 | 2 | 0 |
+The revised three-seed cohort diagnostic runs ten intake seasons, then follows the signed cohort until players are promoted or released at age 19 and promoted players reach age 21. It scouts the top two visible potential estimates per intake and signs up to the Academy's slots and available capacity. It assumes facilities and upgrades are already built, charges paid scouting, and excludes fixtures and wages. Promoted players are tracked outside the first-team roster limit.
 
-Across the three seeds, **5 of 30** reached the division-average first-team OVR by age 21; **0 of 30** reached 70 by that age. The cohort is selected from randomized displayed potential ranges, so the count changed from the previous centered-range estimate.
+**Scenario A** uses Academy Level 2, Scouting and Training Pitch:
+
+| Seed | Signed | Reached division average | Reached 70+ | High/Medium/Low offers | Best offers accepted (H/M/L) | Promoted / released |
+| ---: | ---: | ---: | ---: | --- | --- | --- |
+| 20261230 | 30 | 1 | 0 | 2 / 58 / 120 | 2 / 24 / 34 | 1 / 29 |
+| 20261231 | 31 | 3 | 2 | 3 / 65 / 118 | 2 / 31 / 29 | 3 / 28 |
+| 20261232 | 29 | 3 | 2 | 3 / 70 / 101 | 3 / 29 / 26 | 3 / 26 |
+| **Total** | **90** | **7** | **4** | **8 / 193 / 339** | **7 / 84 / 89** | **7 / 83** |
+
+**Scenario B** adds Academy Level 4 and Indoor Training:
+
+| Seed | Signed | Reached division average | Reached 70+ | High/Medium/Low offers | Best offers accepted (H/M/L) | Promoted / released |
+| ---: | ---: | ---: | ---: | --- | --- | --- |
+| 20261230 | 43 | 4 | 3 | 13 / 100 / 145 | 8 / 43 / 35 | 4 / 39 |
+| 20261231 | 42 | 7 | 6 | 9 / 107 / 136 | 6 / 41 / 37 | 7 / 35 |
+| 20261232 | 43 | 6 | 6 | 13 / 132 / 113 | 7 / 47 / 32 | 6 / 37 |
+| **Total** | **128** | **17** | **15** | **35 / 339 / 394** | **21 / 131 / 104** | **17 / 111** |
+
+Across three seeds, Scenario A produced 4 players at 70+ (1.33 per seed); Scenario B produced 15 (5.00 per seed). The Level-4 result is 3, 6 and 6 by seed. All three seeds spent £30,000 on 20 paid scouts.
 
 ## Stadium track and independent facilities
 

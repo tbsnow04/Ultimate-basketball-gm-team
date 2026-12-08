@@ -205,13 +205,24 @@ test('mid-table prize keeps every division within £10k and promotion prevents f
   assert.ok(r.promotedPosition5.every(d=>d.everySampleNonnegative));
   assert.ok(r.promotedPosition5.every(d=>Math.abs(d.mean-d.baseMean-d.meanMainObjectiveReward-d.meanSideObjectiveReward)<.01));
 });
-test('Level-2 Academy cohorts are measured over ten seasons with no paid scouting or loans',()=>{
-  const report=runAcademyDevelopment([20261230,20261231,20261232],10);
-  console.info('ACADEMY_DEVELOPMENT',JSON.stringify(report));
-  assert.deepEqual(report.rows.map(row=>row.seasons),[10,10,10]);
-  assert.ok(report.rows.every(row=>row.signed<=10&&row.age21<=row.signed));
-  assert.ok(report.totalReachedDivisionAverage>=report.seeds.length&&report.totalReachedDivisionAverage<=report.seeds.length*5);
-  assert.ok(report.totalReached70<=report.totalSigned);
+test('Academy cohorts scout, accept their best loan offers and resolve age-19 players',()=>{
+  const seeds=[20261230,20261231,20261232];
+  const typical=runAcademyDevelopment(seeds,10,'A');
+  const committed=runAcademyDevelopment(seeds,10,'B');
+  console.info('ACADEMY_DEVELOPMENT_SCENARIO_A',JSON.stringify(typical));
+  console.info('ACADEMY_DEVELOPMENT_SCENARIO_B',JSON.stringify(committed));
+  for(const report of [typical,committed]) {
+    assert.deepEqual(report.rows.map(row=>row.seed),seeds);
+    assert.ok(report.rows.every(row=>row.signed>0));
+    assert.equal(report.totalPromotedAt19+report.totalReleasedAt19,report.totalSigned);
+    assert.equal(report.totalScouted,seeds.length*10*2);
+    assert.equal(report.loanOffers.High+report.loanOffers.Medium+report.loanOffers.Low,
+      (report.acceptedLoans.High+report.acceptedLoans.Medium+report.acceptedLoans.Low)*3);
+    assert.ok(report.totalReachedDivisionAverage<=report.totalSigned);
+    assert.ok(report.totalReached70<=report.totalReachedDivisionAverage);
+  }
+  assert.equal(typical.level,2);
+  assert.equal(committed.level,4);
 });
 test('unchanged-club objectives meet their target in 45–65% of seasons across three seeds',()=>{
   const report=runObjectiveCalibration([20261221,20261222,20261223],20);

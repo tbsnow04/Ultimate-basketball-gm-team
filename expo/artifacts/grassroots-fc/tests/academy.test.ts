@@ -4,10 +4,12 @@ import { createGame, ownClub, playRound } from '../game/game';
 import {
   acceptLoanOffer, academyCapacity, academyCandidateCount, academySigningSlots,
   academyWages, createAcademyState, createLoanOffers, developPlayer, generateAcademyIntake,
+  loanPlayingTimeFor,
   promoteAcademyPlayer, recordLoanRound, releaseAcademyPlayer, releaseAllAcademyCandidates,
   potentialRangeWidth, rolloverAcademy, scoutAcademyCandidate, signAcademyCandidate, upgradeAcademy,
 } from '../game/academy';
 import { buildFacility } from '../game/progression';
+import { startingXI } from '../game/lineup';
 import { createPlayer } from '../game/players';
 import { seededRandom } from '../game/random';
 import { matchdayBudget } from '../game/finances';
@@ -133,7 +135,17 @@ test('academy and loan development reflect level, facilities and playing time',(
   assert.ok(levelFour>levelTwo&&withTraining>levelTwo,`${levelFour}, ${withTraining} > ${levelTwo}`);
 });
 
-test('loans offer three clubs, remove players from matches and return after one season',()=>{
+test('loan playing time depends on the player deficit to a club starting XI',()=>{
+  const game=createGame(600),club=game.clubs.find(item=>item.id!=='club-0')!;
+  const xi=startingXI(club),average=xi.reduce((sum,player)=>sum+player.overall,0)/xi.length;
+  assert.equal(loanPlayingTimeFor(average+20,club),'High');
+  assert.equal(loanPlayingTimeFor(average-6,club),'High');
+  assert.equal(loanPlayingTimeFor(average-7,club),'Medium');
+  assert.equal(loanPlayingTimeFor(average-14,club),'Medium');
+  assert.equal(loanPlayingTimeFor(average-15,club),'Low');
+});
+
+test('loans offer three clubs with graded playing time, remove players from matches and return after one season',()=>{
   const game=buildAcademy(6);game.academy.level=2;
   generateAcademyIntake(game,seededRandom(801));
   const youth=signAcademyCandidate(game,game.academy.candidates[0]!.id);
@@ -141,16 +153,19 @@ test('loans offer three clubs, remove players from matches and return after one 
   const occupied=game.academy.players.length,totalWages=matchdayBudget(game,true).wages;
   createLoanOffers(game,youth.id,'academy');
   const set=game.academy.offers.find(item=>item.playerId===youth.id)!;
+  assert.equal(set.offers.length,3);
   assert.equal(new Set(set.offers.map(offer=>offer.clubId)).size,3);
-  assert.deepEqual(new Set(set.offers.map(offer=>offer.playingTime)),new Set(['High','Medium','Low']));
-  assert.ok(set.offers.every(offer=>game.clubs.find(club=>club.id===offer.clubId)!.division>=game.division));
-  const high=set.offers.find(offer=>offer.playingTime==='High')!;
-  acceptLoanOffer(game,youth.id,high.clubId);
+  assert.ok(set.offers.every(offer=>game.clubs.find(club=>club.id===offer.clubId)!.division<=game.division));
+  assert.ok(set.offers.every(offer=>
+    offer.playingTime===loanPlayingTimeFor(youth.overall,game.clubs.find(club=>club.id===offer.clubId)!)));
+  const rank={High:3,Medium:2,Low:1} as const;
+  const best=[...set.offers].sort((a,b)=>rank[b.playingTime]-rank[a.playingTime])[0]!;
+  acceptLoanOffer(game,youth.id,best.clubId);
   assert.equal(available(youth),false);
   assert.equal(game.academy.players.length,occupied);
   assert.equal(academyWages(game),0);
   assert.ok(matchdayBudget(game,true).wages<totalWages);
-  for(let round=0;round<14;round++)recordLoanRound(game,seededRandom(1000+round));
+  for(let round=0;round<14;round++)recordLoanRound(game,()=>0);
   const loan=game.academy.loans[0]!;
   assert.ok(loan.appearances>0);
   assert.ok(loan.ratingTrend.length>0);
