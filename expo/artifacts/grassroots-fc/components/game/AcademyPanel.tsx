@@ -33,7 +33,7 @@ export function AcademyPanel() {
       <Line label="Academy level" value={built?`Level ${academy.level}`:'Not built'}/>
       {built&&<Line label="Spaces used" value={`${academy.players.length} / ${capacity} · loaned players still use a space`}/>}
       {academy.intakeSeason!==null&&<Line label="Current intake" value={`Season ${academy.intakeSeason} · ${academy.signedThisIntake}/${slots} signings`}/>}
-      {!built?<Note>Build the Youth Academy on the Ground screen to receive an annual youth intake.</Note>
+      {!built?<Note>Buy the Youth Academy in the Ground screen’s Facilities list to receive an annual youth intake.</Note>
         :<Note>Higher levels improve candidate potential and training. Estimates start at ±12; Scouting narrows them to ±7, a paid scout to ±3, and age narrows them further. Exact potential stays hidden.</Note>}
       {built&&academy.level<4&&<Button
         title={`Upgrade to Level ${academy.level+1} · ${money(cost)}`}

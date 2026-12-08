@@ -3,7 +3,7 @@ import type { GameState } from './types';
 import { migrateLegacyGame } from './game';
 import { assignSeasonObjectives } from './objectives';
 import { academyCapacity, academySigningSlots, createAcademyState } from './academy';
-import { hasFacility } from './progression';
+import { hasFacility, migrateLegacyDevelopment } from './progression';
 
 export const SAVE_KEY='grassroots-fc-expo-v2';
 export const BACKUP_KEY=`${SAVE_KEY}-backup`;
@@ -112,7 +112,7 @@ const legacySchema=z.object({
 });
 const aiSnapshot=z.object({clubId:z.string(),name:z.string(),division:z.number().int().min(0).max(2),overall:z.number()});
 const worldTotals=totals.extend({totalIncome:nonnegative,totalWages:nonnegative});
-const worldSchema=legacySchema.omit({table:true,schedule:true}).extend({
+const worldV3Schema=legacySchema.omit({table:true,schedule:true}).extend({
   version:z.literal(3),
   debtWarning:z.boolean().optional(),
   pendingRound:pendingRound.optional(),
@@ -136,8 +136,13 @@ const worldSchema=legacySchema.omit({table:true,schedule:true}).extend({
     objectiveReview:objectiveReview.optional(),
   })),
 });
+const worldSchema=worldV3Schema.extend({
+  version:z.literal(4),
+  progressIndex:z.number().int().min(0).max(16),
+  facilities:z.enum(['trainingPitch','medical','academy','scouting','megastore','clubOffices','indoorTraining']).array().max(7),
+});
 export function parseSave(raw:string):GameState {
-  const data=JSON.parse(raw);
+  let data=JSON.parse(raw);
   if(data.version===2) {
     const legacy=legacySchema.safeParse(data);
     if(!legacy.success) throw new Error('Legacy save is damaged. It has not been overwritten.');
@@ -167,6 +172,11 @@ export function parseSave(raw:string):GameState {
     });
     data.summaries=data.summaries.map((s:any)=>({...s,prizeMoney:s.prizeMoney??0,promotionBonus:s.promotionBonus??0,
       debtWarning:s.debtWarning??false,forcedSale:s.forcedSale??null,forcedSaleAmount:s.forcedSaleAmount??0}));
+    const legacy=worldV3Schema.safeParse(data);
+    if(!legacy.success)throw new Error('This save is damaged or belongs to an unsupported version. It has not been overwritten.');
+    const development=migrateLegacyDevelopment(legacy.data.progressIndex);
+    data={...legacy.data,...development,version:4,
+      academy:legacy.data.academy??createAcademyState(development.facilities.includes('academy')?1:0)};
   }
   const parsed=worldSchema.safeParse(data);
   if(!parsed.success) throw new Error('This save is damaged or belongs to an unsupported version. It has not been overwritten.');
@@ -178,6 +188,12 @@ export function parseSave(raw:string):GameState {
   const playerIds=game.clubs.flatMap(c=>c.squad.map(p=>p.id));
   const academyIds=[...game.academy.candidates,...game.academy.players].map(player=>player.id);
   const allIds=[...playerIds,...game.market.map(m=>m.player.id),...academyIds];
+  const allPlayers=[...game.clubs.flatMap(c=>c.squad),...game.market.map(m=>m.player),...game.academy.candidates,...game.academy.players];
+  const rangesValid=allPlayers.every(player=>!player.potentialRange||
+    player.potential>=player.potentialRange.min&&player.potential<=player.potentialRange.max&&
+    player.potentialRange.min<=player.potentialRange.max);
+  const facilitiesValid=game.facilities.length===new Set(game.facilities).size&&
+    game.facilities.every(id=>['trainingPitch','medical','academy','scouting','megastore','clubOffices','indoorTraining'].includes(id));
   const managedPlayers=[...game.academy.players,...game.clubs.find(club=>club.id===game.ownClubId)!.squad];
   const loanedIds=new Set(game.academy.loans.map(loan=>loan.playerId));
   const academyReferencesValid=game.academy.players.length<=academyCapacity(game.academy.level)&&
@@ -237,7 +253,7 @@ export function parseSave(raw:string):GameState {
       l.totals.games===game.round*4;
   });
   if(clubIds.size!==24||!clubIds.has(game.ownClubId)||new Set(allIds).size!==allIds.length||
-    allIds.some(id=>id>=game.nextId)||!leaguesValid||
+    allIds.some(id=>id>=game.nextId)||!leaguesValid||!facilitiesValid||!rangesValid||
     game.clubs.find(c=>c.id===game.ownClubId)?.division!==game.division||
     game.totals.games!==game.leagues.reduce((s,l)=>s+l.totals.games,0)||
     game.totals.totalIncome-game.totals.totalWages!==game.totals.operatingNet||!pendingIsValid||!academyReferencesValid) {

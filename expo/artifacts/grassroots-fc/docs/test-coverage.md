@@ -1,6 +1,6 @@
 # Automated test coverage
 
-The latest full run passed **100 tests, 0 failed**. One line per test:
+The latest full run passed **108 tests, 0 failed**. One line per test:
 
 1. A 15-OVR quality gap produces 65–75% strong-team wins and at most 15% losses in 5,000 games.
 2. Twenty thousand equal-60 OVR games retain 2.7 goals and 45/25/30 home/draw/away results.
@@ -102,3 +102,11 @@ The latest full run passed **100 tests, 0 failed**. One line per test:
 98. Level-2 Academy cohorts are measured over ten seasons across three seeds without paid scouting or loans.
 99. The Academy screen exposes candidate decisions, development, promotion and loan controls.
 100. The Club screen warns about intake deadlines and the age-19 rule.
+101. Five thousand generated prospects have randomized, accurate potential ranges and safe narrowing.
+102. Scouting and save/load keep a candidate's range stable and inside its previous estimate.
+103. The stadium uses a separate, repriced 17-step track.
+104. Facilities can be purchased in any order without changing stadium progress.
+105. Debt, insufficient cash and duplicate purchases block facility or stadium construction.
+106. Version-3 saves retain stadium progress and every previously built facility.
+107. Three seeded budget scenarios reach Grand Entrance and Women's Stadium within the target windows.
+108. The Ground screen separates the stadium path from independent facility purchases.

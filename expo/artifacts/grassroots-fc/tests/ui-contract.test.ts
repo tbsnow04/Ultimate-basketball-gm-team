@@ -104,3 +104,11 @@ test('Club screen warns about intake deadlines and the age-19 academy rule',()=>
   assert.match(clubSource,/released when the first match is played/);
   assert.match(clubSource,/Season start is blocked until/);
 });
+
+test('Ground screen separates the 17 stadium steps from independent facility purchases',()=>{
+  assert.match(clubSource,/Panel title="17-step stadium path"/);
+  assert.match(clubSource,/Panel title="Facilities"/);
+  assert.match(clubSource,/FACILITIES\.map/);
+  assert.match(clubSource,/facility-build-\$\{facility\.id\}/);
+  assert.match(clubSource,/Build next stadium step/);
+});

@@ -26,6 +26,8 @@ A local-first football management prototype for web, iOS and Android, built with
 - The user requested a LOGIC-only port of their old single-page game into separate TypeScript modules, with no UI inside game logic.
 - Keep the UI plain: default system fonts, simple lists and a single theme file. Do not copy old styling, images or HTML.
 - The stadium must be represented by one grey placeholder box.
+- Keep the 17 stadium milestones in their existing order; the seven facilities are independent purchases available in any order, and debt blocks both kinds of construction.
+- Existing Academy levels and already-built facilities must survive save migration; Academy level upgrades remain separate from facility ownership.
 - Preserve AI club identities and real 18-player squads, using the same simulator as the player's fixtures. All three divisions must be simulated.
 - Young players develop toward hidden potential, peak around 27–30, decline afterwards and can retire starting at 35.
 - Target 2.6–2.8 goals per match over mixed-strength career simulations, with roughly 45% home wins, 25% draws and 30% away wins for equally matched teams.
@@ -44,7 +46,7 @@ A local-first football management prototype for web, iOS and Android, built with
 - Simulate possessions and individual chances chronologically; derive the score, shots, SOT and possession from them. Preserve structured chance data for a future live screen.
 - Formation and play style must trade scoring opportunities against defensive exposure; full occupancy plus tier 7 targets +4–6 percentage points of home wins.
 - Player purchases and development are blocked while cash is negative. A debt season ends with the most valuable player sold to an AI club for 60% value.
-- Expo v2 saves migrate to the three-division world while preserving original squads, table, cash and career RNG. Old Capacitor/browser prototype save import is not claimed.
+- Expo v2/v3 saves migrate to the current three-division world while preserving career data, stadium progress and built facilities. Old Capacitor/browser prototype save import is not claimed.
 
 ## Persistence and checks
 

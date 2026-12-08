@@ -3,7 +3,10 @@ import type {
   Player, Random, YouthAcademy,
 } from './types';
 import { clamp, choose, gameRandom, integer } from './random';
-import { createPlayer, overallRating, potentialRangeFor, POSITIONS } from './players';
+import {
+  createPlayer, narrowPotentialRange, overallRating, potentialRangeFor,
+  potentialRangeWidth, POSITIONS,
+} from './players';
 import { DIVISIONS } from './league';
 import { hasFacility } from './progression';
 import { MAX_SQUAD_SIZE } from './constants';
@@ -17,6 +20,7 @@ export const ACADEMY_LEVELS = [
 ] as const;
 export const ACADEMY_UPGRADE_COST:Record<number,number>={2:30000,3:60000,4:100000};
 export const ACADEMY_SCOUT_BASE_COST=1500;
+export { potentialRangeWidth } from './players';
 
 export const createAcademyState=(level=0):YouthAcademy=>({
   level:clamp(Math.floor(level),0,4),players:[],candidates:[],intakeSeason:null,
@@ -30,10 +34,6 @@ export function academySigningSlots(level:number):number {
 }
 export function academyCandidateCount(level:number):number {
   return ACADEMY_LEVELS[clamp(Math.floor(level),0,4)]?.candidates??0;
-}
-export function potentialRangeWidth(age:number,scouting:boolean,paidScout=false):number {
-  const ageWidth=age>=18?3:age===17?8:12;
-  return paidScout?Math.min(3,ageWidth):Math.min(scouting?7:12,ageWidth);
 }
 function createCandidate(game:GameState,rng:Random):AcademyCandidate {
   const position=choose(rng,POSITIONS);
@@ -61,7 +61,7 @@ function createCandidate(game:GameState,rng:Random):AcademyCandidate {
   const scouting=hasFacility(game,'scouting');
   return {
     ...player,
-    potentialRange:potentialRangeFor(player.potential,potentialRangeWidth(player.age,scouting)),
+    potentialRange:potentialRangeFor(player.potential,potentialRangeWidth(player.age,scouting),rng),
     scouted:false,
   };
 }
@@ -100,7 +100,8 @@ export function scoutAcademyCandidate(game:GameState,id:number):number {
   const cost=academyScoutCost(game);
   if(game.cash<cost)throw new Error('Not enough cash to scout this candidate.');
   game.cash-=cost;candidate.scouted=true;
-  candidate.potentialRange=potentialRangeFor(candidate.potential,potentialRangeWidth(candidate.age,hasFacility(game,'scouting'),true));
+  candidate.potentialRange=narrowPotentialRange(candidate.potential,candidate.potentialRange,
+    potentialRangeWidth(candidate.age,hasFacility(game,'scouting'),true),gameRandom(game));
   game.ledger.push({season:game.season,round:game.round+1,description:`Scouted academy candidate: ${candidate.name}`,amount:-cost});
   return cost;
 }
@@ -248,7 +249,8 @@ export function rolloverAcademy(game:GameState,rng:Random=gameRandom(game)):void
       if(loan.source==='academy') {
         player.age++;
         const academyPlayer=player as AcademyPlayer;
-        academyPlayer.potentialRange=potentialRangeFor(player.potential,potentialRangeWidth(player.age,hasFacility(game,'scouting'),academyPlayer.scouted));
+        academyPlayer.potentialRange=narrowPotentialRange(player.potential,academyPlayer.potentialRange,
+          potentialRangeWidth(player.age,hasFacility(game,'scouting'),academyPlayer.scouted),rng);
         developedOnAcademyLoan.add(player.id);
       }
     }
@@ -257,7 +259,8 @@ export function rolloverAcademy(game:GameState,rng:Random=gameRandom(game)):void
     if(!player.onLoan&&!developedOnAcademyLoan.has(player.id)) {
       developPlayer(player,'academy',game.academy.level,rng,training);
       player.age++;
-      player.potentialRange=potentialRangeFor(player.potential,potentialRangeWidth(player.age,hasFacility(game,'scouting'),player.scouted));
+      player.potentialRange=narrowPotentialRange(player.potential,player.potentialRange,
+        potentialRangeWidth(player.age,hasFacility(game,'scouting'),player.scouted),rng);
     }
     delete player.keptThroughSeason;
   }

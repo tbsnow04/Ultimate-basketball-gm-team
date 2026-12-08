@@ -67,7 +67,7 @@ test('purchases and sales affect cash and persistent squads',()=>{
   assert.ok(game.clubs[1]!.squad.some(x=>x.id===p.id));assert.equal(game.clubs[1]!.squad.length,18);
 });
 test('academy candidates are never auto-signed and free replacements keep squads playable',()=>{
-  const game=createGame(45);game.progressIndex=10;game.academy.level=1;
+  const game=createGame(45);game.facilities=['academy'];game.academy.level=1;
   for(let n=0;n<14*10;n++) playRound(game);
   for(const club of game.clubs) {
     assert.equal(club.squad.length,18);

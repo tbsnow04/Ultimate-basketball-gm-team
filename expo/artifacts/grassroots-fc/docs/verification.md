@@ -4,7 +4,7 @@ These are actual outputs from the current local implementation, not hand-entered
 
 ## Current task verification
 
-The current implementation passed app typecheck, the full local suite (**100 tests, 0 failed**), the seeded diagnostics, and iOS/Android JavaScript export. The Academy screen was opened in a browser with a temporary saved career; all three loan offers rendered and no page errors occurred. The pushed `grassroots-expo` branch was then cloned fresh and checked with a frozen install, typecheck and full test run.
+The current implementation passed app typecheck, the full local suite (**108 tests, 0 failed**) and the seeded diagnostics. The Expo preview loaded the Club screen at 402×874; source-level UI tests cover the Ground facilities list.
 
 ## Commands and tests
 
@@ -15,7 +15,7 @@ pnpm --filter @workspace/grassroots-fc run debug:seasons -- --save
 pnpm --filter @workspace/grassroots-fc exec expo export --platform ios --platform android --output-dir ../../generated-artifacts/native-check
 ```
 
-All four local commands passed. `test-coverage.md` lists all 100 tests. The debug command does not mutate the live career; its seeded JSON snapshot is saved under ignored `generated-artifacts/verification/engine-checks.json`.
+Typecheck, full tests and the seeded debug command passed. `test-coverage.md` lists all 108 tests. The debug command does not mutate the live career; its seeded JSON snapshot is saved under ignored `generated-artifacts/verification/engine-checks.json`.
 
 ## Ten-season career output
 
@@ -28,16 +28,16 @@ Each season includes all three divisions: 56 games per division, 168 total, acro
 
 | Season | Division | Pos | Age | Cash | Income | Wages | Debt warning | Forced sale | Matches D2/D1/Premier | Top 3 AI clubs by final position (squad OVR) |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | --- | --- | --- | --- |
-| 1 | Division Two | 8 | 26.83 | 73965 | 301185 | 307720 | no | none | 56/56/56 | Ironbridge United [club-2] 63.78; Frostgate Athletic [club-1] 62.50; Redwood Town [club-3] 58.22 |
-| 2 | Division Two | 8 | 27.83 | 56069 | 289548 | 307944 | no | none | 56/56/56 | Cobalt Rovers [club-4] 63.50; Redwood Town [club-3] 61.17; Thistledown FC [club-7] 63.22 |
-| 3 | Division Two | 6 | 28.83 | 56515 | 292090 | 307944 | no | none | 56/56/56 | Brambleford United [club-8] 63.00; Ashford Dynamo [club-5] 63.22; Eastmere Town [club-9] 63.56 |
-| 4 | Division Two | 8 | 29.83 | 54184 | 298441 | 307272 | no | none | 56/56/56 | Thistledown FC [club-7] 63.06; Redwood Town [club-3] 64.00; Harbour Vale [club-15] 63.39 |
-| 5 | Division Two | 8 | 30.83 | 44433 | 289845 | 306096 | no | none | 56/56/56 | Blackwater Athletic [club-17] 63.44; Cobalt Rovers [club-4] 64.67; Marlowe City [club-6] 62.78 |
-| 6 | Division Two | 8 | 31.83 | 36491 | 289750 | 304192 | no | none | 56/56/56 | Ironbridge United [club-2] 62.83; Stonehaven FC [club-12] 64.67; Eastmere Town [club-9] 62.17 |
-| 7 | Division Two | 6 | 30.67 | 51430 | 294759 | 302120 | no | none | 56/56/56 | Blackwater Athletic [club-17] 63.72; Eastmere Town [club-9] 61.72; Cobalt Rovers [club-4] 64.17 |
-| 8 | Division Two | 8 | 28.56 | 51030 | 300996 | 301896 | no | none | 56/56/56 | Ashford Dynamo [club-5] 62.89; Cobalt Rovers [club-4] 63.28; Brambleford United [club-8] 64.39 |
-| 9 | Division Two | 8 | 27.61 | 40170 | 290480 | 301840 | no | none | 56/56/56 | Brambleford United [club-8] 63.33; Harbour Vale [club-15] 62.00; Marlowe City [club-6] 62.00 |
-| 10 | Division Two | 6 | 27.44 | 55570 | 293988 | 300888 | no | none | 56/56/56 | Ironbridge United [club-2] 62.67; Cobalt Rovers [club-4] 63.89; Crownfield United [club-18] 64.17 |
+| 1 | Division Two | 8 | 26.83 | 79965 | 301185 | 307720 | no | none | 56/56/56 | Ironbridge United [club-2] 63.78; Frostgate Athletic [club-1] 62.50; Redwood Town [club-3] 58.22 |
+| 2 | Division Two | 8 | 27.83 | 69307 | 290786 | 307944 | no | none | 56/56/56 | Cobalt Rovers [club-4] 63.50; Redwood Town [club-3] 61.17; Thistledown FC [club-7] 63.22 |
+| 3 | Division Two | 6 | 28.83 | 71377 | 293714 | 307944 | no | none | 56/56/56 | Brambleford United [club-8] 63.00; Ashford Dynamo [club-5] 63.22; Eastmere Town [club-9] 63.56 |
+| 4 | Division Two | 8 | 29.83 | 63555 | 298950 | 307272 | no | none | 56/56/56 | Thistledown FC [club-7] 63.06; Redwood Town [club-3] 64.00; Harbour Vale [club-15] 63.39 |
+| 5 | Division Two | 8 | 30.83 | 52715 | 288756 | 306096 | no | none | 56/56/56 | Blackwater Athletic [club-17] 63.44; Cobalt Rovers [club-4] 64.67; Marlowe City [club-6] 62.78 |
+| 6 | Division Two | 8 | 31.83 | 38433 | 289410 | 304192 | no | none | 56/56/56 | Ironbridge United [club-2] 62.83; Stonehaven FC [club-12] 64.67; Eastmere Town [club-9] 62.17 |
+| 7 | Division Two | 6 | 30.67 | 46025 | 293412 | 302120 | no | none | 56/56/56 | Blackwater Athletic [club-17] 63.72; Eastmere Town [club-9] 61.72; Cobalt Rovers [club-4] 64.17 |
+| 8 | Division Two | 8 | 28.56 | 49964 | 299335 | 301896 | no | none | 56/56/56 | Ashford Dynamo [club-5] 62.89; Cobalt Rovers [club-4] 63.28; Brambleford United [club-8] 64.39 |
+| 9 | Division Two | 8 | 27.61 | 39823 | 291199 | 301840 | no | none | 56/56/56 | Brambleford United [club-8] 63.33; Harbour Vale [club-15] 62.00; Marlowe City [club-6] 62.00 |
+| 10 | Division Two | 6 | 27.44 | 55448 | 294213 | 300888 | no | none | 56/56/56 | Ironbridge United [club-2] 62.67; Cobalt Rovers [club-4] 63.89; Crownfield United [club-18] 64.17 |
 
 AI identity and squad-rating trajectories (the first seven original clubs):
 
@@ -249,9 +249,9 @@ Across three fixed seeds and twenty seasons per seed, an unchanged club met its 
 
 | Division | Mid-table net (mean; min–max, with rewards) | Base net (mean; min–max) | Promoted first season (mean; all nonnegative) |
 | --- | --- | --- | --- |
-| Division Two | £13,387.06; £1,088–£24,012 | -£112.94; -£4,912–£3,012 | Division One: £47,642.22; base mean £16,642.22 |
-| Division One | £30,842.22; £24,126–£35,214 | -£157.78; -£6,874–£4,214 | Premier: £66,774.54; base mean £23,774.54 |
-| Premier Division | £42,774.54; £33,176–£49,024 | -£225.46; -£9,824–£6,024 | — |
+| Division Two | £13,386.78; £1,046–£24,026 | -£113.22; -£4,954–£3,026 | Division One: £47,641.66; base mean £16,641.66 |
+| Division One | £30,841.66; £24,070–£35,228 | -£158.34; -£6,930–£4,228 | Premier: £66,773.14; base mean £23,773.14 |
+| Premier Division | £42,773.14; £33,092–£49,038 | -£226.86; -£9,908–£6,038 | — |
 
 Mean main/side rewards are £7,500/£6,000 in Division Two, £22,000/£9,000 in Division One, and £31,000/£12,000 in the Premier Division. All three base mid-table samples stay within ±£10,000 of break-even; every promoted sample remains nonnegative after the rewards.
 
@@ -259,7 +259,7 @@ This current 10-season seed produced no debt warning or forced sale; objective r
 
 ## Youth Academy
 
-The first Academy step on the campus track creates Level 1. Upgrades cost £30,000, £60,000 and £100,000 for Levels 2–4. Level configuration is:
+The Youth Academy is a standalone £35,000 facility, available independently of stadium progress. Academy level upgrades still cost £30,000, £60,000 and £100,000 for Levels 2–4. Level configuration is:
 
 | Level | Spaces | Signings per intake | Candidates per intake |
 | ---: | ---: | ---: | ---: |
@@ -268,7 +268,22 @@ The first Academy step on the campus track creates Level 1. Upgrades cost £30,0
 | 3 | 12 | 5 | 8 |
 | 4 | 14 | 6 | 9 |
 
-Candidate OVR is 35–50 at age 15–16. Potential stays hidden inside a range that narrows with age, the Scouting facility and paid scouting. A 100-sample growth check for the same age-16 profile at Level 2 measured mean OVR gains of **1.08** for Low-time loans, **2.17** for Academy training and **5.16** for High-time loans. A Level-4 Academy averaged **2.60**, and adding one training facility at Level 2 averaged **2.64**.
+Candidate OVR is 35–50 at age 15–16. Potential stays hidden inside a range with a randomized midpoint; Scouting, paid scouting and age narrow the stored range without widening it or excluding true potential. Across 5,000 generated Level-4 candidates, the observed mean of true potential minus range midpoint was **0.021** with standard deviation **7.256**; all 5,000 contained true potential, and all 5,000 scouting and aging ranges stayed inside their previous range and contained true potential. A 100-sample growth check for the same age-16 profile at Level 2 measured mean OVR gains of **1.08** for Low-time loans, **2.17** for Academy training and **5.16** for High-time loans. A Level-4 Academy averaged **2.60**, and adding one training facility at Level 2 averaged **2.64**.
+
+Actual range validation output:
+
+```json
+{
+  "seed": 20261240,
+  "samples": 5000,
+  "selection": "real generated Level-4 candidates, ages 15–16",
+  "truePotentialContained": 5000,
+  "meanTrueMinusMidpoint": 0.021,
+  "standardDeviation": 7.256,
+  "scoutingNarrowingContained": 5000,
+  "ageNarrowingContained": 5000
+}
+```
 
 The Level-2, ten-season cohort check uses three seeds. Candidates are chosen by their visible upper potential estimate, then current OVR; space limits the 30 total signings to 10. At age 19, prospects are projected as promoted and receive first-team growth through age 21. This is a cohort projection: first-team roster space is not simulated.
 
@@ -276,6 +291,99 @@ The Level-2, ten-season cohort check uses three seeds. Candidates are chosen by 
 | ---: | ---: | ---: | ---: | ---: | ---: |
 | 20261230 | 61.64 | 10 | 10 | 6 | 0 |
 | 20261231 | 61.81 | 10 | 10 | 2 | 0 |
-| 20261232 | 61.47 | 10 | 10 | 1 | 0 |
+| 20261232 | 61.47 | 10 | 10 | 2 | 0 |
 
-Across the three seeds, **9 of 30** reached the division-average first-team OVR by age 21 (**3 per ten-season run**); **0 of 30** reached 70 by that age. Seed-to-seed results ranged from 1 to 6 reaching the division average.
+Across the three seeds, **5 of 30** reached the division-average first-team OVR by age 21; **0 of 30** reached 70 by that age. The cohort is selected from randomized displayed potential ranges, so the count changed from the previous centered-range estimate.
+
+## Stadium track and independent facilities
+
+The 17 stadium milestones stay in their original order. The seven original facilities now have separate one-time purchases at their unchanged prices: Training Pitch £20,000; Medical & Sports Science £30,000; Youth Academy £35,000; Scouting & Video Analysis £26,000; Club Store £25,000; Club Offices £28,000; Indoor Training Facility £60,000. All are available in any order, and both facility and stadium construction are blocked while cash is negative.
+
+Actual repriced stadium cost table (total **£11,250,000**):
+
+| Step | Milestone | Cost |
+| ---: | --- | ---: |
+| 1 | Original Ground | £0 |
+| 2 | Grass Banking | £100,000 |
+| 3 | Terracing | £150,000 |
+| 4 | Covered Stand | £200,000 |
+| 5 | Full Roof | £250,000 |
+| 6 | Modern Bowl | £300,000 |
+| 7 | Big Screen | £350,000 |
+| 8 | Premium Pitch | £400,000 |
+| 9 | Team Dugouts | £450,000 |
+| 10 | Second Tier | £500,000 |
+| 11 | Grand Entrance | £550,000 |
+| 12 | Perimeter Upgrade | £850,000 |
+| 13 | Pitch Advertising | £1,000,000 |
+| 14 | Executive Boxes | £1,200,000 |
+| 15 | Club Monument | £1,400,000 |
+| 16 | Third Tier | £1,650,000 |
+| 17 | Women's Stadium | £1,900,000 |
+
+The 20-season budget scenario buys Club Store and Club Offices when affordable, then invests available positive cash in consecutive stadium steps. It assumes 2nd place in lower divisions and 4th in the Premier Division to model a well-run club that earns promotion when possible. **These finish positions are scenario inputs, not match-result predictions:** all fixtures and matchday cashflows are simulated, then the final table is set to the stated position before rewards and promotion. The table shows the reached stadium step after purchases each season.
+
+| Seed | Season | Division | Assumed position | Reached step | Upgrade(s) | Cash after purchases | Cash after season |
+| ---: | ---: | --- | ---: | --- | --- | ---: | ---: |
+| 20261241 | 1 | Division Two | 2 | Original Ground | — | £27,000 | £155,789 |
+| 20261241 | 2 | Division One | 2 | Grass Banking | Grass Banking | £55,789 | £637,048 |
+| 20261241 | 3 | Premier Division | 4 | Full Roof | Terracing, Covered Stand, Full Roof | £37,048 | £846,619 |
+| 20261241 | 4 | Premier Division | 4 | Big Screen | Modern Bowl, Big Screen | £196,619 | £1,041,459 |
+| 20261241 | 5 | Premier Division | 4 | Team Dugouts | Premium Pitch, Team Dugouts | £191,459 | £1,049,743 |
+| 20261241 | 6 | Premier Division | 4 | Second Tier | Second Tier | £549,743 | £1,380,850 |
+| 20261241 | 7 | Premier Division | 4 | Grand Entrance | Grand Entrance | £830,850 | £1,619,782 |
+| 20261241 | 8 | Premier Division | 4 | Perimeter Upgrade | Perimeter Upgrade | £769,782 | £1,561,214 |
+| 20261241 | 9 | Premier Division | 4 | Pitch Advertising | Pitch Advertising | £561,214 | £1,396,007 |
+| 20261241 | 10 | Premier Division | 4 | Executive Boxes | Executive Boxes | £196,007 | £1,011,428 |
+| 20261241 | 11 | Premier Division | 4 | Executive Boxes | — | £1,011,428 | £1,789,120 |
+| 20261241 | 12 | Premier Division | 4 | Club Monument | Club Monument | £389,120 | £1,146,260 |
+| 20261241 | 13 | Premier Division | 4 | Club Monument | — | £1,146,260 | £1,908,066 |
+| 20261241 | 14 | Premier Division | 4 | Third Tier | Third Tier | £258,066 | £1,079,479 |
+| 20261241 | 15 | Premier Division | 4 | Third Tier | — | £1,079,479 | £1,868,776 |
+| 20261241 | 16 | Premier Division | 4 | Third Tier | — | £1,868,776 | £2,619,880 |
+| 20261241 | 17 | Premier Division | 4 | Women's Stadium | Women's Stadium | £719,880 | £1,529,383 |
+| 20261241 | 18 | Premier Division | 4 | Women's Stadium | — | £1,529,383 | £2,325,878 |
+| 20261241 | 19 | Premier Division | 4 | Women's Stadium | — | £2,325,878 | £3,166,386 |
+| 20261241 | 20 | Premier Division | 4 | Women's Stadium | — | £3,166,386 | £4,078,533 |
+| 20261242 | 1 | Division Two | 2 | Original Ground | — | £27,000 | £148,432 |
+| 20261242 | 2 | Division One | 2 | Grass Banking | Grass Banking | £48,432 | £642,629 |
+| 20261242 | 3 | Premier Division | 4 | Full Roof | Terracing, Covered Stand, Full Roof | £42,629 | £981,432 |
+| 20261242 | 4 | Premier Division | 4 | Big Screen | Modern Bowl, Big Screen | £331,432 | £1,345,126 |
+| 20261242 | 5 | Premier Division | 4 | Team Dugouts | Premium Pitch, Team Dugouts | £495,126 | £1,402,648 |
+| 20261242 | 6 | Premier Division | 4 | Grand Entrance | Second Tier, Grand Entrance | £352,648 | £1,197,038 |
+| 20261242 | 7 | Premier Division | 4 | Perimeter Upgrade | Perimeter Upgrade | £347,038 | £1,205,809 |
+| 20261242 | 8 | Premier Division | 4 | Pitch Advertising | Pitch Advertising | £205,809 | £1,037,795 |
+| 20261242 | 9 | Premier Division | 4 | Pitch Advertising | — | £1,037,795 | £1,858,179 |
+| 20261242 | 10 | Premier Division | 4 | Executive Boxes | Executive Boxes | £658,179 | £1,472,285 |
+| 20261242 | 11 | Premier Division | 4 | Club Monument | Club Monument | £72,285 | £899,368 |
+| 20261242 | 12 | Premier Division | 4 | Club Monument | — | £899,368 | £1,774,045 |
+| 20261242 | 13 | Premier Division | 4 | Third Tier | Third Tier | £124,045 | £994,818 |
+| 20261242 | 14 | Premier Division | 4 | Third Tier | — | £994,818 | £1,855,833 |
+| 20261242 | 15 | Premier Division | 4 | Third Tier | — | £1,855,833 | £2,655,584 |
+| 20261242 | 16 | Premier Division | 4 | Women's Stadium | Women's Stadium | £755,584 | £1,553,836 |
+| 20261242 | 17 | Premier Division | 4 | Women's Stadium | — | £1,553,836 | £2,384,844 |
+| 20261242 | 18 | Premier Division | 4 | Women's Stadium | — | £2,384,844 | £3,224,431 |
+| 20261242 | 19 | Premier Division | 4 | Women's Stadium | — | £3,224,431 | £4,005,485 |
+| 20261242 | 20 | Premier Division | 4 | Women's Stadium | — | £4,005,485 | £4,740,282 |
+| 20261243 | 1 | Division Two | 2 | Original Ground | — | £27,000 | £158,020 |
+| 20261243 | 2 | Division One | 2 | Grass Banking | Grass Banking | £58,020 | £645,131 |
+| 20261243 | 3 | Premier Division | 4 | Full Roof | Terracing, Covered Stand, Full Roof | £45,131 | £900,010 |
+| 20261243 | 4 | Premier Division | 4 | Big Screen | Modern Bowl, Big Screen | £250,010 | £1,236,440 |
+| 20261243 | 5 | Premier Division | 4 | Team Dugouts | Premium Pitch, Team Dugouts | £386,440 | £1,274,079 |
+| 20261243 | 6 | Premier Division | 4 | Grand Entrance | Second Tier, Grand Entrance | £224,079 | £1,024,331 |
+| 20261243 | 7 | Premier Division | 4 | Perimeter Upgrade | Perimeter Upgrade | £174,331 | £998,975 |
+| 20261243 | 8 | Premier Division | 4 | Perimeter Upgrade | — | £998,975 | £1,757,608 |
+| 20261243 | 9 | Premier Division | 4 | Pitch Advertising | Pitch Advertising | £757,608 | £1,475,318 |
+| 20261243 | 10 | Premier Division | 4 | Executive Boxes | Executive Boxes | £275,318 | £940,724 |
+| 20261243 | 11 | Premier Division | 4 | Executive Boxes | — | £940,724 | £1,592,689 |
+| 20261243 | 12 | Premier Division | 4 | Club Monument | Club Monument | £192,689 | £924,254 |
+| 20261243 | 13 | Premier Division | 4 | Club Monument | — | £924,254 | £1,655,730 |
+| 20261243 | 14 | Premier Division | 4 | Third Tier | Third Tier | £5,730 | £736,927 |
+| 20261243 | 15 | Premier Division | 4 | Third Tier | — | £736,927 | £1,454,357 |
+| 20261243 | 16 | Premier Division | 4 | Third Tier | — | £1,454,357 | £2,164,629 |
+| 20261243 | 17 | Premier Division | 4 | Women's Stadium | Women's Stadium | £264,629 | £1,142,817 |
+| 20261243 | 18 | Premier Division | 4 | Women's Stadium | — | £1,142,817 | £2,138,592 |
+| 20261243 | 19 | Premier Division | 4 | Women's Stadium | — | £2,138,592 | £3,148,821 |
+| 20261243 | 20 | Premier Division | 4 | Women's Stadium | — | £3,148,821 | £4,161,631 |
+
+Grand Entrance was reached in seasons **7, 6 and 6**; Women's Stadium was reached in seasons **17, 16 and 17** across the three seeds.

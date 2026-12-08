@@ -71,7 +71,7 @@ test('midseason v2 save migration preserves career data and catches up only adde
     summaries:[],
   };
   const raw=JSON.stringify(legacy),upgraded=parseSave(raw);
-  assert.equal(upgraded.version,3);assert.equal(upgraded.clubs.length,24);
+  assert.equal(upgraded.version,4);assert.equal(upgraded.clubs.length,24);
   assert.equal(upgraded.cash,legacy.cash);assert.equal(upgraded.round,4);assert.equal(upgraded.rng,legacy.rng);
   assert.deepEqual(upgraded.clubs.slice(0,8).map(({division,style,...c})=>({
     ...c,tempo:style==='Possession'?'Balanced':style==='Counter-attack'?'Attacking':'Defensive',

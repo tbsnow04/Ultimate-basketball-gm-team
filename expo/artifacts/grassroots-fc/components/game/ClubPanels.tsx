@@ -7,7 +7,10 @@ import { matchdayBudget, projectedSeasonEndBalance } from '@/game/finances';
 import { academyWages } from '@/game/academy';
 import { averageAge } from '@/game/players';
 import { startingXI, teamStrength } from '@/game/lineup';
-import { advanceProgression, accessCapacity, desiredAttendance, PROGRESSION, progressionCost, stadiumCapacity } from '@/game/progression';
+import {
+  advanceProgression, accessCapacity, buildFacility, desiredAttendance, FACILITIES,
+  PROGRESSION, progressionCost, stadiumCapacity,
+} from '@/game/progression';
 import { currentClubPosition } from '@/game/objectives';
 import { academyAgeLimitPlayers } from '@/game/academy';
 import { Button, Line, money, Note, Panel, s } from './UI';
@@ -128,26 +131,41 @@ export function FinancesPanel() {
 }
 export function GroundPanel() {
   const {game,act}=useGame();if(!game) return null;
-  const entry=PROGRESSION[game.progressIndex]!,next=PROGRESSION[game.progressIndex+1];
+  const entry=PROGRESSION[game.progressIndex]??PROGRESSION.at(-1)!,next=PROGRESSION[game.progressIndex+1];
   return <>
     <Panel title="Snowfield Park">
       <View accessibilityLabel="Grey stadium placeholder" style={styles.placeholder}><Text style={s.note}>Stadium placeholder</Text></View>
-      <Line label="Current development" value={entry.label}/>
+      <Line label="Current stadium step" value={`${game.progressIndex+1}/17 · ${entry.label}`}/>
       <Line label="Ground capacity / access" value={`${stadiumCapacity(game).toLocaleString()} / ${accessCapacity(game).toLocaleString()}`}/>
       <Line label="Attendance demand" value={desiredAttendance(ownClub(game).fanInterest).toLocaleString()}/>
-      <Note>One fixed development path. Facilities unlock their effects permanently.</Note>
+      <Note>Stadium construction follows a fixed 17-step path. Facilities are separate purchases and can be built in any order.</Note>
     </Panel>
     {next&&<Panel title={`Next: ${next.label}`}>
       <Text style={s.text}>{next.effect}</Text>
       <Line label="Cost" value={money(progressionCost(game.progressIndex+1))}/>
-      <Button title="Build next development" disabled={game.cash<0||game.cash<progressionCost(game.progressIndex+1)} onPress={()=>act(advanceProgression)} id="upgrade-ground"/>
+      <Button title="Build next stadium step" disabled={game.cash<0||game.cash<progressionCost(game.progressIndex+1)} onPress={()=>act(advanceProgression)} id="upgrade-ground"/>
       {game.cash<0&&<Note>The board has frozen development spending until the balance is positive.</Note>}
     </Panel>}
-    <Panel title="Development path">
+    <Panel title="17-step stadium path">
       {PROGRESSION.map((p,i)=><View style={s.separator} key={p.id}>
         <Text style={s.text}>{i<=game.progressIndex?'Built':i===game.progressIndex+1?'Next':'Locked'} · {p.label}</Text>
-        <Note>{p.effect}</Note>
+        <Note>{p.effect}{i>0?` Cost: ${money(progressionCost(i))}.`:''}</Note>
       </View>)}
+    </Panel>
+    <Panel title="Facilities">
+      <Note>Buy facilities independently of stadium construction. Each can be built once and remains owned.</Note>
+      {FACILITIES.map(facility=>{
+        const built=game.facilities.includes(facility.id),cost=facility.cost??0;
+        return <View style={s.separator} key={facility.id}>
+          <Text style={[s.text,{fontWeight:'700'}]}>{facility.label}</Text>
+          <Note>{facility.effect}</Note>
+          <Line label="Status / cost" value={built?'Built':money(cost)}/>
+          {!built&&<Button title={`Build ${facility.label}`} id={`facility-build-${facility.id}`}
+            disabled={game.cash<0||game.cash<cost}
+            onPress={()=>act(nextGame=>{buildFacility(nextGame,facility.id);})}/>}
+        </View>;
+      })}
+      {game.cash<0&&<Note>The board has frozen facility spending until the balance is positive.</Note>}
     </Panel>
   </>;
 }

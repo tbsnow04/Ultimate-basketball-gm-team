@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createGame, ownClub } from '../game/game';
 import { assignSeasonObjectives, recordYoungSigning, settleSeasonObjectives, sideObjectiveKinds, typicalSeasonIncome, updateSeasonObjectiveAfterRound } from '../game/objectives';
-import { PROGRESSION } from '../game/progression';
+import { FACILITIES, PROGRESSION } from '../game/progression';
 import { parseSave } from '../game/save';
 import type { MatchResult, SeasonObjective } from '../game/types';
 
@@ -51,12 +51,12 @@ test('side objective choices exclude unavailable academy and stadium goals',()=>
   const largerGround=createGame(61103);
   largerGround.progressIndex=PROGRESSION.findIndex(item=>item.id==='stadium2');
   assert.ok(!sideObjectiveKinds(largerGround).includes('stadium_occupancy'));
-  const academyIndex=PROGRESSION.findIndex(item=>item.id==='academy');
-  game.progressIndex=academyIndex;
+  const academyIndex=FACILITIES.findIndex(item=>item.id==='academy');
+  game.facilities=['academy'];
   assert.ok(sideObjectiveKinds(game).includes('academy_appearances'));
   for(let seed=1;seed<=50;seed++) {
     const candidate=createGame(seed);
-    candidate.progressIndex=academyIndex;
+    candidate.facilities=['academy'];
     const choices=sideObjectiveKinds(candidate);
     assert.ok(choices.some(kind=>kind===assignSeasonObjectives(candidate).side.kind));
   }

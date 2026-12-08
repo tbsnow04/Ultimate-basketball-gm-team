@@ -13,9 +13,9 @@ Statuses describe the current rebuild, including the three-division changes.
 | Transfers: buy/sell/offers | kept | Buy, transfer-list, withdraw, delayed offers and acceptance remain, with affordability and positional-cover checks. Quick sale also pays 60% of value immediately and moves any eligible player to an AI club. |
 | Finances | kept | Tickets, sponsorship, wages, transfer/building transactions and ledger remain; prizes scale by division, promotion adds a bonus, debt blocks spending and the screen projects season-end cash. |
 | Three divisions with promotion/relegation | kept | Expanded beyond the original: 24 real clubs, three simultaneously simulated divisions, complete schedules and simultaneous top-two/bottom-two exchanges. The original only simulated the active division and re-randomised the same seven rivals. |
-| 24-step stadium/campus track | kept | All 24 checkpoint IDs, order, sequential purchases and facility unlocks remain. One grey box replaces stadium art as requested. |
+| 24-step stadium/campus track | simplified | The same 17 stadium milestones remain in order with repriced costs; the seven original facilities are separate one-time purchases available in any order. One grey box replaces stadium art as requested. |
 | Academy + graduation | kept | Academy unlock, annual intake of up to three players aged 16–19 and squad-size limit remain. Youth attributes and overall now agree; hidden potential and annual development work. |
-| Save/load | simplified | Device-local save/continue remains with AsyncStorage, schema checks and recovery copy. Existing Expo v2 saves migrate to the 24-club world. Importing old Capacitor/localStorage prototype saves and their historical stadium-format migrations is not implemented. |
+| Save/load | simplified | Device-local save/continue remains with AsyncStorage, schema checks and recovery copy. Existing Expo v2 saves migrate to the 24-club world; Expo v3 saves preserve stadium progress and facilities when moved to the separate tracks. Importing old Capacitor/localStorage prototype saves is not implemented. |
 
 ## Exact original evidence
 

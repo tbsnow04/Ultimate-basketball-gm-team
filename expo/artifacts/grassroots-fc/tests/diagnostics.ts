@@ -2,8 +2,13 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { runDebug, runMismatch } from '../game/debug';
 import { DIVISIONS } from '../game/league';
-import { runTacticsMatrix, runStadium, runDivisionHealth, runFinanceCheck, runObjectiveCalibration, runAcademyDevelopment } from '../game/benchmarks';
+import {
+  runTacticsMatrix, runStadium, runDivisionHealth, runFinanceCheck, runObjectiveCalibration,
+  runAcademyDevelopment, runPotentialRangeValidation, runWellRunClubTimeline,
+} from '../game/benchmarks';
 const report=runDebug(10,20261202),mismatch=runMismatch(5000,500015);
+const potentialRange=runPotentialRangeValidation(5000,20261240);
+const stadiumTimeline=runWellRunClubTimeline([20261241,20261242,20261243],20);
 console.info('THREE_DIVISION_CAREER');
 console.info(`seed=${report.seed} seasons=${report.seasons} clubs=24 divisions=3 matches=${report.games} goals=${report.goals}`);
 console.info(`goals_per_match=${report.goalsPerMatch.toFixed(6)} home=${report.homeWinPct.toFixed(4)}% draw=${report.drawPct.toFixed(4)}% away=${report.awayWinPct.toFixed(4)}%`);
@@ -20,6 +25,23 @@ for(let i=1;i<=7;i++) {
 }
 console.info('MISMATCH_5000');
 console.info(JSON.stringify(mismatch,null,2));
+console.info('POTENTIAL_RANGE_VALIDATION_5000_REAL_CANDIDATES');
+console.info(JSON.stringify(potentialRange,null,2));
+console.info(`STADIUM_COSTS_17_STEPS total=${stadiumTimeline.stadiumCosts.reduce((sum,item)=>sum+item.cost,0)}`);
+console.info('Step | Stadium milestone | Cost');
+for(const row of stadiumTimeline.stadiumCosts)console.info(`${row.index+1} | ${row.label} | £${row.cost.toLocaleString('en-GB')}`);
+console.info('WELL_RUN_CLUB_STADIUM_TIMELINE_3_SEEDS_20_SEASONS');
+console.info(stadiumTimeline.strategy);
+console.info('Seed | Season | Division | Assumed position | Stadium step | Upgrade(s) | Cash after purchases | Cash after season');
+for(const seed of stadiumTimeline.rows) {
+  console.info(`SEED ${seed.seed} | facilities=${seed.facilities.join(', ')}`);
+  for(const row of seed.seasons)console.info([
+    seed.seed,row.season,row.division,row.position,row.stadiumStep,
+    row.upgrades.join(', ')||'none',`£${row.cashAfterInvestment.toLocaleString('en-GB')}`,
+    `£${row.cashAfterSeason.toLocaleString('en-GB')}`,
+  ].join(' | '));
+  console.info(`MILESTONES | ${seed.seed} | Grand Entrance season ${seed.grandEntranceSeason} | Women's Stadium season ${seed.womensStadiumSeason}`);
+}
 const tactics=runTacticsMatrix(4000),stadium=runStadium(),health=runDivisionHealth(),finance=runFinanceCheck();
 console.info(`TACTIC_MATRIX seed=${tactics.seed} games=${tactics.gamesPerCombination} per combination (2,000 home + 2,000 away)`);
 console.info(`Opponent: ${tactics.opponent}`);
@@ -51,5 +73,7 @@ console.info(JSON.stringify(academyDevelopment,null,2));
 if(process.argv.includes('--save')) {
   const dir=resolve('../../generated-artifacts/verification');mkdirSync(dir,{recursive:true});
   writeFileSync(resolve(dir,'ten-seasons-and-mismatch.json'),JSON.stringify({report,mismatch},null,2));
-  writeFileSync(resolve(dir,'engine-checks.json'),JSON.stringify({report,mismatch,tactics,stadium,health,finance,objectiveCalibration,academyDevelopment},null,2));
+  writeFileSync(resolve(dir,'engine-checks.json'),JSON.stringify({
+    report,mismatch,potentialRange,stadiumTimeline,tactics,stadium,health,finance,objectiveCalibration,academyDevelopment,
+  },null,2));
 }

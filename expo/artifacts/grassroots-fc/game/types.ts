@@ -123,8 +123,8 @@ export interface MatchTotals { goals: number; games: number; homeWins: number; d
 export interface SeasonTotals extends MatchTotals { operatingNet: number; totalIncome: number; totalWages: number }
 export interface DivisionState { division: number; table: TableRow[]; schedule: Fixture[][]; totals: MatchTotals }
 export interface GameState {
-  version: 3; rng: number; nextId: number; ownClubId: string; clubs: Club[];
-  season: number; round: number; division: number; cash: number; progressIndex: number;
+  version: 4; rng: number; nextId: number; ownClubId: string; clubs: Club[];
+  season: number; round: number; division: number; cash: number; progressIndex: number; facilities:string[];
   leagues: DivisionState[]; market: MarketPlayer[]; listings: Listing[];
   ledger: LedgerEntry[]; lastMatch: MatchResult | null; lastRound: MatchResult[];
   pendingRound?:PendingRoundState;
@@ -135,7 +135,7 @@ export interface GameState {
   aiTransfers?:{season:number;clubId:string;playerId:number;replacedId?:number;reason:'vacancy'|'signing'}[];
   debtWarning?:boolean;
 }
-export type LegacyGameState = Omit<GameState,'version'|'leagues'|'clubs'|'totals'|'summaries'|'objectives'|'academy'> & {
+export type LegacyGameState = Omit<GameState,'version'|'facilities'|'leagues'|'clubs'|'totals'|'summaries'|'objectives'|'academy'> & {
   version: 2; clubs: (Omit<Club,'division'|'style'> & {tempo:LegacyTempo})[];
   table: TableRow[]; schedule: Fixture[][];
   totals: Omit<SeasonTotals,'totalIncome'|'totalWages'>;

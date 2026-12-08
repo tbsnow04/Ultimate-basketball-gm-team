@@ -1,11 +1,11 @@
 import type { Club, GameState, HalfTimeChoices, LegacyGameState, MatchResult, PreMatchChoices, Random, SeasonTotals } from './types';
 import { gameRandom, seededRandom, clamp, choose, integer } from './random';
-import { agePlayer, averageAge, createPlayer, POSITIONS, SQUAD_COUNTS } from './players';
+import { agePlayer, averageAge, createPlayer, potentialRangeWidth, POSITIONS, SQUAD_COUNTS } from './players';
 import { autoLineup, available, FORMATIONS } from './lineup';
 import { applyTableResult, countMatch, divisionState, emptyMatchTotals, sortedTable, prizeMoney, promotionBonus } from './league';
 import { applyHalftimeSubstitutions, simulateFirstHalf, simulateMatch, simulateSecondHalf } from './sim';
 import { applyFinances, STARTING_CASH } from './finances';
-import { desiredAttendance, hasFacility, stadiumCapacity, stadiumTier, stadiumHomeBonus } from './progression';
+import { desiredAttendance, hasFacility, migrateLegacyDevelopment, stadiumCapacity, stadiumTier, stadiumHomeBonus } from './progression';
 import { refreshMarket, tickOffers, transferPlayerToAi } from './transfers';
 import { CLUB_NAMES, clubSnapshot, freshLeagues, generateClub, recruitAiClub } from './world';
 import { playerValue } from './players';
@@ -19,8 +19,8 @@ export const emptyTotals=():SeasonTotals=>({...emptyMatchTotals(),operatingNet:0
 export const ownClub=(game:GameState) => game.clubs.find(c=>c.id===game.ownClubId)!;
 export function createGame(seed=20261202):GameState {
   const game:GameState={
-  version:3,rng:seed>>>0||1,nextId:1,ownClubId:'club-0',clubs:[],season:1,round:0,division:0,cash:STARTING_CASH,
-    progressIndex:0,leagues:[],market:[],listings:[],ledger:[],lastMatch:null,lastRound:[],summaries:[],totals:emptyTotals(),
+  version:4,rng:seed>>>0||1,nextId:1,ownClubId:'club-0',clubs:[],season:1,round:0,division:0,cash:STARTING_CASH,
+    progressIndex:0,facilities:[],leagues:[],market:[],listings:[],ledger:[],lastMatch:null,lastRound:[],summaries:[],totals:emptyTotals(),
     debtWarning:false,academy:createAcademyState(),
     objectives:{
       season:1,
@@ -175,7 +175,7 @@ export function finishHalfTimeRound(game:GameState,choices:HalfTimeChoices={}):v
   game.round++;
   if(game.round===14)rolloverSeason(game);
 }
-export function playRound(game:GameState):void {
+export function playRound(game:GameState,deferRollover=false):void {
   if(game.pendingRound)throw new Error('Finish the current half-time decision before playing another round.');
   if(game.round===0) {
     assertAcademyAgeLimitResolved(game);
@@ -204,7 +204,7 @@ export function playRound(game:GameState):void {
   if(game.cash<0) game.debtWarning=true;
   refreshMarket(game,rng); tickOffers(game,rng);
   game.round++;
-  if(game.round===14) rolloverSeason(game);
+  if(game.round===14&&!deferRollover) rolloverSeason(game);
 }
 export function rolloverSeason(game:GameState):void {
   if(game.round!==14||game.leagues.some(l=>l.table.some(t=>t.p!==14))) throw new Error('Finish all 14 rounds in all three divisions before season rollover.');
@@ -233,7 +233,12 @@ export function rolloverSeason(game:GameState):void {
   rolloverAcademy(game,rng);
   for(const club of game.clubs) {
     const training=club.id===game.ownClubId?Number(hasFacility(game,'trainingPitch'))+Number(hasFacility(game,'indoorTraining')):0;
-    const retirees=club.squad.filter(p=>agePlayer(p,rng,training,loanedFirstTeamIds.has(p.id)?'none':'normal'));
+    const potentialWidth=club.id===game.ownClubId
+      ?(player:typeof club.squad[number])=>potentialRangeWidth(player.age+1,hasFacility(game,'scouting'))
+      :undefined;
+    const retirees=club.squad.filter(p=>agePlayer(
+      p,rng,training,loanedFirstTeamIds.has(p.id)?'none':'normal',potentialWidth?.(p),
+    ));
     retired+=retirees.length;
     club.squad=club.squad.filter(p=>!retirees.includes(p));
     if(club.id!==game.ownClubId) {
@@ -298,13 +303,15 @@ export function rolloverSeason(game:GameState):void {
  */
 export function migrateLegacyGame(old:LegacyGameState):GameState {
   const {table,schedule,...rest}=old;
+  const development=migrateLegacyDevelopment(old.progressIndex);
   const finance=(season:number)=>{
     const ledger=old.ledger.filter(e=>e.season===season);
     const totalWages=-ledger.filter(e=>e.description==='Matchday wages').reduce((s,e)=>s+e.amount,0);
     const totalIncome=ledger.filter(e=>['Home ticket receipts','Away allocation','Sponsorship & commercial','Club Store'].includes(e.description)).reduce((s,e)=>s+e.amount,0);
     return {totalIncome,totalWages};
   };
-  const game:GameState={...rest,version:3,clubs:[],leagues:[],academy:createAcademyState(),
+  const game:GameState={...rest,...development,version:4,clubs:[],leagues:[],
+    academy:createAcademyState(development.facilities.includes('academy')?1:0),
     totals:{...old.totals,...finance(old.season)},
     objectives:{
       season:old.season,
@@ -314,7 +321,6 @@ export function migrateLegacyGame(old:LegacyGameState):GameState {
     summaries:old.summaries.map(s=>({...s,...finance(s.season),topAiClubs:[],aiClubs:[],divisionStats:[{division:s.division,games:s.games,goals:s.goals}],
       prizeMoney:0,promotionBonus:0,debtWarning:false,forcedSale:null,forcedSaleAmount:0})),
   };
-  game.academy=createAcademyState(hasFacility(game,'academy')?1:0);
   const styleFromTempo={Defensive:'High press',Balanced:'Possession',Attacking:'Counter-attack'} as const;
   game.clubs=old.clubs.map(club=>{
     const {tempo,...rest}=club;

@@ -18,11 +18,27 @@ export function overallRating(p: Attributes & {position: Position}): number {
   };
   return Math.round(ATTRIBUTES.reduce((sum, key) => sum + p[key] * (weights[p.position][key] ?? 0), 0));
 }
-export function potentialRangeFor(potential:number,halfWidth:number):PotentialRange {
-  return {
-    min:Math.max(1,Math.floor(potential-halfWidth)),
-    max:Math.min(99,Math.ceil(potential+halfWidth)),
-  };
+export function potentialRangeWidth(age:number,scouting:boolean,paidScout=false):number {
+  const ageWidth=age>=18?3:age===17?8:12;
+  return paidScout?Math.min(3,ageWidth):Math.min(scouting?7:12,ageWidth);
+}
+export function potentialRangeFor(potential:number,halfWidth:number,rng:Random):PotentialRange {
+  const radius=Math.max(0,Math.min(Math.floor(halfWidth),Math.floor(potential)-1,99-Math.ceil(potential)));
+  const center=Math.floor(potential)+integer(rng,-radius,radius);
+  return {min:center-radius,max:center+radius};
+}
+export function narrowPotentialRange(
+  potential:number,previous:PotentialRange,halfWidth:number,rng:Random,
+):PotentialRange {
+  if(potential<previous.min||potential>previous.max)throw new Error('Potential must remain inside its stored range.');
+  const previousSpan=previous.max-previous.min;
+  const targetSpan=Math.max(0,Math.floor(halfWidth)*2);
+  if(previousSpan<=targetSpan)return {...previous};
+  const radius=Math.floor(targetSpan/2);
+  const centerMin=Math.max(Math.floor(potential)-radius,previous.min+radius);
+  const centerMax=Math.min(Math.floor(potential)+radius,previous.max-radius);
+  const center=integer(rng,centerMin,centerMax);
+  return {min:center-radius,max:center+radius};
 }
 export function createPlayer(rng: Random, id: number, position: Position, youth = false): Player {
   const base = integer(rng, 45, 65);
@@ -44,9 +60,14 @@ export function retirementProbability(age: number): number {
   return age < 35 ? 0 : clamp(.12 + (age - 35) * .12, 0, 1);
 }
 /** One annual step. Attributes and derived overall always change together. */
-export function agePlayer(player: Player, rng: Random, training = 0, development:'normal'|'none'='normal'): boolean {
+export function agePlayer(
+  player: Player,rng:Random,training=0,development:'normal'|'none'='normal',potentialHalfWidth?:number,
+): boolean {
   player.age++;
   if (rng() < retirementProbability(player.age)) return true;
+  if(player.potentialRange&&potentialHalfWidth!==undefined) {
+    player.potentialRange=narrowPotentialRange(player.potential,player.potentialRange,potentialHalfWidth,rng);
+  }
   const gap = Math.max(0, player.potential - player.overall);
   let delta = 0;
   if(development==='normal') {

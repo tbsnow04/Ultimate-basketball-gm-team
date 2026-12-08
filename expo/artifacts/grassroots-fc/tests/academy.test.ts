@@ -7,7 +7,7 @@ import {
   promoteAcademyPlayer, recordLoanRound, releaseAcademyPlayer, releaseAllAcademyCandidates,
   potentialRangeWidth, rolloverAcademy, scoutAcademyCandidate, signAcademyCandidate, upgradeAcademy,
 } from '../game/academy';
-import { advanceProgression } from '../game/progression';
+import { buildFacility } from '../game/progression';
 import { createPlayer } from '../game/players';
 import { seededRandom } from '../game/random';
 import { matchdayBudget } from '../game/finances';
@@ -19,8 +19,8 @@ import { MAX_SQUAD_SIZE } from '../game/constants';
 
 function buildAcademy(seed=1) {
   const game=createGame(seed);
-  game.progressIndex=9;game.cash=100000;
-  advanceProgression(game);
+  game.cash=100000;
+  buildFacility(game,'academy');
   return game;
 }
 function samplePlayer(seed:number) {
@@ -90,9 +90,16 @@ test('paid scouting narrows one candidate to ±3 and charges division-scaled cas
   assert.equal(candidate.potentialRange.max-candidate.potentialRange.min,6);
   assert.ok(candidate.potential>=candidate.potentialRange.min&&candidate.potential<=candidate.potentialRange.max);
   assert.deepEqual([potentialRangeWidth(15,false),potentialRangeWidth(17,false),potentialRangeWidth(18,false)],[12,8,3]);
-  const withScouting=buildAcademy(31);withScouting.academy.level=2;withScouting.progressIndex=12;
+  const withScouting=buildAcademy(31);withScouting.academy.level=2;
   generateAcademyIntake(withScouting,seededRandom(89));
-  assert.ok(withScouting.academy.candidates.every(item=>item.potentialRange.max-item.potentialRange.min<=14));
+  const oldRanges=new Map(withScouting.academy.candidates.map(item=>[item.id,{...item.potentialRange}]));
+  buildFacility(withScouting,'scouting');
+  assert.ok(withScouting.academy.candidates.every(item=>{
+    const previous=oldRanges.get(item.id)!;
+    return item.potentialRange.max-item.potentialRange.min<=14&&
+      item.potentialRange.min>=previous.min&&item.potentialRange.max<=previous.max&&
+      item.potential>=item.potentialRange.min&&item.potential<=item.potentialRange.max;
+  }));
 });
 
 test('signing obeys annual slots and Academy space; release removes players',()=>{

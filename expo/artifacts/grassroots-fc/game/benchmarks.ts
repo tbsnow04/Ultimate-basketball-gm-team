@@ -1,15 +1,21 @@
-import { createGame, playRound } from './game';
-import { ATTRIBUTES, agePlayer, createPlayer, overallRating, potentialRangeFor } from './players';
+import { createGame, playRound, rolloverSeason } from './game';
+import { ATTRIBUTES, agePlayer, createPlayer, narrowPotentialRange, overallRating, potentialRangeFor, potentialRangeWidth } from './players';
 import { autoLineup } from './lineup';
 import { gameRandom, integer, seededRandom } from './random';
 import { simulateFirstHalf, simulateMatch, simulateSecondHalf } from './sim';
 import { tacticalFit } from './tactics';
-import { stadiumHomeBonus } from './progression';
+import {
+  advanceProgression, buildFacility, FACILITIES, progressionCost, PROGRESSION,
+  stadiumHomeBonus, STADIUM_COSTS,
+} from './progression';
 import { matchdayBudget } from './finances';
 import { DIVISIONS, promotionBonus, prizeMoney } from './league';
 import type { Club, Formation, PlayStyle } from './types';
 import { assignSeasonObjectives, settleSeasonObjectives } from './objectives';
-import { createAcademyState, developPlayer, generateAcademyIntake, releaseAllAcademyCandidates, signAcademyCandidate } from './academy';
+import {
+  createAcademyState, developPlayer, generateAcademyIntake, releaseAllAcademyCandidates,
+  signAcademyCandidate, upgradeAcademy,
+} from './academy';
 
 export function benchmarkTeams(rating=60):[Club,Club] {
   const game=createGame(20261202),home:Club=JSON.parse(JSON.stringify(game.clubs[0]));
@@ -181,6 +187,98 @@ export function runDivisionHealth(seasons=20,seed=20261202) {
     targets:game.aiQualityTargets,rows,signings:game.aiTransfers?.filter(t=>t.reason==='signing').length??0,
     vacancies:game.aiTransfers?.filter(t=>t.reason==='vacancy').length??0};
 }
+
+export function runPotentialRangeValidation(samples=5000,seed=20261240) {
+  const game=createGame(seed);game.cash=1000000;
+  buildFacility(game,'academy');upgradeAcademy(game);upgradeAcademy(game);upgradeAcademy(game);
+  const rng=seededRandom(seed),candidates=[];
+  while(candidates.length<samples) {
+    generateAcademyIntake(game,rng);
+    candidates.push(...game.academy.candidates);
+  }
+  const rows=candidates.slice(0,samples);
+  let contained=0,scoutContained=0,ageContained=0;
+  const offsets=rows.map(player=>{
+    const initial=player.potentialRange;
+    if(player.potential>=initial.min&&player.potential<=initial.max)contained++;
+    const scouted=narrowPotentialRange(player.potential,initial,
+      potentialRangeWidth(player.age,true),rng);
+    if(scouted.min>=initial.min&&scouted.max<=initial.max&&
+      player.potential>=scouted.min&&player.potential<=scouted.max)scoutContained++;
+    const age17=narrowPotentialRange(player.potential,initial,potentialRangeWidth(17,false),rng);
+    const age18=narrowPotentialRange(player.potential,age17,potentialRangeWidth(18,false),rng);
+    if(age17.min>=initial.min&&age17.max<=initial.max&&age18.min>=age17.min&&age18.max<=age17.max&&
+      player.potential>=age18.min&&player.potential<=age18.max)ageContained++;
+    return player.potential-(initial.min+initial.max)/2;
+  });
+  const meanBias=offsets.reduce((sum,value)=>sum+value,0)/samples;
+  const standardDeviation=Math.sqrt(offsets.reduce((sum,value)=>sum+(value-meanBias)**2,0)/samples);
+  return {seed,samples,selection:'real generated Level-4 candidates, ages 15–16',
+    truePotentialContained:contained,meanTrueMinusMidpoint:+meanBias.toFixed(3),
+    standardDeviation:+standardDeviation.toFixed(3),scoutingNarrowingContained:scoutContained,
+    ageNarrowingContained:ageContained};
+}
+
+function setScenarioPosition(game:ReturnType<typeof createGame>,position:number):void {
+  // This budget scenario assumes a strong manager achieves the stated finish;
+  // every fixture and its cashflow is still simulated from the seeded match engine.
+  const league=game.leagues.find(item=>item.division===game.division)!;
+  const ordered=league.table.filter(row=>row.clubId!==game.ownClubId);
+  const points=position===2?[35,33,27,24,20,16,13,10]:[35,33,31,29,25,20,16,12];
+  const records:Record<number,[number,number,number]>={ // wins, draws, losses
+    35:[11,2,1],33:[10,3,1],31:[9,4,1],29:[9,2,3],27:[8,3,3],
+    25:[7,4,3],24:[7,3,4],20:[6,2,6],16:[4,4,6],13:[4,1,9],12:[3,3,8],10:[3,1,10],
+  };
+  const ranking=Array.from({length:8},(_,rank)=>rank+1);
+  const rows=(position===2?[...ranking.slice(0,1),2,...ranking.slice(2)]:[1,2,3,4,5,6,7,8]);
+  let peerIndex=0;
+  for(const rank of rows) {
+    const row=rank===position?league.table.find(item=>item.clubId===game.ownClubId)!:ordered[peerIndex++]!;
+    const total=points[rank-1]!;
+    const [w,d,l]=records[total]!;
+    Object.assign(row,{p:14,w,d,l,pts:total,gf:36-rank*2,ga:12+rank*2});
+  }
+}
+
+export function runWellRunClubTimeline(seeds=[20261241,20261242,20261243],seasons=20) {
+  const strategy='Budget scenario (finish positions are assumptions, not match-result predictions): buy Club Store and Club Offices when affordable, then invest available positive cash in stadium steps. Assume 2nd in lower divisions and 4th in the Premier; all fixtures and cashflows are simulated.';
+  const rows=seeds.map(seed=>{
+    const game=createGame(seed);
+    const builtFacilities:string[]=[];
+    const seasonsLog:{season:number;division:string;position:number;stadiumStep:string;stepIndex:number;
+      upgrades:string[];cashAfterInvestment:number;cashAfterSeason:number}[]=[];
+    for(let season=1;season<=seasons;season++) {
+      const upgrades:string[]=[];
+      for(const id of ['megastore','clubOffices']) {
+        const facility=FACILITIES.find(item=>item.id===id)!;
+        if(!game.facilities.includes(id)&&game.cash>=facility.cost!) {
+          buildFacility(game,id);builtFacilities.push(facility.label);
+        }
+      }
+      while(game.progressIndex<PROGRESSION.length-1&&game.cash>=progressionCost(game.progressIndex+1)) {
+        const next=PROGRESSION[game.progressIndex+1]!;
+        advanceProgression(game);upgrades.push(next.label);
+      }
+      const targetPosition=game.division<2?2:4;
+      const startDivision=DIVISIONS[game.division]!.name;
+      const cashAfterInvestment=game.cash;
+      for(let round=0;round<14;round++)playRound(game,round===13);
+      setScenarioPosition(game,targetPosition);
+      rolloverSeason(game);
+      seasonsLog.push({
+        season,division:startDivision,position:targetPosition,
+        stadiumStep:PROGRESSION[game.progressIndex]!.label,stepIndex:game.progressIndex,
+        upgrades,cashAfterInvestment,cashAfterSeason:game.cash,
+      });
+    }
+    return {seed,strategy,facilities:[...builtFacilities],seasons:seasonsLog,
+      grandEntranceSeason:seasonsLog.find(row=>row.stepIndex>=10)?.season??null,
+      womensStadiumSeason:seasonsLog.find(row=>row.stepIndex===16)?.season??null};
+  });
+  return {seeds,seasons,strategy,stadiumCosts:PROGRESSION.map((item,index)=>({
+    index,label:item.label,cost:STADIUM_COSTS[index]??0,
+  })),rows};
+}
 export function runObjectiveCalibration(seeds=[20261221,20261222,20261223],seasons=20) {
   const rows=seeds.map(seed=>{
     const game=createGame(seed);
@@ -201,13 +299,14 @@ export function runFinanceCheck(seeds=100) {
       swap.division=own.division;own.division=division;
     }
     game.division=division;
+    game.facilities=['academy'];
     game.academy=createAcademyState(2);
     const rng=gameRandom(game);
     for(let i=0;i<8;i++) {
       const player=createPlayer(rng,game.nextId++,'MID',true);
       player.age=17;
       game.academy.players.push({...player,academyGraduate:true,scouted:false,
-        potentialRange:potentialRangeFor(player.potential,12)});
+        potentialRange:potentialRangeFor(player.potential,12,rng)});
     }
     game.objectives=assignSeasonObjectives(game);
     game.objectives.side.progress=game.objectives.side.target;
@@ -257,7 +356,7 @@ export function runFinanceCheck(seeds=100) {
 export function runAcademyDevelopment(seeds=[20261230,20261231,20261232],seasons=10) {
   const rows=seeds.map(seed=>{
     const game=createGame(seed);
-    game.progressIndex=10;
+    game.facilities=['academy'];
     game.academy=createAcademyState(2);
     const sameDivision=game.clubs.filter(club=>club.division===game.division);
     const divisionAverage=sameDivision.flatMap(club=>club.squad)
@@ -282,7 +381,7 @@ export function runAcademyDevelopment(seeds=[20261230,20261231,20261232],seasons
           developPlayer(player,'academy',2,rng,0);
           player.age++;
         } else {
-          agePlayer(player,rng);
+          agePlayer(player,rng,0,'normal',potentialRangeWidth(player.age+1,false));
         }
         if(player.age===21&&!evaluated.has(player.id)) {
           evaluated.add(player.id);
@@ -294,7 +393,7 @@ export function runAcademyDevelopment(seeds=[20261230,20261231,20261232],seasons
     return {seed,seasons,level:2,divisionAverage:+divisionAverage.toFixed(2),signed,age21:evaluated.size,
       reachedDivisionAverage,reached70};
   });
-  return {seeds,seasons,level:2,selection:'Highest visible potential range, then current OVR; no paid scouting, loans or facilities. Age-19 prospects are projected as promoted for first-team growth; roster space is not simulated.',
+  return {seeds,seasons,level:2,selection:'Highest visible potential range, then current OVR; no paid scouting, loans, or training facilities. Age-19 prospects are projected as promoted for first-team growth; roster space is not simulated.',
     rows,totalSigned:rows.reduce((sum,row)=>sum+row.signed,0),
     totalReachedDivisionAverage:rows.reduce((sum,row)=>sum+row.reachedDivisionAverage,0),
     totalReached70:rows.reduce((sum,row)=>sum+row.reached70,0)};
