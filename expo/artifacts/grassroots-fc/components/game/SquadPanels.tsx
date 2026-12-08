@@ -12,6 +12,7 @@ import type { Formation, PlayStyle } from '@/game/types';
 import { tacticalFit } from '@/game/tactics';
 import { Button, FitNote, Line, money, Note, Panel, s } from './UI';
 import { formatPlayerName, playerBadgeExplanations } from './playerBadges';
+import { PitchBoard } from './PitchBoard';
 export function SquadPanel() {
   const {game,act}=useGame();const [expanded,setExpanded]=useState<number|null>(null);
   if(!game) return null;
@@ -42,6 +43,22 @@ export function TacticsPanel() {
   if(!game) return null;
   const club=ownClub(game),slots=club.lineup.length===11?club.lineup:autoLineup(club);
   const fit=tacticalFit(club);
+  const starters=slots.filter((id):id is number=>id!==null);
+  const reserves=club.squad.filter(player=>!starters.includes(player.id)).map(player=>player.id);
+  const positions=FORMATIONS[club.formation];
+  const selectPitchPlayer=(id:number)=>{
+    const target=slots.indexOf(id);
+    if(selectedSlot!==null&&target>=0&&target!==selectedSlot&&positions[target]===positions[selectedSlot]) {
+      act(g=>assignSlot(ownClub(g),selectedSlot,id));setSelectedSlot(null);return;
+    }
+    setSelectedSlot(target>=0?(selectedSlot===target?null:target):selectedSlot);
+  };
+  const chooseReserve=(id:number)=>{
+    if(selectedSlot===null)return;
+    const player=club.squad.find(item=>item.id===id);
+    if(!player||!available(player)||player.position!==positions[selectedSlot])return;
+    act(g=>assignSlot(ownClub(g),selectedSlot,id));setSelectedSlot(null);
+  };
   return <>
     <Panel title="Formation & style">
       <View style={s.row}>{(Object.keys(FORMATIONS) as Formation[]).map(f=><View key={f}>
@@ -62,18 +79,12 @@ export function TacticsPanel() {
       </View>)}
       <Button title="Pick best available XI" secondary onPress={()=>act(g=>{const c=ownClub(g);c.lineup=autoLineup(c);})}/>
     </Panel>
-    <Panel title="Starting lineup">
-      <Note>Select a slot, then choose an eligible player. An incomplete or unavailable manual XI uses the best available automatic selection for the match.</Note>
-      {FORMATIONS[club.formation].map((position,i)=>{
-        const p=club.squad.find(p=>p.id===slots[i]);
-        return <View key={i} style={s.separator}>
-          <Button title={`${i+1}. ${position} · ${p?formatPlayerName(p):'Empty'}${p?` · ${p.overall}`:''}`} secondary={selectedSlot!==i} onPress={()=>setSelectedSlot(selectedSlot===i?null:i)} id={`slot-${i}`}/>
-          {selectedSlot===i&&<>
-            {club.squad.filter(p=>p.position===position&&available(p)).map(p=><Button key={p.id} title={`${formatPlayerName(p)} · ${p.subPosition} · ${p.overall}`} secondary onPress={()=>{act(g=>assignSlot(ownClub(g),i,p.id));setSelectedSlot(null);}}/>)}
-            <Button title="Clear slot" secondary onPress={()=>{act(g=>assignSlot(ownClub(g),i,null));setSelectedSlot(null);}}/>
-          </>}
-        </View>;
-      })}
+    <Panel title="Starting XI">
+      <FitNote label={fit.formations[club.formation].label}/>
+      <FitNote label={fit.styles[club.style].label}/>
+      <Note>{selectedSlot===null?'Tap a pitch player, then an eligible reserve or same-position teammate to swap.':'Choose a matching-position reserve or teammate.'} Unavailable players cannot be selected from the bench.</Note>
+      <PitchBoard formation={club.formation} players={club.squad} playerIds={slots} selectedId={selectedSlot===null?null:slots[selectedSlot]}
+        onPressPlayer={selectPitchPlayer} benchIds={reserves} onPressBench={chooseReserve}/>
     </Panel>
   </>;
 }

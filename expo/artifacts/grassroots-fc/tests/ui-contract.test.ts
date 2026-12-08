@@ -91,7 +91,8 @@ test('Academy gem note, player badges and badge explanations use the persisted f
   assert.match(academySource,/formatPlayerName\(candidate\)/);
   assert.match(tacticsSource,/formatPlayerName\(p\)/);
   assert.match(tacticsSource,/playerBadgeExplanations\(p\)/);
-  assert.match(halftimeSource,/formatPlayerName\(player\)/);
+  assert.match(halftimeSource,/formatPlayerName\(selectedPlayer\)/);
+  assert.match(halftimeSource,/<PitchBoard formation=\{formation\}/);
   assert.match(playbackSource,/playerBadgePrefix\(/);
   assert.match(playbackSource,/formatPlayerNamesInText\(buildupLines/);
   assert.match(playbackSource,/formatPlayerNamesInText\(event\.text/);

@@ -44,7 +44,7 @@ export function ClubPanel({onPlayMatch,onViewLatestMatch,onOpenAcademy}:{onPlayM
     </Panel>}
     <Panel title="Next match">
       <Note>{DIVISIONS[game.division]!.name} · Season {game.season} · Round {game.round+1} of 14</Note>
-      <Text style={[s.heading,{fontSize:22}]}>{home?`${club.name} vs ${opponent.name}`:`${opponent.name} vs ${club.name}`}</Text>
+      <Text style={[s.heading,{fontSize:colors.text.lg}]}>{home?`${club.name} vs ${opponent.name}`:`${opponent.name} vs ${club.name}`}</Text>
       <Line label="Venue" value={home?'Home · Snowfield Park':'Away'}/>
       <Line label="Your team / opponent rating" value={`${teamStrength(club).toFixed(0)} / ${teamStrength(opponent).toFixed(0)}`}/>
       <Line label="Selected players" value={`${startingXI(club).length} / 11`}/>

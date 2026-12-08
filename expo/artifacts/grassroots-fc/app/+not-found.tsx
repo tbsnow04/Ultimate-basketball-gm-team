@@ -1,6 +1,7 @@
 import { Link, Stack } from 'expo-router';
 import { StyleSheet, Text, View } from 'react-native';
 import { useColors } from '@/hooks/useColors';
+import theme from '@/constants/colors';
 
 export default function NotFoundScreen() {
   const colors = useColors();
@@ -28,17 +29,17 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    padding: 20,
+    padding: theme.space[4],
   },
   title: {
-    fontSize: 20,
+    fontSize: theme.text.lg,
     fontWeight: 'bold',
   },
   link: {
-    marginTop: 15,
-    paddingVertical: 15,
+    marginTop: theme.space[3],
+    paddingVertical: theme.space[3],
   },
   linkText: {
-    fontSize: 14,
+    fontSize: theme.text.md,
   },
 });

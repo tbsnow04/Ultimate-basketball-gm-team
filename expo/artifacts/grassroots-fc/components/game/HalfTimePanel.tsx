@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import colors from '@/constants/colors';
 import { available } from '@/game/lineup';
+import { FORMATIONS as FORMATION_SLOTS } from '@/game/lineup';
 import { getPlaybackSummary } from '@/game/playback';
 import { ownClub } from '@/game/game';
 import { tacticalFit } from '@/game/tactics';
@@ -9,6 +10,7 @@ import type { Formation, GameState, HalfTimeChoices, MatchEngineState, MatchResu
 import { Button, FitNote, Line, Note, Panel, s } from './UI';
 import { MatchTimeline } from './MatchPlaybackTimeline';
 import { formatPlayerName } from './playerBadges';
+import { PitchBoard } from './PitchBoard';
 
 const FORMATIONS:Formation[]=['4-4-2','4-3-3','5-3-2'];
 const STYLES:PlayStyle[]=['Possession','Counter-attack','High press'];
@@ -44,11 +46,22 @@ export function HalfTimePanel({game,match,pending,onContinue}:{
   const summary=getPlaybackSummary(match);
   const remaining=Math.max(0,3-engine.substitutionsUsed[side]-changes.length);
   const selectedPlayer=selectedOut===null?undefined:club.squad.find(player=>player.id===selectedOut);
-  const bench=club.squad.filter(player=>available(player)&&!used.has(player.id));
-  const names=(ids:number[])=>ids.flatMap(id=>{
+  const pitchIds:(number|null)[]=FORMATION_SLOTS[formation].map(()=>null);
+  const assignedByPosition:Record<string,number[]>={GK:[],DEF:[],MID:[],FWD:[]};
+  projectedActive.forEach(id=>{
     const player=club.squad.find(candidate=>candidate.id===id);
-    return player?[formatPlayerName(player)]:[];
-  }).join(', ');
+    if(player)assignedByPosition[player.position]!.push(id);
+  });
+  (['GK','DEF','MID','FWD'] as const).forEach(position=>{
+    const slots=FORMATION_SLOTS[formation].map((role,index)=>role===position?index:-1).filter(index=>index>=0);
+    slots.forEach((slot,index)=>{pitchIds[slot]=assignedByPosition[position]![index]??null;});
+  });
+  const unplaced=projectedActive.filter(id=>!pitchIds.includes(id));
+  for(const id of unplaced) {
+    const openSlot=pitchIds.findIndex(value=>value===null);
+    if(openSlot>=0)pitchIds[openSlot]=id;
+  }
+  const reserveIds=club.squad.filter(player=>available(player)&&!used.has(player.id)).map(player=>player.id);
   const addChange=(inId:number)=>{
     if(selectedOut===null||remaining<=0)return;
     setChanges(previous=>[...previous,{outId:selectedOut,inId}]);
@@ -84,24 +97,15 @@ export function HalfTimePanel({game,match,pending,onContinue}:{
       </View>)}
     </Panel>
     <Panel title={`Substitutions · ${engine.substitutionsUsed[side]+changes.length}/3 used`}>
-       <Note>Injury replacements count toward your three-substitution limit. You have {remaining} remaining. {projectedActive.length} players currently on the pitch.</Note>
-      <Note>On pitch: {names(projectedActive)||'No players listed'}</Note>
-      {remaining>0&&<>
-          <Text style={s.text}>{selectedPlayer?`Choose a replacement for ${formatPlayerName(selectedPlayer)}.`:'Choose a player to take off.'}</Text>
-        <View style={s.row}>{projectedActive.map(id=>{
-          const player=club.squad.find(candidate=>candidate.id===id);
-          if(!player)return null;
-          return <Button key={id} title={`${selectedOut===id?'Selected off: ':''}${formatPlayerName(player)} · ${player.position}`}
-            secondary={selectedOut!==id} id={`halftime-sub-out-${id}`} onPress={()=>setSelectedOut(id)}/>;
-        })}</View>
-        {selectedOut!==null&&<View style={styles.replacementChoices}>
-          <Text style={s.text}>Available replacements</Text>
-          {bench.length?bench.map(player=><Button key={player.id}
-            title={`${formatPlayerName(player)} · ${player.position} · ${player.overall} OVR`}
-            secondary id={`halftime-sub-in-${player.id}`} onPress={()=>addChange(player.id)}/>)
-            :<Note>No unused, available players are on the bench.</Note>}
-        </View>}
-      </>}
+      <Note>Injury replacements count toward your three-substitution limit. You have {remaining} remaining. Tap a pitch player, then an available bench player.</Note>
+      <FitNote label={fit.formations[formation].label}/>
+      <FitNote label={fit.styles[style].label}/>
+      <Note>Second-half shape: {formation} · {style}</Note>
+      <PitchBoard formation={formation} players={club.squad} playerIds={pitchIds} selectedId={selectedOut}
+        onPressPlayer={id=>remaining>0&&setSelectedOut(selectedOut===id?null:id)}
+        benchIds={reserveIds} onPressBench={addChange} benchDisabled={()=>remaining<=0||selectedOut===null}/>
+      {selectedPlayer&&<Note>Selected to come off: {formatPlayerName(selectedPlayer)}. Choose a bench player above.</Note>}
+      {!remaining&&<Note>All three substitutions have been used.</Note>}
       {!!changes.length&&<View style={styles.plannedChanges}>
         <Text style={s.text}>Planned changes</Text>
         {changes.map((change,index)=>{
@@ -125,12 +129,11 @@ export function HalfTimePanel({game,match,pending,onContinue}:{
 const c=colors.light;
 const styles=StyleSheet.create({
   scroll:{flex:1,minHeight:0},
-  content:{paddingHorizontal:18,paddingTop:14,paddingBottom:28,gap:12},
-  scoreHeader:{alignItems:'center',paddingBottom:4,gap:4},
-  kicker:{fontSize:12,fontWeight:'700',letterSpacing:1,color:c.mutedForeground},
-  score:{fontSize:40,fontWeight:'700',color:c.primary,fontVariant:['tabular-nums']},
-  teams:{fontSize:14,color:c.mutedForeground,textAlign:'center'},
-  replacementChoices:{gap:8,paddingTop:8},
-  plannedChanges:{gap:6,paddingTop:8},
-  actions:{gap:8,paddingBottom:8},
+  content:{paddingHorizontal:colors.space[3],paddingTop:colors.space[2],paddingBottom:colors.space[4],gap:colors.space[2]},
+  scoreHeader:{alignItems:'center',paddingBottom:colors.space[1],gap:colors.space[1]},
+  kicker:{fontSize:colors.text.sm,fontWeight:'700',letterSpacing:colors.tracking.display,color:c.mutedForeground},
+  score:{fontSize:colors.text.score,fontWeight:'700',color:c.primary,fontVariant:['tabular-nums']},
+  teams:{fontSize:colors.text.md,color:c.mutedForeground,textAlign:'center'},
+  plannedChanges:{gap:colors.space[1],paddingTop:colors.space[2]},
+  actions:{gap:colors.space[2],paddingBottom:colors.space[2]},
 });

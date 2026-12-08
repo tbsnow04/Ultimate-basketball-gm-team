@@ -21,15 +21,15 @@ export function FitNote({label}:{label:FitLabel}) {
   return <Text style={[s.note,{fontWeight:'600',color:colors.fit[label]}]}>Squad fit: {label}</Text>;
 }
 export const s=StyleSheet.create({
-  panel:{backgroundColor:c.card,borderWidth:1,borderColor:c.border,borderRadius:colors.radius,padding:16,gap:10},
-  heading:{fontSize:19,fontWeight:'600',color:c.foreground},
-  text:{fontSize:14,lineHeight:21,color:c.foreground},
-  note:{fontSize:13,lineHeight:20,color:c.mutedForeground},
-  value:{fontSize:14,fontWeight:'600',color:c.foreground,textAlign:'right',flexShrink:1},
-  line:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:12,paddingVertical:5},
-  row:{flexDirection:'row',flexWrap:'wrap',alignItems:'center',gap:8},
-  separator:{borderBottomWidth:1,borderColor:c.border,paddingVertical:10,gap:6},
-  button:{minHeight:44,backgroundColor:c.primary,borderRadius:colors.radius,paddingHorizontal:14,paddingVertical:12,justifyContent:'center',alignItems:'center'},
+  panel:{backgroundColor:c.card,borderWidth:1,borderColor:c.border,borderRadius:colors.radius,padding:colors.space[3],gap:colors.space[2]},
+  heading:{fontSize:colors.text.lg,fontWeight:'600',color:c.foreground},
+  text:{fontSize:colors.text.md,lineHeight:colors.lineHeight.body,color:c.foreground},
+  note:{fontSize:colors.text.sm,lineHeight:colors.lineHeight.compact,color:c.mutedForeground},
+  value:{fontSize:colors.text.md,fontWeight:'600',color:c.foreground,textAlign:'right',flexShrink:1},
+  line:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:colors.space[2],paddingVertical:colors.space[1]},
+  row:{flexDirection:'row',flexWrap:'wrap',alignItems:'center',gap:colors.space[2]},
+  separator:{borderBottomWidth:1,borderColor:c.border,paddingVertical:colors.space[2],gap:colors.space[1]},
+  button:{minHeight:44,backgroundColor:c.primary,borderRadius:colors.radius,paddingHorizontal:colors.space[2],paddingVertical:colors.space[2],justifyContent:'center',alignItems:'center'},
   secondary:{backgroundColor:c.secondary},
-  buttonText:{fontSize:14,fontWeight:'600',color:c.primaryForeground},
+  buttonText:{fontSize:colors.text.md,fontWeight:'600',color:c.primaryForeground},
 });
