@@ -3,10 +3,35 @@ export type Formation = '4-4-2' | '4-3-3' | '5-3-2';
 export type PlayStyle = 'Possession' | 'Counter-attack' | 'High press';
 export type LegacyTempo = 'Defensive' | 'Balanced' | 'Attacking';
 export type Attributes = Record<'passing' | 'shooting' | 'tackling' | 'speed' | 'stamina' | 'composure', number>;
+export interface PotentialRange { min:number; max:number }
 export interface Player extends Attributes {
   id: number; name: string; position: Position; subPosition: string; age: number;
   overall: number; potential: number; injury: number; ban: number; history: number[];
   academyGraduate?:boolean;
+  onLoan?:boolean;
+  potentialRange?:PotentialRange;
+}
+export interface AcademyCandidate extends Player {
+  potentialRange:PotentialRange;
+  scouted:boolean;
+}
+export interface AcademyPlayer extends Player {
+  potentialRange:PotentialRange;
+  scouted:boolean;
+  keptThroughSeason?:number;
+}
+export type LoanPlayingTime='High'|'Medium'|'Low';
+export type LoanSource='academy'|'first_team';
+export interface LoanOffer { clubId:string; playingTime:LoanPlayingTime }
+export interface LoanOfferSet { playerId:number; source:LoanSource; offers:LoanOffer[] }
+export interface LoanRecord {
+  playerId:number; source:LoanSource; clubId:string; playingTime:LoanPlayingTime;
+  season:number; appearances:number; ratingTrend:number[];
+}
+export interface YouthAcademy {
+  level:number; players:AcademyPlayer[]; candidates:AcademyCandidate[];
+  intakeSeason:number|null; signedThisIntake:number;
+  offers:LoanOfferSet[]; loans:LoanRecord[];
 }
 export interface Club {
   id: string; name: string; squad: Player[]; formation: Formation; style: PlayStyle;
@@ -103,13 +128,14 @@ export interface GameState {
   leagues: DivisionState[]; market: MarketPlayer[]; listings: Listing[];
   ledger: LedgerEntry[]; lastMatch: MatchResult | null; lastRound: MatchResult[];
   pendingRound?:PendingRoundState;
+  academy:YouthAcademy;
   objectives:SeasonObjectives;
   summaries: SeasonSummary[]; totals: SeasonTotals;
   aiQualityTargets?:number[];
   aiTransfers?:{season:number;clubId:string;playerId:number;replacedId?:number;reason:'vacancy'|'signing'}[];
   debtWarning?:boolean;
 }
-export type LegacyGameState = Omit<GameState,'version'|'leagues'|'clubs'|'totals'|'summaries'|'objectives'> & {
+export type LegacyGameState = Omit<GameState,'version'|'leagues'|'clubs'|'totals'|'summaries'|'objectives'|'academy'> & {
   version: 2; clubs: (Omit<Club,'division'|'style'> & {tempo:LegacyTempo})[];
   table: TableRow[]; schedule: Fixture[][];
   totals: Omit<SeasonTotals,'totalIncome'|'totalWages'>;

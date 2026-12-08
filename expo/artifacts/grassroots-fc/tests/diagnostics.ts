@@ -2,7 +2,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { runDebug, runMismatch } from '../game/debug';
 import { DIVISIONS } from '../game/league';
-import { runTacticsMatrix, runStadium, runDivisionHealth, runFinanceCheck, runObjectiveCalibration } from '../game/benchmarks';
+import { runTacticsMatrix, runStadium, runDivisionHealth, runFinanceCheck, runObjectiveCalibration, runAcademyDevelopment } from '../game/benchmarks';
 const report=runDebug(10,20261202),mismatch=runMismatch(5000,500015);
 console.info('THREE_DIVISION_CAREER');
 console.info(`seed=${report.seed} seasons=${report.seasons} clubs=24 divisions=3 matches=${report.games} goals=${report.goals}`);
@@ -45,8 +45,11 @@ console.info(JSON.stringify(finance,null,2));
 const objectiveCalibration=runObjectiveCalibration([20261221,20261222,20261223],20);
 console.info('OBJECTIVE_CALIBRATION_3_SEEDS_20_SEASONS');
 console.info(JSON.stringify(objectiveCalibration,null,2));
+const academyDevelopment=runAcademyDevelopment([20261230,20261231,20261232],10);
+console.info('ACADEMY_DEVELOPMENT_3_SEEDS_10_SEASONS');
+console.info(JSON.stringify(academyDevelopment,null,2));
 if(process.argv.includes('--save')) {
   const dir=resolve('../../generated-artifacts/verification');mkdirSync(dir,{recursive:true});
   writeFileSync(resolve(dir,'ten-seasons-and-mismatch.json'),JSON.stringify({report,mismatch},null,2));
-  writeFileSync(resolve(dir,'engine-checks.json'),JSON.stringify({report,mismatch,tactics,stadium,health,finance,objectiveCalibration},null,2));
+  writeFileSync(resolve(dir,'engine-checks.json'),JSON.stringify({report,mismatch,tactics,stadium,health,finance,objectiveCalibration,academyDevelopment},null,2));
 }

@@ -10,6 +10,10 @@ import { refreshMarket, tickOffers, transferPlayerToAi } from './transfers';
 import { CLUB_NAMES, clubSnapshot, freshLeagues, generateClub, recruitAiClub } from './world';
 import { playerValue } from './players';
 import { assignSeasonObjectives, settleSeasonObjectives, updateSeasonObjectiveAfterRound } from './objectives';
+import {
+  assertAcademyAgeLimitResolved, createAcademyState, generateAcademyIntake,
+  recordLoanRound, releaseUndecidedAcademyCandidates, rolloverAcademy,
+} from './academy';
 
 export const emptyTotals=():SeasonTotals=>({...emptyMatchTotals(),operatingNet:0,totalIncome:0,totalWages:0});
 export const ownClub=(game:GameState) => game.clubs.find(c=>c.id===game.ownClubId)!;
@@ -17,7 +21,7 @@ export function createGame(seed=20261202):GameState {
   const game:GameState={
   version:3,rng:seed>>>0||1,nextId:1,ownClubId:'club-0',clubs:[],season:1,round:0,division:0,cash:STARTING_CASH,
     progressIndex:0,leagues:[],market:[],listings:[],ledger:[],lastMatch:null,lastRound:[],summaries:[],totals:emptyTotals(),
-    debtWarning:false,
+    debtWarning:false,academy:createAcademyState(),
     objectives:{
       season:1,
       main:{id:'initial',kind:'position',title:'',target:8,progress:8,completed:true},
@@ -91,6 +95,10 @@ function restorePreMatchChoices(game:GameState,choices:PreMatchChoices):void {
 }
 export function beginRoundToHalfTime(game:GameState):void {
   if(game.pendingRound)throw new Error('A match is already waiting for its half-time decision.');
+  if(game.round===0) {
+    assertAcademyAgeLimitResolved(game);
+    releaseUndecidedAcademyCandidates(game);
+  }
   const rng=gameRandom(game),before:MatchResult[]=[];
   for(const league of game.leagues)for(const fixture of league.schedule[game.round]!) {
     const home=game.clubs.find(club=>club.id===fixture.homeId)!,away=game.clubs.find(club=>club.id===fixture.awayId)!;
@@ -152,6 +160,7 @@ export function finishHalfTimeRound(game:GameState,choices:HalfTimeChoices={}):v
     applyPlayerAfterMatch(game,nextHome,result,rng);
     applyPlayerAfterMatch(game,nextAway,result,rng);
   }
+  recordLoanRound(game,rng);
   for(let i=0;i<allFixtures.length;i++) {
     const {league}=allFixtures[i]!,result=results[i]!;
     applyTableResult(league.table,result);
@@ -168,6 +177,10 @@ export function finishHalfTimeRound(game:GameState,choices:HalfTimeChoices={}):v
 }
 export function playRound(game:GameState):void {
   if(game.pendingRound)throw new Error('Finish the current half-time decision before playing another round.');
+  if(game.round===0) {
+    assertAcademyAgeLimitResolved(game);
+    releaseUndecidedAcademyCandidates(game);
+  }
   const rng=gameRandom(game);
   const results:MatchResult[]=[];
   for(const league of game.leagues) for(const fixture of league.schedule[game.round]!) {
@@ -183,6 +196,7 @@ export function playRound(game:GameState):void {
     applyPlayerAfterMatch(game,home,result,rng); applyPlayerAfterMatch(game,away,result,rng);
     countMatch(game.totals,result);countMatch(league.totals,result);
   }
+  recordLoanRound(game,rng);
   game.lastRound=results;
   game.lastMatch=results.find(r=>r.homeId===game.ownClubId||r.awayId===game.ownClubId)!;
   applyFinances(game,game.lastMatch.homeId===game.ownClubId);
@@ -215,9 +229,11 @@ export function rolloverSeason(game:GameState):void {
   if(prize)game.ledger.push({season:game.season,round:14,description:`Division prize · ${position}${position===1?'st':position===2?'nd':position===3?'rd':'th'}`,amount:prize});
   if(promotion)game.ledger.push({season:game.season,round:14,description:'Promotion bonus',amount:promotion});
   let retired=0;
+  const loanedFirstTeamIds=new Set(game.academy.loans.filter(loan=>loan.source==='first_team').map(loan=>loan.playerId));
+  rolloverAcademy(game,rng);
   for(const club of game.clubs) {
     const training=club.id===game.ownClubId?Number(hasFacility(game,'trainingPitch'))+Number(hasFacility(game,'indoorTraining')):0;
-    const retirees=club.squad.filter(p=>agePlayer(p,rng,training));
+    const retirees=club.squad.filter(p=>agePlayer(p,rng,training,loanedFirstTeamIds.has(p.id)?'none':'normal'));
     retired+=retirees.length;
     club.squad=club.squad.filter(p=>!retirees.includes(p));
     if(club.id!==game.ownClubId) {
@@ -227,16 +243,6 @@ export function rolloverSeason(game:GameState):void {
     if(club.id===game.ownClubId) {
       for(const p of retirees) game.ledger.push({season:game.season,round:14,description:`${p.name} retired at ${p.age}`,amount:0});
       game.listings=game.listings.filter(l=>club.squad.some(p=>p.id===l.playerId));
-    }
-    // Academy graduation precedes free basic replacements so academy graduates fill vacancies.
-    if(club.id===game.ownClubId&&hasFacility(game,'academy')) {
-      for(let n=0;n<3&&club.squad.length<20;n++) {
-        const shortage=POSITIONS.find(pos=>club.squad.filter(p=>p.position===pos).length<({GK:2,DEF:5,MID:4,FWD:3}[pos]));
-        const p=createPlayer(rng,game.nextId++,shortage??choose(rng,POSITIONS),true);
-        p.academyGraduate=true;
-        club.squad.push(p);
-        game.ledger.push({season:game.season,round:14,description:`Academy graduate: ${p.name}`,amount:0});
-      }
     }
     // Every club has a basic intake after retirements. Free replacements prevent
     // a no-action career becoming unplayable; wages still apply. No wholesale reset.
@@ -283,6 +289,7 @@ export function rolloverSeason(game:GameState):void {
   game.leagues=freshLeagues(game.clubs);
   // Unsigned market players are not persistent club members; renew the market annually.
   game.market=[];refreshMarket(game,rng);
+  generateAcademyIntake(game,rng);
   game.objectives=assignSeasonObjectives(game);
 }
 
@@ -297,7 +304,7 @@ export function migrateLegacyGame(old:LegacyGameState):GameState {
     const totalIncome=ledger.filter(e=>['Home ticket receipts','Away allocation','Sponsorship & commercial','Club Store'].includes(e.description)).reduce((s,e)=>s+e.amount,0);
     return {totalIncome,totalWages};
   };
-  const game:GameState={...rest,version:3,clubs:[],leagues:[],
+  const game:GameState={...rest,version:3,clubs:[],leagues:[],academy:createAcademyState(),
     totals:{...old.totals,...finance(old.season)},
     objectives:{
       season:old.season,
@@ -307,6 +314,7 @@ export function migrateLegacyGame(old:LegacyGameState):GameState {
     summaries:old.summaries.map(s=>({...s,...finance(s.season),topAiClubs:[],aiClubs:[],divisionStats:[{division:s.division,games:s.games,goals:s.goals}],
       prizeMoney:0,promotionBonus:0,debtWarning:false,forcedSale:null,forcedSaleAmount:0})),
   };
+  game.academy=createAcademyState(hasFacility(game,'academy')?1:0);
   const styleFromTempo={Defensive:'High press',Balanced:'Possession',Attacking:'Counter-attack'} as const;
   game.clubs=old.clubs.map(club=>{
     const {tempo,...rest}=club;

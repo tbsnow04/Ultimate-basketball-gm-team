@@ -1,4 +1,4 @@
-import type { Attributes, Player, Position, Random } from './types';
+import type { Attributes, Player, Position, PotentialRange, Random } from './types';
 import { choose, clamp, integer } from './random';
 
 const FIRST = ['Aiden','Marcus','Theo','Jonas','Rafael','Kwame','Erik','Diego','Lars','Malik','Owen','Nico','Sami','Tobias','Rhys','Kian','Ivo','Dante','Emil','Bruno','Cole','Anders','Zane','Idris','Milo','Felix','Hugo','Mateo','Ronan','Kofi','Axel','Leon','Julius','Amir','Callum','Noel','Sven','Tariq','Elias','Reece','Finn','Yusuf','Bastian','Gideon','Oscar','Pedro','Silas','Wesley','Adrian','Kaito'];
@@ -17,6 +17,12 @@ export function overallRating(p: Attributes & {position: Position}): number {
     FWD:{shooting:.45,speed:.25,composure:.3},
   };
   return Math.round(ATTRIBUTES.reduce((sum, key) => sum + p[key] * (weights[p.position][key] ?? 0), 0));
+}
+export function potentialRangeFor(potential:number,halfWidth:number):PotentialRange {
+  return {
+    min:Math.max(1,Math.floor(potential-halfWidth)),
+    max:Math.min(99,Math.ceil(potential+halfWidth)),
+  };
 }
 export function createPlayer(rng: Random, id: number, position: Position, youth = false): Player {
   const base = integer(rng, 45, 65);
@@ -38,14 +44,16 @@ export function retirementProbability(age: number): number {
   return age < 35 ? 0 : clamp(.12 + (age - 35) * .12, 0, 1);
 }
 /** One annual step. Attributes and derived overall always change together. */
-export function agePlayer(player: Player, rng: Random, training = 0): boolean {
+export function agePlayer(player: Player, rng: Random, training = 0, development:'normal'|'none'='normal'): boolean {
   player.age++;
   if (rng() < retirementProbability(player.age)) return true;
   const gap = Math.max(0, player.potential - player.overall);
   let delta = 0;
-  if (player.age <= 22) delta = Math.min(gap, (1.8 + rng() * 2.2) * (1 + training * .2));
-  else if (player.age <= 26) delta = Math.min(gap, .4 + rng() * 1.1);
-  else if (player.age > 30) delta = -(1 + (player.age - 30) * .45 + rng());
+  if(development==='normal') {
+    if (player.age <= 22) delta = Math.min(gap, (1.8 + rng() * 2.2) * (1 + training * .2));
+    else if (player.age <= 26) delta = Math.min(gap, .4 + rng() * 1.1);
+    else if (player.age > 30) delta = -(1 + (player.age - 30) * .45 + rng());
+  }
   ATTRIBUTES.forEach(key => { player[key] = clamp(player[key] + delta, 1, 99); });
   player.overall = overallRating(player);
   player.injury = 0; player.ban = 0;

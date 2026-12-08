@@ -1,4 +1,5 @@
 import type { GameState } from './types';
+import { potentialRangeFor } from './players';
 export interface Checkpoint { id: string; label: string; kind:'stadium'|'facility'; cost?:number; effect:string }
 export const PROGRESSION: Checkpoint[] = [
   {id:'stadium0',label:'Original Ground',kind:'stadium',effect:'3,000 capacity; basic access admits 60%.'},
@@ -11,7 +12,7 @@ export const PROGRESSION: Checkpoint[] = [
   {id:'stadium6',label:'Big Screen',kind:'stadium',effect:'Increase capacity; fan interest +10 once.'},
   {id:'medical',label:'Medical & Sports Science',kind:'facility',cost:30000,effect:'Injury risk falls 66%; injuries last one match.'},
   {id:'stadium7',label:'Premium Pitch',kind:'stadium',effect:'Increase capacity; stronger home advantage.'},
-  {id:'academy',label:'Youth Academy',kind:'facility',cost:35000,effect:'Up to three young graduates each season.'},
+  {id:'academy',label:'Youth Academy',kind:'facility',cost:35000,effect:'Annual youth intake, training and promotion.'},
   {id:'stadium8',label:'Team Dugouts',kind:'stadium',effect:'Increase capacity by 3,500.'},
   {id:'scouting',label:'Scouting & Video Analysis',kind:'facility',cost:26000,effect:'Reveal your players’ hidden potential.'},
   {id:'stadium9',label:'Second Tier',kind:'stadium',effect:'Increase capacity by 3,500.'},
@@ -49,6 +50,13 @@ export function advanceProgression(game:GameState):void {
   const cost=progressionCost(index);
   if(game.cash<cost) throw new Error('Not enough cash for this development.');
   game.cash-=cost; game.progressIndex=index;
+  if(entry.id==='academy')game.academy.level=Math.max(1,game.academy.level);
+  if(entry.id==='scouting') {
+    for(const player of [...game.academy.candidates,...game.academy.players]) {
+      const width=player.scouted?3:player.age>=18?3:7;
+      player.potentialRange=potentialRangeFor(player.potential,width);
+    }
+  }
   if(entry.id==='stadium6') game.clubs.find(c=>c.id===game.ownClubId)!.fanInterest=Math.min(100,game.clubs.find(c=>c.id===game.ownClubId)!.fanInterest+10);
   game.ledger.push({season:game.season,round:game.round+1,description:`Built ${entry.label}`,amount:-cost});
 }

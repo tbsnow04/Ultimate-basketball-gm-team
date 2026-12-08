@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { benchmarkTeams, runDivisionHealth, runFinanceCheck, runHalfTimeTacticComparison, runObjectiveCalibration, runStadium, runTacticalFitValidation, runTacticsMatrix, tacticExpectation } from '../game/benchmarks';
+import { benchmarkTeams, runAcademyDevelopment, runDivisionHealth, runFinanceCheck, runStadium, runTacticalFitValidation, runTacticsMatrix, tacticExpectation, runHalfTimeTacticComparison, runObjectiveCalibration } from '../game/benchmarks';
 import { runDebug, runMismatch } from '../game/debug';
 import { simulateMatch } from '../game/sim';
 import { seededRandom, gameRandom } from '../game/random';
@@ -205,6 +205,14 @@ test('mid-table prize keeps every division within £10k and promotion prevents f
   assert.ok(r.promotedPosition5.every(d=>d.everySampleNonnegative));
   assert.ok(r.promotedPosition5.every(d=>Math.abs(d.mean-d.baseMean-d.meanMainObjectiveReward-d.meanSideObjectiveReward)<.01));
 });
+test('Level-2 Academy cohorts are measured over ten seasons with no paid scouting or loans',()=>{
+  const report=runAcademyDevelopment([20261230,20261231,20261232],10);
+  console.info('ACADEMY_DEVELOPMENT',JSON.stringify(report));
+  assert.deepEqual(report.rows.map(row=>row.seasons),[10,10,10]);
+  assert.ok(report.rows.every(row=>row.signed<=10&&row.age21<=row.signed));
+  assert.ok(report.totalReachedDivisionAverage>=report.seeds.length*2&&report.totalReachedDivisionAverage<=report.seeds.length*5);
+  assert.ok(report.totalReached70<=report.totalSigned);
+});
 test('unchanged-club objectives meet their target in 45–65% of seasons across three seeds',()=>{
   const report=runObjectiveCalibration([20261221,20261222,20261223],20);
   console.info('OBJECTIVE_CALIBRATION',JSON.stringify(report));
@@ -212,7 +220,7 @@ test('unchanged-club objectives meet their target in 45–65% of seasons across 
   assert.ok(report.overallCompletionRate>=.45&&report.overallCompletionRate<=.65,JSON.stringify(report));
 });
 test('negative cash blocks new purchases and all development spending',()=>{
-  const game=createGame();game.cash=-1;
+  const game=createGame();game.cash=-1;ownClub(game).squad.pop();
   assert.throws(()=>buyPlayer(game,game.market[0]!.player.id),/frozen player purchases/);
   assert.throws(()=>advanceProgression(game),{
     message:'The board has frozen development spending while the club is in debt.',

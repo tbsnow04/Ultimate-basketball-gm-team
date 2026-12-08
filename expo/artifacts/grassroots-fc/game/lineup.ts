@@ -4,7 +4,7 @@ export const FORMATIONS: Record<Formation, Position[]> = {
   '4-3-3':['GK',...Array<Position>(4).fill('DEF'),...Array<Position>(3).fill('MID'),'FWD','FWD','FWD'],
   '5-3-2':['GK',...Array<Position>(5).fill('DEF'),...Array<Position>(3).fill('MID'),'FWD','FWD'],
 };
-export const available = (p: Player) => p.injury === 0 && p.ban === 0;
+export const available = (p: Player) => p.injury === 0 && p.ban === 0 && !p.onLoan;
 export function autoLineup(club: Club): (number | null)[] {
   const used = new Set<number>();
   return FORMATIONS[club.formation].map(position => {

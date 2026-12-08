@@ -4,13 +4,15 @@ import { useGame } from '@/context/GameContext';
 import { ownClub } from '@/game/game';
 import { DIVISIONS, divisionState, sortedTable, prizeMoney } from '@/game/league';
 import { matchdayBudget, projectedSeasonEndBalance } from '@/game/finances';
+import { academyWages } from '@/game/academy';
 import { averageAge } from '@/game/players';
 import { startingXI, teamStrength } from '@/game/lineup';
 import { advanceProgression, accessCapacity, desiredAttendance, PROGRESSION, progressionCost, stadiumCapacity } from '@/game/progression';
 import { currentClubPosition } from '@/game/objectives';
+import { academyAgeLimitPlayers } from '@/game/academy';
 import { Button, Line, money, Note, Panel, s } from './UI';
 import colors from '@/constants/colors';
-export function ClubPanel({onPlayMatch,onViewLatestMatch}:{onPlayMatch:()=>void;onViewLatestMatch:()=>void}) {
+export function ClubPanel({onPlayMatch,onViewLatestMatch,onOpenAcademy}:{onPlayMatch:()=>void;onViewLatestMatch:()=>void;onOpenAcademy:()=>void}) {
   const {game}=useGame();
   if(!game) return null;
   const league=divisionState(game);
@@ -18,7 +20,14 @@ export function ClubPanel({onPlayMatch,onViewLatestMatch}:{onPlayMatch:()=>void;
   const home=fixture.homeId===club.id,opponent=game.clubs.find(c=>c.id===(home?fixture.awayId:fixture.homeId))!;
   const position=sortedTable(league.table).findIndex(t=>t.clubId===club.id)+1;
   const last=game.lastMatch,summary=game.summaries.at(-1);
+  const overdue=academyAgeLimitPlayers(game),approaching=game.academy.players.filter(p=>p.age===18&&!p.onLoan);
   return <>
+    {(game.academy.candidates.length>0||overdue.length>0||approaching.length>0)&&<Panel title="Youth Academy notice">
+      {game.academy.candidates.length>0&&<Note>{game.academy.candidates.length} candidates are waiting for a decision. Any unsigned candidates are released when the first match is played.</Note>}
+      {approaching.length>0&&<Note>{approaching.map(p=>p.name).join(', ')} {approaching.length===1?'is':'are'} 18. Plan promotion or release before the following season.</Note>}
+      {overdue.length>0&&<Text style={[s.text,{fontWeight:'700'}]}>Season start is blocked until {overdue.map(p=>p.name).join(', ')} {overdue.length===1?'is':'are'} promoted or released.</Text>}
+      <Button title="Open Youth Academy" secondary id="club-open-academy" onPress={onOpenAcademy}/>
+    </Panel>}
     {summary&&game.round===0&&<Panel title={`Season ${summary.season} review`}>
       <Text style={s.text}>{summary.outcome} · Finished {summary.position} in {DIVISIONS[summary.division]!.name}.</Text>
       <Note>End-of-season cash {money(summary.cash)}. Ages advanced; retirements and youth replacements were processed for every club.</Note>
@@ -102,6 +111,7 @@ export function FinancesPanel() {
       <Line label="Available cash" value={money(game.cash)}/>
       <Line label="Operating net this season" value={money(game.totals.operatingNet)}/>
       <Line label="Wages per matchday" value={money(home.wages)}/>
+      <Line label="Academy payroll per matchday" value={money(academyWages(game))}/>
       <Line label="Projected home / away net" value={`${money(home.net)} / ${money(away.net)}`}/>
       <Line label="14-round net at current levels" value={money(7*(home.net+away.net))}/>
       <Line label="Projected season-end balance" value={money(projectedSeasonEndBalance(game))}/>

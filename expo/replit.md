@@ -38,7 +38,7 @@ A local-first football management prototype for web, iOS and Android, built with
 - Match result home/away fields always mean physical venue, including when the player's club is away.
 - Twenty-four persistent clubs form three eight-club divisions. Each plays 14 rounds/56 games per season, giving 168 world games per season.
 - All divisions are simulated each round. Simultaneous top-two/bottom-two exchanges move actual clubs between levels without re-randomising them.
-- The player's club receives free basic youth replacements after retirements to remain playable without user action; academy graduates are additional and prioritize positional shortages. Wages still apply.
+- All clubs receive free basic positional youth replacements after retirements to remain playable. The player's academy intake requires manual signings; academy players develop separately and must be promoted or released. Loaned players cannot play for the player's club, and their club covers wages for that season.
 - AI clubs use external recruits for vacancies and up to three additional annual signings, including departures after relegation. Existing players are never rerated by recruitment.
 - Anchor AI recruitment to each division's initial quality, not its declining current average. Check both AI-only and all-eight-club averages over 20 seasons.
 - Simulate possessions and individual chances chronologically; derive the score, shots, SOT and possession from them. Preserve structured chance data for a future live screen.

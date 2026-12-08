@@ -1,6 +1,6 @@
 # Automated test coverage
 
-The latest full run passed **85 tests, 0 failed**. One line per test:
+The latest full run passed **100 tests, 0 failed**. One line per test:
 
 1. A 15-OVR quality gap produces 65–75% strong-team wins and at most 15% losses in 5,000 games.
 2. Twenty thousand equal-60 OVR games retain 2.7 goals and 45/25/30 home/draw/away results.
@@ -87,3 +87,18 @@ The latest full run passed **85 tests, 0 failed**. One line per test:
 83. Unchanged-club main goals succeed in 27 of 60 seasons across three twenty-season seeds.
 84. Position-five finance checks include objective rewards; promoted clubs remain cash-positive in every sample.
 85. Club screen and match ratings expose live objective progress and event-derived player markers.
+86. Academy levels provide the configured spaces, signing places and annual candidate counts.
+87. Academy construction and upgrades charge the specified costs and are blocked by debt.
+88. Candidate age, current OVR and potential ranges stay within their defined limits, with higher levels improving potential.
+89. Paid scouting narrows one candidate's range to ±3 at division-scaled cost; age and the Scouting facility also narrow estimates.
+90. Academy signing obeys yearly limits and available space; releases remove players.
+91. Candidates not decided by the first match are released, and Release All clears the intake.
+92. Academy development improves with level and training; High loans outperform Academy training, which outperforms Low loans.
+93. Academy loans offer three eligible clubs, track appearances and ratings, remove players from matches, exclude wages and return after one season.
+94. First-team loans remove players from matches and payroll until they return.
+95. Age-19 academy players block the next season until promoted or released.
+96. Promoted academy players retain the appearance-objective marker.
+97. Older saves preserve first-team graduates and initialize a previously purchased academy at Level 1.
+98. Level-2 Academy cohorts are measured over ten seasons across three seeds without paid scouting or loans.
+99. The Academy screen exposes candidate decisions, development, promotion and loan controls.
+100. The Club screen warns about intake deadlines and the age-19 rule.

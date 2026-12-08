@@ -3,11 +3,12 @@ import { choose, integer } from './random';
 import { createPlayer, playerValue } from './players';
 import { applyBestFitTactics } from './tactics';
 import { recordYoungSigning } from './objectives';
-export const MAX_SQUAD_SIZE=20;
+import { MAX_SQUAD_SIZE } from './constants';
+export { MAX_SQUAD_SIZE } from './constants';
 const minimum:Record<Position,number>={GK:2,DEF:5,MID:4,FWD:3};
 export function canSell(game:GameState,player:Player):boolean {
   const club=game.clubs.find(c=>c.id===game.ownClubId)!;
-  return club.squad.length>15&&club.squad.filter(p=>p.position===player.position).length>minimum[player.position];
+  return !player.onLoan&&club.squad.length>15&&club.squad.filter(p=>p.position===player.position).length>minimum[player.position];
 }
 export function refreshMarket(game:GameState,rng:Random):void {
   game.market=game.market.slice(0,3);
@@ -19,7 +20,7 @@ export function refreshMarket(game:GameState,rng:Random):void {
 export function buyPlayer(game:GameState,id:number):void {
   const item=game.market.find(p=>p.player.id===id),club=game.clubs.find(c=>c.id===game.ownClubId)!;
   if(!item) throw new Error('This player is no longer available.');
-  if(club.squad.length>=MAX_SQUAD_SIZE) throw new Error('The squad is full (20 players).');
+  if(club.squad.length>=MAX_SQUAD_SIZE) throw new Error(`The squad is full (${MAX_SQUAD_SIZE} players).`);
   if(game.cash<0) throw new Error('The board has frozen player purchases while the club is in debt.');
   if(game.cash<item.price) throw new Error('Not enough cash to sign this player.');
   game.cash-=item.price; club.squad.push(item.player); game.market=game.market.filter(p=>p!==item);
@@ -30,6 +31,7 @@ export function transferPlayerToAi(game:GameState,playerId:number,cause:'quick'|
   const own=game.clubs.find(c=>c.id===game.ownClubId)!;
   const player=own.squad.find(p=>p.id===playerId);
   if(!player)throw new Error('This player is no longer at your club.');
+  if(player.onLoan)throw new Error('A loaned player cannot be sold until they return.');
   const buyer=game.clubs.filter(c=>c.id!==own.id&&c.division===own.division)
     .sort((a,b)=>a.squad.reduce((s,p)=>s+p.overall,0)-b.squad.reduce((s,p)=>s+p.overall,0)||a.id.localeCompare(b.id))[0]
     ??game.clubs.find(c=>c.id!==own.id)!;

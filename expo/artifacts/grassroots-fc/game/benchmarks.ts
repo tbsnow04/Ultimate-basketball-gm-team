@@ -1,7 +1,7 @@
 import { createGame, playRound } from './game';
-import { ATTRIBUTES, overallRating } from './players';
+import { ATTRIBUTES, agePlayer, createPlayer, overallRating, potentialRangeFor } from './players';
 import { autoLineup } from './lineup';
-import { integer, seededRandom } from './random';
+import { gameRandom, integer, seededRandom } from './random';
 import { simulateFirstHalf, simulateMatch, simulateSecondHalf } from './sim';
 import { tacticalFit } from './tactics';
 import { stadiumHomeBonus } from './progression';
@@ -9,6 +9,7 @@ import { matchdayBudget } from './finances';
 import { DIVISIONS, promotionBonus, prizeMoney } from './league';
 import type { Club, Formation, PlayStyle } from './types';
 import { assignSeasonObjectives, settleSeasonObjectives } from './objectives';
+import { createAcademyState, developPlayer, generateAcademyIntake, releaseAllAcademyCandidates, signAcademyCandidate } from './academy';
 
 export function benchmarkTeams(rating=60):[Club,Club] {
   const game=createGame(20261202),home:Club=JSON.parse(JSON.stringify(game.clubs[0]));
@@ -200,6 +201,14 @@ export function runFinanceCheck(seeds=100) {
       swap.division=own.division;own.division=division;
     }
     game.division=division;
+    game.academy=createAcademyState(2);
+    const rng=gameRandom(game);
+    for(let i=0;i<8;i++) {
+      const player=createPlayer(rng,game.nextId++,'MID',true);
+      player.age=17;
+      game.academy.players.push({...player,academyGraduate:true,scouted:false,
+        potentialRange:potentialRangeFor(player.potential,12)});
+    }
     game.objectives=assignSeasonObjectives(game);
     game.objectives.side.progress=game.objectives.side.target;
     game.objectives.side.completed=true;
@@ -243,4 +252,50 @@ export function runFinanceCheck(seeds=100) {
       everySampleNonnegative:values.every(n=>n>=0)};
   });
   return {position5Midtable:divisions,promotedPosition5:promoted};
+}
+
+export function runAcademyDevelopment(seeds=[20261230,20261231,20261232],seasons=10) {
+  const rows=seeds.map(seed=>{
+    const game=createGame(seed);
+    game.progressIndex=10;
+    game.academy=createAcademyState(2);
+    const sameDivision=game.clubs.filter(club=>club.division===game.division);
+    const divisionAverage=sameDivision.flatMap(club=>club.squad)
+      .reduce((sum,player)=>sum+player.overall,0)/sameDivision.reduce((sum,club)=>sum+club.squad.length,0);
+    const rng=gameRandom(game);
+    let signed=0,reachedDivisionAverage=0,reached70=0;
+    const evaluated=new Set<number>();
+    for(let season=1;season<=seasons;season++) {
+      generateAcademyIntake(game,rng);
+      const freeSpaces=Math.max(0,10-game.academy.players.length);
+      const slots=Math.min(4,freeSpaces);
+      const selected=[...game.academy.candidates]
+        .sort((a,b)=>b.potentialRange.max-a.potentialRange.max||b.overall-a.overall||b.potentialRange.min-a.potentialRange.min)
+        .slice(0,slots);
+      for(const candidate of selected) {
+        signAcademyCandidate(game,candidate.id);
+        signed++;
+      }
+      releaseAllAcademyCandidates(game);
+      for(const player of game.academy.players) {
+        if(player.age<19) {
+          developPlayer(player,'academy',2,rng,0);
+          player.age++;
+        } else {
+          agePlayer(player,rng);
+        }
+        if(player.age===21&&!evaluated.has(player.id)) {
+          evaluated.add(player.id);
+          if(player.overall>=divisionAverage)reachedDivisionAverage++;
+          if(player.overall>=70)reached70++;
+        }
+      }
+    }
+    return {seed,seasons,level:2,divisionAverage:+divisionAverage.toFixed(2),signed,age21:evaluated.size,
+      reachedDivisionAverage,reached70};
+  });
+  return {seeds,seasons,level:2,selection:'Highest visible potential range, then current OVR; no paid scouting, loans or facilities. Age-19 prospects are projected as promoted for first-team growth; roster space is not simulated.',
+    rows,totalSigned:rows.reduce((sum,row)=>sum+row.signed,0),
+    totalReachedDivisionAverage:rows.reduce((sum,row)=>sum+row.reachedDivisionAverage,0),
+    totalReached70:rows.reduce((sum,row)=>sum+row.reached70,0)};
 }

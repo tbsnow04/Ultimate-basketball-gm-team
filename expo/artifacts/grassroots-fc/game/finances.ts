@@ -1,6 +1,7 @@
 import type { GameState } from './types';
 import { DIVISIONS, divisionState, sortedTable, prizeMoney, promotionBonus } from './league';
 import { accessCapacity, desiredAttendance, hasFacility, stadiumCapacity } from './progression';
+import { academyWages } from './academy';
 export const STARTING_CASH=80000;
 export function matchdayBudget(game:GameState,home:boolean) {
   const club=game.clubs.find(c=>c.id===game.ownClubId)!;
@@ -12,7 +13,8 @@ export function matchdayBudget(game:GameState,home:boolean) {
   const store=hasFacility(game,'megastore')?Math.round(2400*mult):0;
   // Keep average season cost near the previous baseline, but narrow the wage
   // spread between generated squads so mid-table results can be forecastable.
-  const wages=Math.round(club.squad.reduce((s,p)=>s+Math.max(0,1218+(p.overall-60)*4),0)*mult);
+  const wages=Math.round(club.squad.filter(player=>!player.onLoan)
+    .reduce((s,p)=>s+Math.max(0,1218+(p.overall-60)*4),0)*mult)+academyWages(game);
   return {attendance:home?attendance:Math.round(demand*.15),tickets,sponsorship,store,wages,net:tickets+sponsorship+store-wages};
 }
 export function applyFinances(game:GameState,home:boolean):void {

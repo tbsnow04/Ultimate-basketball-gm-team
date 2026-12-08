@@ -8,6 +8,7 @@ const halftimeSource=readFileSync(new URL('../components/game/HalfTimePanel.tsx'
 const screenSource=readFileSync(new URL('../app/(tabs)/index.tsx',import.meta.url),'utf8');
 const colorsSource=readFileSync(new URL('../constants/colors.ts',import.meta.url),'utf8');
 const clubSource=readFileSync(new URL('../components/game/ClubPanels.tsx',import.meta.url),'utf8');
+const academySource=readFileSync(new URL('../components/game/AcademyPanel.tsx',import.meta.url),'utf8');
 
 test('tactics screen shows only the measured best-fit suggestion',()=>{
   assert.equal((tacticsSource.match(/Best fit for this squad:/g)??[]).length,1);
@@ -85,4 +86,21 @@ test('Club screen shows live board-objective progress and season-end rewards',()
   assert.match(clubSource,/game\.objectives\.side\.progress/);
   assert.match(clubSource,/objectiveReview\.mainCashReward/);
   assert.match(clubSource,/objectiveReview\.sideCashReward/);
+});
+
+test('Academy screen exposes candidate decisions, development, promotion and loans',()=>{
+  assert.match(screenSource,/section==='Academy'&&<AcademyPanel\/>/);
+  assert.match(academySource,/Panel title="Candidates"/);
+  assert.match(academySource,/academy-sign-\$\{candidate\.id\}/);
+  assert.match(academySource,/academy-scout-\$\{candidate\.id\}/);
+  assert.match(academySource,/Panel title="Academy players"/);
+  assert.match(academySource,/academy-promote-\$\{player\.id\}/);
+  assert.match(academySource,/Panel title="On loan and offers"/);
+  assert.match(academySource,/Recent ratings/);
+});
+
+test('Club screen warns about intake deadlines and the age-19 academy rule',()=>{
+  assert.match(clubSource,/Youth Academy notice/);
+  assert.match(clubSource,/released when the first match is played/);
+  assert.match(clubSource,/Season start is blocked until/);
 });

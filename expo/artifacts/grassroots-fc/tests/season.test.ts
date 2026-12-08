@@ -56,7 +56,7 @@ test('save round-trip preserves RNG and the next round; invalid saves are reject
   assert.throws(()=>parseSave(JSON.stringify(corrupt)));
 });
 test('purchases and sales affect cash and persistent squads',()=>{
-  const game=createGame();game.cash=10000000;
+  const game=createGame();game.cash=10000000;ownClub(game).squad.pop();
   const item=game.market[0]!,cash=game.cash;
   buyPlayer(game,item.player.id);assert.equal(game.cash,cash-item.price);assert.ok(ownClub(game).squad.includes(item.player));
   const p=ownClub(game).squad.find(p=>p.position==='DEF')!;
@@ -66,12 +66,14 @@ test('purchases and sales affect cash and persistent squads',()=>{
   assert.equal(game.cash,before+50000);assert.ok(!ownClub(game).squad.some(x=>x.id===p.id));
   assert.ok(game.clubs[1]!.squad.some(x=>x.id===p.id));assert.equal(game.clubs[1]!.squad.length,18);
 });
-test('academy graduates and long-term replacement intake keep squads playable',()=>{
-  const game=createGame(45);game.progressIndex=10;
+test('academy candidates are never auto-signed and free replacements keep squads playable',()=>{
+  const game=createGame(45);game.progressIndex=10;game.academy.level=1;
   for(let n=0;n<14*10;n++) playRound(game);
   for(const club of game.clubs) {
-    assert.ok(club.squad.length>=18&&club.squad.length<=20);
+    assert.equal(club.squad.length,18);
     assert.ok(club.squad.filter(p=>p.position==='GK').length>=2);
     assert.ok(club.squad.every(p=>p.age<44));
   }
+  assert.equal(game.academy.players.length,0);
+  assert.ok(ownClub(game).squad.every(player=>!player.academyGraduate));
 });

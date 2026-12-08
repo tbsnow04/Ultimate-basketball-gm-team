@@ -10,8 +10,9 @@ import { ClubPanel, FinancesPanel, GroundPanel, LeaguePanel } from '@/components
 import { MatchPlayback } from '@/components/game/MatchPlayback';
 import { SquadPanel, TacticsPanel, TransfersPanel } from '@/components/game/SquadPanels';
 import { DebugPanel } from '@/components/game/DebugPanel';
+import { AcademyPanel } from '@/components/game/AcademyPanel';
 import { Button, money, Note, Panel, s } from '@/components/game/UI';
-const sections=['Club','Squad','Tactics','Transfers','League','Finances','Ground','Debug'] as const;
+const sections=['Club','Squad','Tactics','Transfers','Academy','League','Finances','Ground','Debug'] as const;
 type Section=typeof sections[number];
 export default function GameScreen() {
   const {game,ready,error,saveStatus,act,retryLoad,retrySave,newGame,restoreBackup,clearError}=useGame();
@@ -62,10 +63,11 @@ export default function GameScreen() {
         </Panel>}
         {!ready&&!error&&<ActivityIndicator size="large" color={colors.light.primary}/>}
         {ready&&game&&<>
-            {section==='Club'&&<ClubPanel onPlayMatch={()=>{if(act(beginRoundToHalfTime)){setPlaybackAtFullTime(false);setSection('Club');setShowPlayback(true);}}} onViewLatestMatch={()=>{setPlaybackAtFullTime(true);setShowPlayback(true);}}/>}
+            {section==='Club'&&<ClubPanel onPlayMatch={()=>{if(act(beginRoundToHalfTime)){setPlaybackAtFullTime(false);setSection('Club');setShowPlayback(true);}}} onViewLatestMatch={()=>{setPlaybackAtFullTime(true);setShowPlayback(true);}} onOpenAcademy={()=>setSection('Academy')}/>}
           {section==='Squad'&&<SquadPanel/>}
           {section==='Tactics'&&<TacticsPanel/>}
           {section==='Transfers'&&<TransfersPanel/>}
+            {section==='Academy'&&<AcademyPanel/>}
           {section==='League'&&<LeaguePanel/>}
           {section==='Finances'&&<FinancesPanel/>}
           {section==='Ground'&&<GroundPanel/>}

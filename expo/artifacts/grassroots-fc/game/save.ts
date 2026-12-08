@@ -2,17 +2,39 @@ import { z } from 'zod';
 import type { GameState } from './types';
 import { migrateLegacyGame } from './game';
 import { assignSeasonObjectives } from './objectives';
+import { academyCapacity, academySigningSlots, createAcademyState } from './academy';
+import { hasFacility } from './progression';
 
 export const SAVE_KEY='grassroots-fc-expo-v2';
 export const BACKUP_KEY=`${SAVE_KEY}-backup`;
 const nonnegative=z.number().int().nonnegative();
 const player=z.object({
   id:z.number().int().positive(),name:z.string(),position:z.enum(['GK','DEF','MID','FWD']),subPosition:z.string(),
-  age:z.number().int().min(16).max(99),overall:z.number().min(1).max(99),potential:z.number().min(1).max(99),
+  age:z.number().int().min(15).max(99),overall:z.number().min(1).max(99),potential:z.number().min(1).max(99),
   passing:z.number().min(1).max(99),shooting:z.number().min(1).max(99),tackling:z.number().min(1).max(99),
   speed:z.number().min(1).max(99),stamina:z.number().min(1).max(99),composure:z.number().min(1).max(99),
   injury:nonnegative,ban:nonnegative,history:z.array(z.number().min(0).max(10)),
   academyGraduate:z.boolean().optional(),
+  onLoan:z.boolean().optional(),
+  potentialRange:z.object({min:z.number().int().min(1).max(99),max:z.number().int().min(1).max(99)}).optional(),
+});
+const academyCandidate=player.extend({
+  potentialRange:z.object({min:z.number().int().min(1).max(99),max:z.number().int().min(1).max(99)}),
+  scouted:z.boolean(),
+});
+const academyPlayer=academyCandidate.extend({keptThroughSeason:nonnegative.optional()});
+const loanSource=z.enum(['academy','first_team']);
+const loanPlayingTime=z.enum(['High','Medium','Low']);
+const academy=z.object({
+  level:z.number().int().min(0).max(4),players:academyPlayer.array(),candidates:academyCandidate.array(),
+  intakeSeason:z.number().int().positive().nullable(),signedThisIntake:nonnegative,
+  offers:z.object({playerId:nonnegative,source:loanSource,offers:z.object({
+    clubId:z.string(),playingTime:loanPlayingTime,
+  }).array().length(3)}).array(),
+  loans:z.object({
+    playerId:nonnegative,source:loanSource,clubId:z.string(),playingTime:loanPlayingTime,
+    season:z.number().int().positive(),appearances:nonnegative,ratingTrend:z.array(z.number().min(0).max(10)).max(6),
+  }).array(),
 });
 const fixture=z.object({homeId:z.string(),awayId:z.string()});
 const stats=z.object({playerId:nonnegative,goals:nonnegative,assists:nonnegative,yellow:nonnegative,red:z.boolean(),rating:z.number(),playerName:z.string().optional()});
@@ -95,6 +117,7 @@ const worldSchema=legacySchema.omit({table:true,schedule:true}).extend({
   debtWarning:z.boolean().optional(),
   pendingRound:pendingRound.optional(),
   objectives:objectives.optional(),
+  academy:academy.optional(),
   aiQualityTargets:z.array(z.number().min(1).max(99)).length(3).optional(),
   aiTransfers:z.array(z.object({season:nonnegative,clubId:z.string(),playerId:nonnegative,replacedId:nonnegative.optional(),
     reason:z.enum(['vacancy','signing'])})).optional(),
@@ -148,11 +171,33 @@ export function parseSave(raw:string):GameState {
   const parsed=worldSchema.safeParse(data);
   if(!parsed.success) throw new Error('This save is damaged or belongs to an unsupported version. It has not been overwritten.');
   const game=parsed.data;
+  if(!game.academy)game.academy=createAcademyState(hasFacility(game as GameState,'academy')?1:0);
   if(!game.objectives)game.objectives=assignSeasonObjectives(game as GameState);
   if(game.objectives.season!==game.season)throw new Error('Save contains objectives for a different season. It has not been overwritten.');
   const clubIds=new Set(game.clubs.map(c=>c.id));
   const playerIds=game.clubs.flatMap(c=>c.squad.map(p=>p.id));
-  const allIds=[...playerIds,...game.market.map(m=>m.player.id)];
+  const academyIds=[...game.academy.candidates,...game.academy.players].map(player=>player.id);
+  const allIds=[...playerIds,...game.market.map(m=>m.player.id),...academyIds];
+  const managedPlayers=[...game.academy.players,...game.clubs.find(club=>club.id===game.ownClubId)!.squad];
+  const loanedIds=new Set(game.academy.loans.map(loan=>loan.playerId));
+  const academyReferencesValid=game.academy.players.length<=academyCapacity(game.academy.level)&&
+    game.academy.signedThisIntake<=academySigningSlots(game.academy.level)&&
+    (!game.academy.candidates.length||game.academy.intakeSeason===game.season)&&
+    managedPlayers.every(player=>Boolean(player.onLoan)===loanedIds.has(player.id))&&
+    game.academy.candidates.every(player=>player.potential>=player.potentialRange.min&&player.potential<=player.potentialRange.max)&&
+    game.academy.players.every(player=>player.potential>=player.potentialRange.min&&player.potential<=player.potentialRange.max)&&
+    new Set(game.academy.loans.map(loan=>loan.playerId)).size===game.academy.loans.length&&
+    game.academy.loans.every(loan=>{
+      const player=loan.source==='academy'
+        ?game.academy!.players.find(item=>item.id===loan.playerId)
+        :game.clubs.find(club=>club.id===game.ownClubId)?.squad.find(item=>item.id===loan.playerId);
+      return Boolean(player?.onLoan)&&clubIds.has(loan.clubId);
+    })&&game.academy.offers.every(set=>{
+      const player=set.source==='academy'
+        ?game.academy!.players.find(item=>item.id===set.playerId)
+        :game.clubs.find(club=>club.id===game.ownClubId)?.squad.find(item=>item.id===set.playerId);
+      return Boolean(player)&&new Set(set.offers.map(offer=>offer.clubId)).size===3&&set.offers.every(offer=>clubIds.has(offer.clubId));
+    });
   let pendingIsValid=true;
   if(game.pendingRound) {
     const pending=game.pendingRound,ownIndex=game.leagues.flatMap(league=>league.schedule[game.round]!).findIndex(
@@ -195,7 +240,7 @@ export function parseSave(raw:string):GameState {
     allIds.some(id=>id>=game.nextId)||!leaguesValid||
     game.clubs.find(c=>c.id===game.ownClubId)?.division!==game.division||
     game.totals.games!==game.leagues.reduce((s,l)=>s+l.totals.games,0)||
-     game.totals.totalIncome-game.totals.totalWages!==game.totals.operatingNet||!pendingIsValid) {
+    game.totals.totalIncome-game.totals.totalWages!==game.totals.operatingNet||!pendingIsValid||!academyReferencesValid) {
     throw new Error('Save contains invalid club or player records. It has not been overwritten.');
   }
   if(game.pendingRound&&!game.pendingRound.originalChoices) {

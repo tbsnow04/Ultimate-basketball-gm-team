@@ -4,19 +4,18 @@ These are actual outputs from the current local implementation, not hand-entered
 
 ## Current task verification
 
-The full local test suite passed **85 tests, 0 failed**, and the workspace-wide typecheck passed. The seeded diagnostics, including objective calibration and reward-adjusted finance samples, also completed successfully.
-
-The exact pushed-commit fresh-clone output is included in the task completion report.
+The current implementation passed app typecheck, the full local suite (**100 tests, 0 failed**), the seeded diagnostics, and iOS/Android JavaScript export. The Academy screen was opened in a browser with a temporary saved career; all three loan offers rendered and no page errors occurred. The pushed `grassroots-expo` branch was then cloned fresh and checked with a frozen install, typecheck and full test run.
 
 ## Commands and tests
 
 ```sh
-pnpm run typecheck
+pnpm --filter @workspace/grassroots-fc typecheck
 pnpm --filter @workspace/grassroots-fc run test
 pnpm --filter @workspace/grassroots-fc run debug:seasons -- --save
+pnpm --filter @workspace/grassroots-fc exec expo export --platform ios --platform android --output-dir ../../generated-artifacts/native-check
 ```
 
-All three commands passed. `test-coverage.md` lists all 85 tests. The debug command does not mutate the live career; its seeded JSON snapshot is saved under ignored `generated-artifacts/verification/engine-checks.json`.
+All four local commands passed. `test-coverage.md` lists all 100 tests. The debug command does not mutate the live career; its seeded JSON snapshot is saved under ignored `generated-artifacts/verification/engine-checks.json`.
 
 ## Ten-season career output
 
@@ -95,7 +94,7 @@ the final player-rating row and Return button. The half-time state survived a br
 reload; a formation change, style change and one substitution then completed to the
 full-time summary. The yellow-card border rendered as `rgb(197, 150, 0)`.
 
-Previous scroll baseline (CSS pixels, 390×844 Chromium viewport), captured before the new Club objective panel. The current 402×1600 preview shows the objective panel and the Club footer rendering.
+Measured scroll output (CSS pixels, 390×844 Chromium viewport) from the previous baseline, captured before the new Club objective panel. The current 402×1600 preview shows the objective panel and the Club footer rendering.
 
 | Screen | Content / viewport height | Maximum scroll | End reached |
 | --- | ---: | ---: | --- |
@@ -246,14 +245,37 @@ Across three fixed seeds and twenty seasons per seed, an unchanged club met its 
 
 ## Finance samples
 
-100 generated squads per row; mid-table finish is position 5. Values include objective rewards; base net excludes them. Promoted samples use the new division's rates.
+100 generated squads per row; each sample includes eight signed Level-2 academy players and their payroll. Mid-table finish is position 5. Values include objective rewards; base net excludes them. Promoted samples use the new division's rates.
 
-| Division | Mid-table net (with rewards; base) | Promoted next-division first season |
-| --- | --- | --- |
-| Division Two | £15,068.88 (£2,712 to £25,720; base £1,568.88) | Division One: £49,996.60 (£43,194 to £54,408; base £18,996.60); all nonnegative |
-| Division One | £33,196.60 (£26,394 to £37,608; base £2,196.60) | Premier: £70,137.76 (£60,424 to £76,440; base £27,137.76); all nonnegative |
-| Premier Division | £46,137.76 (£36,424 to £52,440; base £3,137.76) | — |
+| Division | Mid-table net (mean; min–max, with rewards) | Base net (mean; min–max) | Promoted first season (mean; all nonnegative) |
+| --- | --- | --- | --- |
+| Division Two | £13,387.06; £1,088–£24,012 | -£112.94; -£4,912–£3,012 | Division One: £47,642.22; base mean £16,642.22 |
+| Division One | £30,842.22; £24,126–£35,214 | -£157.78; -£6,874–£4,214 | Premier: £66,774.54; base mean £23,774.54 |
+| Premier Division | £42,774.54; £33,176–£49,024 | -£225.46; -£9,824–£6,024 | — |
 
-Mean main/side rewards are £7,500/£6,000 in Division Two, £22,000/£9,000 in Division One, and £31,000/£12,000 in the Premier Division. The base mid-table samples stay within ±£10,000 of break-even; every promoted sample remains nonnegative after the rewards.
+Mean main/side rewards are £7,500/£6,000 in Division Two, £22,000/£9,000 in Division One, and £31,000/£12,000 in the Premier Division. All three base mid-table samples stay within ±£10,000 of break-even; every promoted sample remains nonnegative after the rewards.
 
 This current 10-season seed produced no debt warning or forced sale; objective rewards are reported separately from operating income.
+
+## Youth Academy
+
+The first Academy step on the campus track creates Level 1. Upgrades cost £30,000, £60,000 and £100,000 for Levels 2–4. Level configuration is:
+
+| Level | Spaces | Signings per intake | Candidates per intake |
+| ---: | ---: | ---: | ---: |
+| 1 | 8 | 3 | 6 |
+| 2 | 10 | 4 | 7 |
+| 3 | 12 | 5 | 8 |
+| 4 | 14 | 6 | 9 |
+
+Candidate OVR is 35–50 at age 15–16. Potential stays hidden inside a range that narrows with age, the Scouting facility and paid scouting. A 100-sample growth check for the same age-16 profile at Level 2 measured mean OVR gains of **1.08** for Low-time loans, **2.17** for Academy training and **5.16** for High-time loans. A Level-4 Academy averaged **2.60**, and adding one training facility at Level 2 averaged **2.64**.
+
+The Level-2, ten-season cohort check uses three seeds. Candidates are chosen by their visible upper potential estimate, then current OVR; space limits the 30 total signings to 10. At age 19, prospects are projected as promoted and receive first-team growth through age 21. This is a cohort projection: first-team roster space is not simulated.
+
+| Seed | Division average OVR | Signed | Evaluated at 21 | Reached division average | Reached 70+ |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 20261230 | 61.64 | 10 | 10 | 6 | 0 |
+| 20261231 | 61.81 | 10 | 10 | 2 | 0 |
+| 20261232 | 61.47 | 10 | 10 | 1 | 0 |
+
+Across the three seeds, **9 of 30** reached the division-average first-team OVR by age 21 (**3 per ten-season run**); **0 of 30** reached 70 by that age. Seed-to-seed results ranged from 1 to 6 reaching the division average.
