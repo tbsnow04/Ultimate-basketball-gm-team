@@ -303,9 +303,9 @@ The three-seed cohort diagnostic runs ten intake seasons, then follows the signe
 | Seed | Signed | Reached division average | Reached 70+ by 21 | Offers (H/R/M/L) | Accepted (H/R/M/L) | Promoted / released |
 | ---: | ---: | ---: | ---: | --- | --- | --- |
 | 20261230 | 41 | 8 | 8 | 10 / 82 / 87 / 67 | 9 / 73 / 0 / 0 | 8 / 33 |
-| 20261231 | 42 | 8 | 8 | 15 / 84 / 87 / 66 | 12 / 73 / 0 / 0 | 8 / 34 |
+| 20261231 | 42 | 8 | 8 | 15 / 84 / 87 / 66 | 11 / 73 / 0 / 0 | 8 / 34 |
 | 20261232 | 43 | 3 | 3 | 3 / 86 / 90 / 79 | 3 / 83 / 0 / 0 | 3 / 40 |
-| **Total** | **126** | **19** | **19** | **28 / 252 / 264 / 212** | **24 / 229 / 0 / 0** | **19 / 107** |
+| **Total** | **126** | **19** | **19** | **28 / 252 / 265 / 211** | **23 / 229 / 0 / 0** | **19 / 107** |
 
 Across three seeds, Scenario A produced 1 player at 70+ (0.33 per seed), below the 2–4 target. Scenario B produced 19 (6.33 per seed), with results of 8, 8 and 3; two seeds remain above the 4–6 target. Reducing non-league development from 3.5 to 3.0 lowered the B total from the initial 22 to 19, but the targets are not fully met. Each seed spent £30,000 on 20 paid scouts.
 
