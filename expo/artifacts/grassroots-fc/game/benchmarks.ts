@@ -391,14 +391,16 @@ export function runAcademyDevelopment(
         const record=cohort.get(player.id);
         if(!record)throw new Error(`Academy player ${player.id} has no cohort record.`);
         releaseAcademyPlayer(game,player.id);
-        if(player.overall>=divisionAverage) {
+        const potentialMidpoint=(player.potentialRange.min+player.potentialRange.max)/2;
+        if(player.overall>=divisionAverage-6||potentialMidpoint>=70) {
           record.promoted=true;
-          record.reachedDivisionAverage=true;
+          record.reachedDivisionAverage=player.overall>=divisionAverage;
           record.reached70=player.overall>=70;
           promotedPlayers.push(player);
           promoted++;
         } else {
           record.released=true;
+          record.reachedDivisionAverage=player.overall>=divisionAverage;
           record.reached70=player.overall>=70;
           released++;
         }
@@ -470,7 +472,7 @@ export function runAcademyDevelopment(
   return {
     scenario, seeds,seasons,level,facilities,
     selection:'Scout the top 2 by visible potential range each intake; sign up to level slots and available Academy capacity.',
-    progression:'At age 19, promote players at or above the original division average and release the rest; promoted players continue with normal first-team aging through age 21.',
+    progression:'At age 19, promote players with current overall >= division average - 6 or potential range midpoint >= 70 and release the rest; promoted players continue with normal first-team aging through age 21.',
     loans:'Generate two league offers and one non-league offer per eligible Academy player; accept the best playing-time grade.',
     setupCosts:'Facilities and Academy upgrades assumed already built; paid scouting fees are charged. Fixtures and wages are not simulated.',
     rows,totalSigned:rows.reduce((sum,row)=>sum+row.signed,0),

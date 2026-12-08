@@ -60,11 +60,14 @@ test('purchases and sales affect cash and persistent squads',()=>{
   const item=game.market[0]!,cash=game.cash;
   buyPlayer(game,item.player.id);assert.equal(game.cash,cash-item.price);assert.ok(ownClub(game).squad.includes(item.player));
   const p=ownClub(game).squad.find(p=>p.position==='DEF')!;
+  p.academyGraduate=true;p.wonderkidGem=true;p.wonderkidDiscovered=true;
   listPlayer(game,p.id,gameRandom(game));
   game.listings[0]!.offers.push({id:90000,clubId:game.clubs[1]!.id,amount:50000});
   const before=game.cash;acceptOffer(game,p.id,90000);
   assert.equal(game.cash,before+50000);assert.ok(!ownClub(game).squad.some(x=>x.id===p.id));
-  assert.ok(game.clubs[1]!.squad.some(x=>x.id===p.id));assert.equal(game.clubs[1]!.squad.length,18);
+  const moved=game.clubs[1]!.squad.find(x=>x.id===p.id);
+  assert.ok(moved);assert.equal(game.clubs[1]!.squad.length,18);
+  assert.equal(moved.academyGraduate,true);assert.equal(moved.wonderkidGem,true);assert.equal(moved.wonderkidDiscovered,true);
 });
 test('academy candidates are never auto-signed and free replacements keep squads playable',()=>{
   const game=createGame(45);game.facilities=['academy'];game.academy.level=1;

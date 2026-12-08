@@ -5,28 +5,31 @@ import { buildMatchTimeline } from '@/game/playback';
 import type { MatchResult, Player } from '@/game/types';
 import type { MatchTimelineEntry } from '@/game/playback';
 import { s } from './UI';
+import { formatPlayerName } from './playerBadges';
 
 const c=colors.light;
 function playerName(players:Player[],id:number|undefined):string {
   if(id===undefined)return '';
-  return players.find(player=>player.id===id)?.name??`Player ${id}`;
+  const player=players.find(item=>item.id===id);
+  return player?formatPlayerName(player):`Player ${id}`;
 }
 function TimelineEvent({entry,homePlayers,awayPlayers}:{
   entry:MatchTimelineEntry;homePlayers:Player[];awayPlayers:Player[];
 }) {
   const event=entry.event;
   const players=entry.side==='home'?homePlayers:awayPlayers;
-  const name=event.playerName??(event.type==='goal'?playerName(players,event.chance?.attackerId??event.playerId):playerName(players,event.playerId));
+  const involved=players.find(player=>player.id===(event.type==='goal'?event.chance?.attackerId??event.playerId:event.playerId));
+  const name=involved?formatPlayerName(involved):event.playerName??playerName(players,event.playerId);
   let icon='🩹',detail='';
   if(event.type==='goal') {
     icon='⚽';
     const assisterId=event.chance?.assisterId??event.assistId;
-    detail=assisterId===undefined?'':`Assist: ${event.assistName??playerName(players,assisterId)}`;
+    detail=assisterId===undefined?'':`Assist: ${playerName(players,assisterId)||event.assistName||''}`;
   } else if(event.type==='yellow')icon='🟨';
   else if(event.type==='red')icon='🟥';
   else if(event.type==='sub') {
     icon='🔄';
-    detail=event.replacedPlayerId===undefined?'':`Off: ${event.replacedPlayerName??playerName(players,event.replacedPlayerId)}`;
+    detail=event.replacedPlayerId===undefined?'':`Off: ${playerName(players,event.replacedPlayerId)||event.replacedPlayerName||''}`;
   }
   return <View style={[
     styles.event,entry.side==='home'?styles.home:styles.away,

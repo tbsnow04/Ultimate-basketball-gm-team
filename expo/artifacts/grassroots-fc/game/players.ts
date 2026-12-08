@@ -23,9 +23,13 @@ export function potentialRangeWidth(age:number,scouting:boolean,paidScout=false)
   return paidScout?Math.min(3,ageWidth):Math.min(scouting?7:12,ageWidth);
 }
 export function potentialRangeFor(potential:number,halfWidth:number,rng:Random):PotentialRange {
-  const radius=Math.max(0,Math.min(Math.floor(halfWidth),Math.floor(potential)-1,99-Math.ceil(potential)));
+  const maxRadiusAtCeiling=Math.floor((99-Math.ceil(potential))/2);
+  const radius=Math.max(0,Math.min(Math.floor(halfWidth),Math.floor(potential)-1,maxRadiusAtCeiling));
   const center=Math.floor(potential)+integer(rng,-radius,radius);
   return {min:center-radius,max:center+radius};
+}
+export function applyWonderkidPotentialBonus(potential:number,isGem:boolean):number {
+  return isGem?Math.min(90,potential+10):potential;
 }
 export function narrowPotentialRange(
   potential:number,previous:PotentialRange,halfWidth:number,rng:Random,

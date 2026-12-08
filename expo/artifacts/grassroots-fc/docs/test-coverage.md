@@ -1,6 +1,6 @@
 # Automated test coverage
 
-The latest full run passed **111 tests, 0 failed**. One line per test:
+The latest full run passed **114 tests, 0 failed**. One line per test:
 
 1. A 15-OVR quality gap produces 65–75% strong-team wins and at most 15% losses in 5,000 games.
 2. Twenty thousand equal-60 OVR games retain 2.7 goals and 45/25/30 home/draw/away results.
@@ -113,3 +113,6 @@ The latest full run passed **111 tests, 0 failed**. One line per test:
 109. Version-3 saves retain stadium progress and every previously built facility.
 110. Three seeded budget scenarios reach Grand Entrance and Women's Stadium within the target windows.
 111. The Ground screen separates the stadium path from independent facility purchases.
+112. Five thousand candidates across all Academy levels produce about 5% Wonderkids; gem potential stays at or below 90 and remains inside its shown range.
+113. Only a paid scout reveals a Wonderkid; an undiscovered gem remains unmarked, discovery persists through save/load, and invalid discovery flags are rejected.
+114. Player badges and explanations are ordered correctly; Academy and Wonderkid status survives promotion and transfer.

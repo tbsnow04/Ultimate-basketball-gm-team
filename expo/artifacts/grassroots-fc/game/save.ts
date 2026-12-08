@@ -15,6 +15,7 @@ const player=z.object({
   speed:z.number().min(1).max(99),stamina:z.number().min(1).max(99),composure:z.number().min(1).max(99),
   injury:nonnegative,ban:nonnegative,history:z.array(z.number().min(0).max(10)),
   academyGraduate:z.boolean().optional(),
+  wonderkidGem:z.boolean().optional(),wonderkidDiscovered:z.boolean().optional(),
   onLoan:z.boolean().optional(),
   potentialRange:z.object({min:z.number().int().min(1).max(99),max:z.number().int().min(1).max(99)}).optional(),
 });
@@ -37,7 +38,9 @@ const academy=z.object({
   }).array(),
 });
 const fixture=z.object({homeId:z.string(),awayId:z.string()});
-const stats=z.object({playerId:nonnegative,goals:nonnegative,assists:nonnegative,yellow:nonnegative,red:z.boolean(),rating:z.number(),playerName:z.string().optional()});
+const stats=z.object({playerId:nonnegative,goals:nonnegative,assists:nonnegative,yellow:nonnegative,red:z.boolean(),rating:z.number(),
+  playerName:z.string().optional(),academyGraduate:z.boolean().optional(),wonderkidGem:z.boolean().optional(),
+  wonderkidDiscovered:z.boolean().optional()});
 const result=fixture.extend({
   homeGoals:nonnegative,awayGoals:nonnegative,homeShots:nonnegative,awayShots:nonnegative,
   homeSOT:nonnegative,awaySOT:nonnegative,homePossession:z.number(),homeCorners:nonnegative,awayCorners:nonnegative,
@@ -194,6 +197,9 @@ export function parseSave(raw:string):GameState {
   const rangesValid=allPlayers.every(player=>!player.potentialRange||
     player.potential>=player.potentialRange.min&&player.potential<=player.potentialRange.max&&
     player.potentialRange.min<=player.potentialRange.max);
+  const wonderkidFlagsValid=allPlayers.every(player=>
+    (player.wonderkidGem!==true||player.potential<=90)&&
+    (player.wonderkidDiscovered!==true||player.wonderkidGem===true));
   const facilitiesValid=game.facilities.length===new Set(game.facilities).size&&
     game.facilities.every(id=>['trainingPitch','medical','academy','scouting','megastore','clubOffices','indoorTraining'].includes(id));
   const managedPlayers=[...game.academy.players,...game.clubs.find(club=>club.id===game.ownClubId)!.squad];
@@ -262,7 +268,7 @@ export function parseSave(raw:string):GameState {
       l.totals.games===game.round*4;
   });
   if(clubIds.size!==24||!clubIds.has(game.ownClubId)||new Set(allIds).size!==allIds.length||
-    allIds.some(id=>id>=game.nextId)||!leaguesValid||!facilitiesValid||!rangesValid||
+     allIds.some(id=>id>=game.nextId)||!leaguesValid||!facilitiesValid||!rangesValid||!wonderkidFlagsValid||
     game.clubs.find(c=>c.id===game.ownClubId)?.division!==game.division||
     game.totals.games!==game.leagues.reduce((s,l)=>s+l.totals.games,0)||
     game.totals.totalIncome-game.totals.totalWages!==game.totals.operatingNet||!pendingIsValid||!academyReferencesValid) {

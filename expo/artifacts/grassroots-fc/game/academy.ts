@@ -4,7 +4,7 @@ import type {
 } from './types';
 import { clamp, choose, gameRandom, integer } from './random';
 import {
-  createPlayer, narrowPotentialRange, overallRating, potentialRangeFor,
+  applyWonderkidPotentialBonus, createPlayer, narrowPotentialRange, overallRating, potentialRangeFor,
   potentialRangeWidth, POSITIONS,
 } from './players';
 import { DIVISIONS } from './league';
@@ -63,11 +63,14 @@ function createCandidate(game:GameState,rng:Random):AcademyCandidate {
   player.overall=overallRating(player);
   player.age=integer(rng,15,16);
   const level=game.academy.level;
-  player.potential=clamp(player.overall+integer(rng,17+(level-1)*3,28+(level-1)*3),player.overall,96);
+  const basePotential=clamp(player.overall+integer(rng,17+(level-1)*3,28+(level-1)*3),player.overall,96);
+  const wonderkidGem=rng()<.05;
+  player.potential=applyWonderkidPotentialBonus(basePotential,wonderkidGem);
   player.history=[];player.injury=0;player.ban=0;player.academyGraduate=false;
   const scouting=hasFacility(game,'scouting');
   return {
     ...player,
+    wonderkidGem,wonderkidDiscovered:false,
     potentialRange:potentialRangeFor(player.potential,potentialRangeWidth(player.age,scouting),rng),
     scouted:false,
   };
@@ -107,6 +110,7 @@ export function scoutAcademyCandidate(game:GameState,id:number):number {
   const cost=academyScoutCost(game);
   if(game.cash<cost)throw new Error('Not enough cash to scout this candidate.');
   game.cash-=cost;candidate.scouted=true;
+  if(candidate.wonderkidGem)candidate.wonderkidDiscovered=true;
   candidate.potentialRange=narrowPotentialRange(candidate.potential,candidate.potentialRange,
     potentialRangeWidth(candidate.age,hasFacility(game,'scouting'),true),gameRandom(game));
   game.ledger.push({season:game.season,round:game.round+1,description:`Scouted academy candidate: ${candidate.name}`,amount:-cost});
@@ -116,7 +120,7 @@ export function signAcademyCandidate(game:GameState,id:number):AcademyPlayer {
   const candidate=findCandidate(game,id);
   if(game.academy.players.length>=academyCapacity(game.academy.level))throw new Error('The academy is full. Promote, loan or release a player first.');
   if(game.academy.signedThisIntake>=academySigningSlots(game.academy.level))throw new Error('You have used all signing places for this intake.');
-  const player:AcademyPlayer={...candidate,academyGraduate:true};
+  const player:AcademyPlayer={...candidate,academyGraduate:false};
   game.academy.players.push(player);
   game.academy.candidates=game.academy.candidates.filter(item=>item.id!==id);
   game.academy.signedThisIntake++;

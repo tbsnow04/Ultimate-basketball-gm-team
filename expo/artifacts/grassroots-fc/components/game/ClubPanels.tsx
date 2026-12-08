@@ -14,6 +14,7 @@ import {
 import { currentClubPosition } from '@/game/objectives';
 import { academyAgeLimitPlayers } from '@/game/academy';
 import { Button, Line, money, Note, Panel, s } from './UI';
+import { formatPlayerName } from './playerBadges';
 import colors from '@/constants/colors';
 export function ClubPanel({onPlayMatch,onViewLatestMatch,onOpenAcademy}:{onPlayMatch:()=>void;onViewLatestMatch:()=>void;onOpenAcademy:()=>void}) {
   const {game}=useGame();
@@ -27,8 +28,8 @@ export function ClubPanel({onPlayMatch,onViewLatestMatch,onOpenAcademy}:{onPlayM
   return <>
     {(game.academy.candidates.length>0||overdue.length>0||approaching.length>0)&&<Panel title="Youth Academy notice">
       {game.academy.candidates.length>0&&<Note>{game.academy.candidates.length} candidates are waiting for a decision. Any unsigned candidates are released when the first match is played.</Note>}
-      {approaching.length>0&&<Note>{approaching.map(p=>p.name).join(', ')} {approaching.length===1?'is':'are'} 18. Plan promotion or release before the following season.</Note>}
-      {overdue.length>0&&<Text style={[s.text,{fontWeight:'700'}]}>Season start is blocked until {overdue.map(p=>p.name).join(', ')} {overdue.length===1?'is':'are'} promoted or released.</Text>}
+      {approaching.length>0&&<Note>{approaching.map(p=>formatPlayerName(p)).join(', ')} {approaching.length===1?'is':'are'} 18. Plan promotion or release before the following season.</Note>}
+      {overdue.length>0&&<Text style={[s.text,{fontWeight:'700'}]}>Season start is blocked until {overdue.map(p=>formatPlayerName(p)).join(', ')} {overdue.length===1?'is':'are'} promoted or released.</Text>}
       <Button title="Open Youth Academy" secondary id="club-open-academy" onPress={onOpenAcademy}/>
     </Panel>}
     {summary&&game.round===0&&<Panel title={`Season ${summary.season} review`}>
@@ -96,7 +97,7 @@ export function LeaguePanel() {
     </Panel>
     {selected&&<Panel title={`${selected.name} · squad`}>
       <Note>{selected.squad.length} players · average age {averageAge(selected.squad).toFixed(1)}</Note>
-      {selected.squad.map(p=><Line key={p.id} label={`${p.name} · ${p.subPosition} · ${p.age}`} value={`${p.overall} OVR${p.injury?' · Injured':''}${p.ban?' · Banned':''}`}/>)}
+      {selected.squad.map(p=><Line key={p.id} label={`${formatPlayerName(p)} · ${p.subPosition} · ${p.age}`} value={`${p.overall} OVR${p.injury?' · Injured':''}${p.ban?' · Banned':''}`}/>)}
     </Panel>}
     <Panel title="Next round">
       {league.schedule[game.round]!.map(f=><Text key={f.homeId} style={s.text}>{game.clubs.find(c=>c.id===f.homeId)!.name} vs {game.clubs.find(c=>c.id===f.awayId)!.name}</Text>)}

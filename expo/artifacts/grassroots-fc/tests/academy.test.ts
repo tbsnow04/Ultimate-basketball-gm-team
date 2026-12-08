@@ -18,6 +18,7 @@ import { parseSave } from '../game/save';
 import { updateSeasonObjectiveAfterRound } from '../game/objectives';
 import type { MatchResult } from '../game/types';
 import { MAX_SQUAD_SIZE } from '../game/constants';
+import { playerBadgePrefix } from '../components/game/playerBadges';
 
 function buildAcademy(seed=1) {
   const game=createGame(seed);
@@ -236,6 +237,7 @@ test('age-19 players block the next season until promoted or released',()=>{
   const game=buildAcademy(8);game.academy.level=1;
   generateAcademyIntake(game,seededRandom(200));
   const player=signAcademyCandidate(game,game.academy.candidates[0]!.id);
+  assert.equal(player.academyGraduate,false);
   player.age=19;
   assert.throws(()=>playRound(game),/Promote or release age-19/);
   releaseAcademyPlayer(game,player.id);
@@ -252,6 +254,7 @@ test('promotion creates an academy graduate that still counts for the appearance
   club.squad.pop();
   const promoted=promoteAcademyPlayer(game,player.id);
   assert.equal(promoted.academyGraduate,true);
+  assert.equal(playerBadgePrefix(promoted),'🎓 ');
   assert.equal(club.squad.length,MAX_SQUAD_SIZE);
   game.objectives.side={id:'academy-appearances',kind:'academy_appearances',title:'Academy appearances',target:1,progress:0,completed:false};
   const result:MatchResult={

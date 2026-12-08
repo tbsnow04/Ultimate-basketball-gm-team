@@ -9,6 +9,7 @@ const screenSource=readFileSync(new URL('../app/(tabs)/index.tsx',import.meta.ur
 const colorsSource=readFileSync(new URL('../constants/colors.ts',import.meta.url),'utf8');
 const clubSource=readFileSync(new URL('../components/game/ClubPanels.tsx',import.meta.url),'utf8');
 const academySource=readFileSync(new URL('../components/game/AcademyPanel.tsx',import.meta.url),'utf8');
+const playerBadgesSource=readFileSync(new URL('../components/game/playerBadges.ts',import.meta.url),'utf8');
 
 test('tactics screen shows only the measured best-fit suggestion',()=>{
   assert.equal((tacticsSource.match(/Best fit for this squad:/g)??[]).length,1);
@@ -76,8 +77,26 @@ test('a pending match resumes from the saved half-time state',()=>{
 
 test('match ratings use event-derived emoji markers without redundant stat labels',()=>{
   assert.match(playbackSource,/playerEventMarkers\(match,clubId,stat\.playerId\)/);
-  assert.match(playbackSource,/stat\.playerName\?\?player\?\.name/);
+  assert.match(playbackSource,/player\?formatPlayerName\(player\)/);
+  assert.match(playbackSource,/playerBadgePrefix\(\{/);
+  assert.match(playbackSource,/label=\{`\$\{name\}\$\{markers\.length/);
   assert.doesNotMatch(playbackSource,/· \$\{stat\.goals\}G/);
+});
+
+test('Academy gem note, player badges and badge explanations use the persisted flags',()=>{
+  assert.match(playerBadgesSource,/player\.academyGraduate/);
+  assert.match(playerBadgesSource,/player\.wonderkidGem&&player\.wonderkidDiscovered/);
+  assert.match(playerBadgesSource,/Academy graduate — promoted from your Youth Academy/);
+  assert.match(academySource,/wonderkidScoutNote\(candidate\)/);
+  assert.match(academySource,/formatPlayerName\(candidate\)/);
+  assert.match(tacticsSource,/formatPlayerName\(p\)/);
+  assert.match(tacticsSource,/playerBadgeExplanations\(p\)/);
+  assert.match(halftimeSource,/formatPlayerName\(player\)/);
+  assert.match(playbackSource,/playerBadgePrefix\(/);
+  assert.match(playbackSource,/formatPlayerNamesInText\(buildupLines/);
+  assert.match(playbackSource,/formatPlayerNamesInText\(event\.text/);
+  assert.match(playbackSource,/markers\.join\(' '\)/);
+  assert.match(playerBadgesSource,/⭐ Our scout thinks he could be something special\./);
 });
 
 test('Club screen shows live board-objective progress and season-end rewards',()=>{

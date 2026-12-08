@@ -11,6 +11,7 @@ import type { PlaybackSpeed } from '@/game/playback';
 import { Button, Line, Note, s } from './UI';
 import { HalfTimePanel } from './HalfTimePanel';
 import { MatchTimeline as TimelineView } from './MatchPlaybackTimeline';
+import { formatPlayerName, formatPlayerNamesInText, playerBadgePrefix } from './playerBadges';
 
 type Phase='advance'|'halftime'|'build'|'reveal'|'fulltime';
 const c=colors.light;
@@ -28,7 +29,8 @@ const momentLabel=(event:MatchEvent)=>{
 
 function playerName(players:Player[],id:number|undefined):string {
   if(id===undefined)return '';
-  return players.find(player=>player.id===id)?.name??`Player ${id}`;
+  const player=players.find(item=>item.id===id);
+  return player?formatPlayerName(player):`Player ${id}`;
 }
 
 function ToneEvent({event,homePlayers,awayPlayers,homeClubId}:{
@@ -41,7 +43,7 @@ function ToneEvent({event,homePlayers,awayPlayers,homeClubId}:{
       <Text style={styles.eventTitle}>{momentLabel(event)}</Text>
       <Text style={styles.eventMinute}>{event.minute}′</Text>
     </View>
-    <Text style={styles.eventText}>{event.text}</Text>
+    <Text style={styles.eventText}>{formatPlayerNamesInText(event.text,[...homePlayers,...awayPlayers])}</Text>
     {event.chance?.goalkeeperId!==undefined&&event.type==='save'&&
       <Note>Saved by {playerName(event.clubId===homeClubId?awayPlayers:homePlayers,event.chance.goalkeeperId)}.</Note>}
   </View>;
@@ -55,8 +57,12 @@ function PlayerRatings({stats,players,title,match,clubId}:{
     {stats.map(stat=>{
       const player=players.find(item=>item.id===stat.playerId);
       const markers=playerEventMarkers(match,clubId,stat.playerId);
+      const name=player?formatPlayerName(player):`${playerBadgePrefix({
+        academyGraduate:stat.academyGraduate,wonderkidGem:stat.wonderkidGem,
+        wonderkidDiscovered:stat.wonderkidDiscovered,
+      })}${stat.playerName??`Player ${stat.playerId}`}`;
       return <Line key={stat.playerId}
-        label={`${stat.playerName??player?.name??`Player ${stat.playerId}`}${markers.length?` ${markers.join(' ')}`:''}`}
+        label={`${name}${markers.length?` ${markers.join(' ')}`:''}`}
         value={stat.rating.toFixed(1)}/>;
     })}
   </View>;
@@ -214,7 +220,9 @@ export function MatchPlayback({
       <View style={styles.liveArea}>
         {buildupEvent&&<View style={styles.buildup}>
           <Text style={styles.buildupLabel}>CHANCE · STEP {buildStep+1} OF {buildupLines.length}</Text>
-          <Text accessibilityLiveRegion="polite" style={styles.buildupText}>{buildupLines[buildStep]??''}</Text>
+           <Text accessibilityLiveRegion="polite" style={styles.buildupText}>
+             {formatPlayerNamesInText(buildupLines[buildStep]??'',[...homePlayers,...awayPlayers])}
+           </Text>
         </View>}
         {currentEvent&&<ToneEvent event={currentEvent} homePlayers={homePlayers} awayPlayers={awayPlayers} homeClubId={playbackMatch.homeId}/>}
         {!currentEvent&&!buildupEvent&&previousEvent&&<ToneEvent event={previousEvent} homePlayers={homePlayers} awayPlayers={awayPlayers} homeClubId={playbackMatch.homeId}/>}
@@ -224,7 +232,7 @@ export function MatchPlayback({
           <ScrollView style={styles.liveEventScroll} contentContainerStyle={styles.liveEventContent} scrollEnabled={visibleEvents.length>3}>
             {visibleEvents.length?visibleEvents.map((event,index)=><View testID="live-event-item" key={`${event.minute}-${index}`} style={styles.liveEventItem}>
               <Text style={styles.liveEventLabel}>{event.minute}′ · {momentLabel(event)}</Text>
-              <Text style={styles.liveEventText}>{event.text}</Text>
+               <Text style={styles.liveEventText}>{formatPlayerNamesInText(event.text,[...homePlayers,...awayPlayers])}</Text>
             </View>):<Note>Match events will appear here.</Note>}
           </ScrollView>
         </View>

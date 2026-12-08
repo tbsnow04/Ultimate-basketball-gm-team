@@ -72,7 +72,13 @@ function refreshActiveState(home:Club,away:Club,state:MatchEngineState) {
 function activeStatList(club:Club,stats:PlayerMatchStats[]) {
   return club.squad.flatMap(player=>{
     const item=stats.find(candidate=>candidate.playerId===player.id);
-    return item?[{...item,playerName:item.playerName??player.name}]:[];
+    return item?[{
+      ...item,
+      playerName:item.playerName??player.name,
+      academyGraduate:player.academyGraduate===true,
+      wonderkidGem:player.wonderkidGem===true,
+      wonderkidDiscovered:player.wonderkidGem===true&&player.wonderkidDiscovered===true,
+    }]:[];
   });
 }
 function snapshot(home:Club,away:Club,state:MatchEngineState):MatchResult {

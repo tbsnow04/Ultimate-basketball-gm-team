@@ -8,6 +8,7 @@ import { tacticalFit } from '@/game/tactics';
 import type { Formation, GameState, HalfTimeChoices, MatchEngineState, MatchResult, PlayStyle, PendingRoundState } from '@/game/types';
 import { Button, FitNote, Line, Note, Panel, s } from './UI';
 import { MatchTimeline } from './MatchPlaybackTimeline';
+import { formatPlayerName } from './playerBadges';
 
 const FORMATIONS:Formation[]=['4-4-2','4-3-3','5-3-2'];
 const STYLES:PlayStyle[]=['Possession','Counter-attack','High press'];
@@ -46,7 +47,7 @@ export function HalfTimePanel({game,match,pending,onContinue}:{
   const bench=club.squad.filter(player=>available(player)&&!used.has(player.id));
   const names=(ids:number[])=>ids.flatMap(id=>{
     const player=club.squad.find(candidate=>candidate.id===id);
-    return player?[player.name]:[];
+    return player?[formatPlayerName(player)]:[];
   }).join(', ');
   const addChange=(inId:number)=>{
     if(selectedOut===null||remaining<=0)return;
@@ -86,17 +87,17 @@ export function HalfTimePanel({game,match,pending,onContinue}:{
        <Note>Injury replacements count toward your three-substitution limit. You have {remaining} remaining. {projectedActive.length} players currently on the pitch.</Note>
       <Note>On pitch: {names(projectedActive)||'No players listed'}</Note>
       {remaining>0&&<>
-        <Text style={s.text}>{selectedPlayer?`Choose a replacement for ${selectedPlayer.name}.`:'Choose a player to take off.'}</Text>
+          <Text style={s.text}>{selectedPlayer?`Choose a replacement for ${formatPlayerName(selectedPlayer)}.`:'Choose a player to take off.'}</Text>
         <View style={s.row}>{projectedActive.map(id=>{
           const player=club.squad.find(candidate=>candidate.id===id);
           if(!player)return null;
-          return <Button key={id} title={`${selectedOut===id?'Selected off: ':''}${player.name} · ${player.position}`}
+          return <Button key={id} title={`${selectedOut===id?'Selected off: ':''}${formatPlayerName(player)} · ${player.position}`}
             secondary={selectedOut!==id} id={`halftime-sub-out-${id}`} onPress={()=>setSelectedOut(id)}/>;
         })}</View>
         {selectedOut!==null&&<View style={styles.replacementChoices}>
           <Text style={s.text}>Available replacements</Text>
           {bench.length?bench.map(player=><Button key={player.id}
-            title={`${player.name} · ${player.position} · ${player.overall} OVR`}
+            title={`${formatPlayerName(player)} · ${player.position} · ${player.overall} OVR`}
             secondary id={`halftime-sub-in-${player.id}`} onPress={()=>addChange(player.id)}/>)
             :<Note>No unused, available players are on the bench.</Note>}
         </View>}
@@ -107,7 +108,7 @@ export function HalfTimePanel({game,match,pending,onContinue}:{
           const outgoing=club.squad.find(player=>player.id===change.outId);
           const incoming=club.squad.find(player=>player.id===change.inId);
           return <View key={`${change.outId}-${change.inId}`} style={s.line}>
-            <Text style={[s.text,{flex:1}]}>{outgoing?.name} off · {incoming?.name} on</Text>
+             <Text style={[s.text,{flex:1}]}>{outgoing?formatPlayerName(outgoing):'Player'} off · {incoming?formatPlayerName(incoming):'Player'} on</Text>
             <Button title="Remove" secondary id={`halftime-sub-remove-${index}`}
               onPress={()=>{setChanges(previous=>previous.filter((_,i)=>i!==index));setSelectedOut(null);}}/>
           </View>;

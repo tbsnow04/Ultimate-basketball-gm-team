@@ -8,6 +8,8 @@ export interface Player extends Attributes {
   id: number; name: string; position: Position; subPosition: string; age: number;
   overall: number; potential: number; injury: number; ban: number; history: number[];
   academyGraduate?:boolean;
+  wonderkidGem?:boolean;
+  wonderkidDiscovered?:boolean;
   onLoan?:boolean;
   potentialRange?:PotentialRange;
 }
@@ -57,6 +59,7 @@ export interface MatchEvent {
 export interface PlayerMatchStats {
   playerId: number; goals: number; assists: number; yellow: number; red: boolean; rating: number;
   playerName?:string;
+  academyGraduate?:boolean; wonderkidGem?:boolean; wonderkidDiscovered?:boolean;
 }
 export interface MatchResult extends Fixture {
   homeGoals: number; awayGoals: number; homeShots: number; awayShots: number;

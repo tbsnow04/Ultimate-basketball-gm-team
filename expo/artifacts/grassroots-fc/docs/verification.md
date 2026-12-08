@@ -4,7 +4,13 @@ These are actual outputs from the current local implementation, not hand-entered
 
 ## Current task verification
 
-The current implementation passed app typecheck, the full local suite (**111 tests, 0 failed**), the three-seed Academy cohort checks and 100-seed finance checks. The Expo preview loaded the Club screen at 402×874; source-level UI tests cover the Academy loan destination display.
+The current implementation passed app typecheck and the full local suite (**114 tests, 0 failed**). The Academy age-19 diagnostic promotes a player when current OVR is at least six below the division average or when potential-range midpoint is at least 70. No other Academy development rates changed.
+
+## Wonderkid gem validation
+
+The seeded 5,000-candidate check covers 1,250 candidates at each Academy level. It found **226 gems (4.52%)**, with 57 at Level 1, 69 at Level 2, 53 at Level 3 and 47 at Level 4. Gem true potential stayed between 64 and 90; all 5,000 true-potential values remained inside their shown ranges. The paid-scout regression confirms only a paid scout sets discovered status, reveals the exact note and star, and save/load preserves both discovered and undiscovered gems.
+
+Academy graduates receive the cap only on promotion for new cohorts; old `academyGraduate` flags are preserved. A discovered gem retains its star through promotion, match ratings, and transfer to another club. Player detail rows explain each badge.
 
 ## Commands and tests
 
@@ -15,7 +21,7 @@ pnpm --filter @workspace/grassroots-fc run debug:seasons -- --save
 pnpm --filter @workspace/grassroots-fc exec expo export --platform ios --platform android --output-dir ../../generated-artifacts/native-check
 ```
 
-Typecheck and the full tests passed. `test-coverage.md` lists all 111 tests. The debug command does not mutate the live career; its seeded JSON snapshot is saved under ignored `generated-artifacts/verification/engine-checks.json`.
+Typecheck and the full tests passed. `test-coverage.md` lists all 114 tests. The debug command does not mutate the live career; its seeded JSON snapshot is saved under ignored `generated-artifacts/verification/engine-checks.json`.
 
 ## Ten-season career output
 
@@ -287,7 +293,7 @@ Actual range validation output:
 
 League loan offers use the selected club's actual starting XI average. A player qualifies for High time when they are no more than 6 OVR below that average (stronger players also qualify); Medium applies at a 7–14 OVR deficit, and Low applies above 14. Academy players aged 17+ receive two eligible same-or-lower-division league destinations and one of four named non-league destinations. These fictional destinations do not join league tables or fixtures; they provide guaranteed Regular playing time and pay the player's wages. Non-league development is now **+3.0 OVR at age 16** and **+2.85 at age 17** before the same age factors used by other routes. This is a reduction from the initial +3.5 route after the committed scenario exceeded its target; all other growth rates remain unchanged. First-team players still receive three league offers only.
 
-The three-seed cohort diagnostic runs ten intake seasons, then follows the signed cohort until players are promoted or released at age 19 and promoted players reach age 21. It scouts the top two visible potential estimates per intake and signs up to the Academy's slots and available capacity. It assumes facilities and upgrades are already built, charges paid scouting, and excludes fixtures and wages. It accepts the best playing-time grade in the order High, Regular, Medium, Low. Promoted players are tracked outside the first-team roster limit.
+The three-seed cohort diagnostic runs ten intake seasons, then follows the signed cohort until players are promoted or released at age 19 and promoted players reach age 21. At 19 it promotes a player when current OVR is at least six below the original division average or the potential-range midpoint is at least 70; otherwise it releases him. It scouts the top two visible potential estimates per intake and signs up to the Academy's slots and available capacity. It assumes facilities and upgrades are already built, charges paid scouting, and excludes fixtures and wages. It accepts the best playing-time grade in the order High, Regular, Medium, Low. Promoted players are tracked outside the first-team roster limit.
 
 **Scenario A** uses Academy Level 2, Scouting and Training Pitch:
 
