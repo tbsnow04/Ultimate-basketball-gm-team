@@ -11,7 +11,9 @@ import type { PlaybackSpeed } from '@/game/playback';
 import { Button, Line, Note, s } from './UI';
 import { HalfTimePanel } from './HalfTimePanel';
 import { MatchTimeline as TimelineView } from './MatchPlaybackTimeline';
-import { formatPlayerName, formatPlayerNamesInText, playerBadgePrefix } from './playerBadges';
+import {
+  duplicateSurnamePlayerIds, formatPlayerName, formatPlayerNamesInText, playerBadgePrefix,
+} from './playerBadges';
 
 type Phase='advance'|'halftime'|'build'|'reveal'|'fulltime';
 const c=colors.light;
@@ -27,14 +29,15 @@ const momentLabel=(event:MatchEvent)=>{
   return 'SUBSTITUTION';
 };
 
-function playerName(players:Player[],id:number|undefined):string {
+function playerName(players:Player[],id:number|undefined,duplicateIds:ReadonlySet<number>):string {
   if(id===undefined)return '';
   const player=players.find(item=>item.id===id);
-  return player?formatPlayerName(player):`Player ${id}`;
+  return player?formatPlayerName(player,duplicateIds):`Player ${id}`;
 }
 
-function ToneEvent({event,homePlayers,awayPlayers,homeClubId}:{
+function ToneEvent({event,homePlayers,awayPlayers,homeDuplicateIds,awayDuplicateIds,allDuplicateIds,homeClubId}:{
   event:MatchEvent;homePlayers:Player[];awayPlayers:Player[];homeClubId:string;
+  homeDuplicateIds:ReadonlySet<number>;awayDuplicateIds:ReadonlySet<number>;allDuplicateIds:ReadonlySet<number>;
 }) {
   const tone=event.type==='goal'?styles.goal:event.type==='yellow'?styles.yellowCard:event.type==='red'?styles.card:
     event.type==='injury'?styles.injury:event.type==='save'?styles.save:styles.neutralMoment;
@@ -43,24 +46,28 @@ function ToneEvent({event,homePlayers,awayPlayers,homeClubId}:{
       <Text style={styles.eventTitle}>{momentLabel(event)}</Text>
       <Text style={styles.eventMinute}>{event.minute}′</Text>
     </View>
-    <Text style={styles.eventText}>{formatPlayerNamesInText(event.text,[...homePlayers,...awayPlayers])}</Text>
+    <Text style={styles.eventText}>{formatPlayerNamesInText(event.text,[...homePlayers,...awayPlayers],allDuplicateIds)}</Text>
     {event.chance?.goalkeeperId!==undefined&&event.type==='save'&&
-      <Note>Saved by {playerName(event.clubId===homeClubId?awayPlayers:homePlayers,event.chance.goalkeeperId)}.</Note>}
+      <Note>Saved by {playerName(
+        event.clubId===homeClubId?awayPlayers:homePlayers,event.chance.goalkeeperId,
+        event.clubId===homeClubId?awayDuplicateIds:homeDuplicateIds,
+      )}.</Note>}
   </View>;
 }
 
-function PlayerRatings({stats,players,title,match,clubId}:{
+function PlayerRatings({stats,players,title,match,clubId,duplicateIds}:{
   stats:PlayerMatchStats[];players:Player[];title:string;match:MatchResult;clubId:string;
+  duplicateIds:ReadonlySet<number>;
 }) {
   return <View testID="player-rating-group" style={styles.ratingGroup}>
     <Text style={s.heading}>{title}</Text>
     {stats.map(stat=>{
       const player=players.find(item=>item.id===stat.playerId);
       const markers=playerEventMarkers(match,clubId,stat.playerId);
-      const name=player?formatPlayerName(player):`${playerBadgePrefix({
+      const name=player?formatPlayerName(player,duplicateIds):formatPlayerNamesInText(`${playerBadgePrefix({
         academyGraduate:stat.academyGraduate,wonderkidGem:stat.wonderkidGem,
         wonderkidDiscovered:stat.wonderkidDiscovered,
-      })}${stat.playerName??`Player ${stat.playerId}`}`;
+      })}${stat.playerName??`Player ${stat.playerId}`}`,players,duplicateIds);
       return <Line key={stat.playerId}
         label={`${name}${markers.length?` ${markers.join(' ')}`:''}`}
         value={stat.rating.toFixed(1)}/>;
@@ -87,6 +94,9 @@ export function MatchPlayback({
   const homeClub=game.clubs.find(club=>club.id===playbackMatch.homeId)!;
   const awayClub=game.clubs.find(club=>club.id===playbackMatch.awayId)!;
   const homePlayers=homeClub.squad,awayPlayers=awayClub.squad;
+  const homeDuplicateIds=useMemo(()=>duplicateSurnamePlayerIds(homePlayers),[homePlayers]);
+  const awayDuplicateIds=useMemo(()=>duplicateSurnamePlayerIds(awayPlayers),[awayPlayers]);
+  const allDuplicateIds=useMemo(()=>new Set([...homeDuplicateIds,...awayDuplicateIds]),[awayDuplicateIds,homeDuplicateIds]);
   const schedule=useMemo(()=>playbackSchedule(playbackMatch.events),[playbackMatch]);
   const summary=useMemo(()=>getPlaybackSummary(playbackMatch),[playbackMatch]);
   const currentEvent=phase==='reveal'?playbackMatch.events[eventIndex]:null;
@@ -221,18 +231,20 @@ export function MatchPlayback({
         {buildupEvent&&<View style={styles.buildup}>
           <Text style={styles.buildupLabel}>CHANCE · STEP {buildStep+1} OF {buildupLines.length}</Text>
            <Text accessibilityLiveRegion="polite" style={styles.buildupText}>
-             {formatPlayerNamesInText(buildupLines[buildStep]??'',[...homePlayers,...awayPlayers])}
+              {formatPlayerNamesInText(buildupLines[buildStep]??'',[...homePlayers,...awayPlayers],allDuplicateIds)}
            </Text>
         </View>}
-        {currentEvent&&<ToneEvent event={currentEvent} homePlayers={homePlayers} awayPlayers={awayPlayers} homeClubId={playbackMatch.homeId}/>}
-        {!currentEvent&&!buildupEvent&&previousEvent&&<ToneEvent event={previousEvent} homePlayers={homePlayers} awayPlayers={awayPlayers} homeClubId={playbackMatch.homeId}/>}
+         {currentEvent&&<ToneEvent event={currentEvent} homePlayers={homePlayers} awayPlayers={awayPlayers}
+           homeDuplicateIds={homeDuplicateIds} awayDuplicateIds={awayDuplicateIds} allDuplicateIds={allDuplicateIds} homeClubId={playbackMatch.homeId}/>}
+         {!currentEvent&&!buildupEvent&&previousEvent&&<ToneEvent event={previousEvent} homePlayers={homePlayers} awayPlayers={awayPlayers}
+           homeDuplicateIds={homeDuplicateIds} awayDuplicateIds={awayDuplicateIds} allDuplicateIds={allDuplicateIds} homeClubId={playbackMatch.homeId}/>}
         {!currentEvent&&!buildupEvent&&!previousEvent&&<Text style={styles.waiting}>The teams are settling into the match.</Text>}
         <View style={styles.liveEventLog}>
           <Text style={s.heading}>Match events · {visibleEvents.length}</Text>
           <ScrollView style={styles.liveEventScroll} contentContainerStyle={styles.liveEventContent} scrollEnabled={visibleEvents.length>3}>
             {visibleEvents.length?visibleEvents.map((event,index)=><View testID="live-event-item" key={`${event.minute}-${index}`} style={styles.liveEventItem}>
               <Text style={styles.liveEventLabel}>{event.minute}′ · {momentLabel(event)}</Text>
-               <Text style={styles.liveEventText}>{formatPlayerNamesInText(event.text,[...homePlayers,...awayPlayers])}</Text>
+                <Text style={styles.liveEventText}>{formatPlayerNamesInText(event.text,[...homePlayers,...awayPlayers],allDuplicateIds)}</Text>
             </View>):<Note>Match events will appear here.</Note>}
           </ScrollView>
         </View>
@@ -258,8 +270,10 @@ export function MatchPlayback({
           <Line label="On target" value={`${summary.homeSOT} — ${summary.awaySOT}`}/>
           <Line label="Possession" value={`${summary.homePossession}% — ${summary.awayPossession}%`}/>
         </View>
-        <PlayerRatings title={homeClub.name} stats={summary.homePlayers} players={homePlayers} match={playbackMatch} clubId={playbackMatch.homeId}/>
-        <PlayerRatings title={awayClub.name} stats={summary.awayPlayers} players={awayPlayers} match={playbackMatch} clubId={playbackMatch.awayId}/>
+        <PlayerRatings title={homeClub.name} stats={summary.homePlayers} players={homePlayers} match={playbackMatch}
+          clubId={playbackMatch.homeId} duplicateIds={homeDuplicateIds}/>
+        <PlayerRatings title={awayClub.name} stats={summary.awayPlayers} players={awayPlayers} match={playbackMatch}
+          clubId={playbackMatch.awayId} duplicateIds={awayDuplicateIds}/>
         <View style={styles.returnButton}><Button title="Return to club" id="return-to-club" onPress={returnToClub}/></View>
       </ScrollView>
     </>}

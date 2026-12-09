@@ -13,7 +13,9 @@ export function canSell(game:GameState,player:Player):boolean {
 export function refreshMarket(game:GameState,rng:Random):void {
   game.market=game.market.slice(0,3);
   while(game.market.length<6) {
-    const player=createPlayer(rng,game.nextId++,choose(rng,['GK','DEF','DEF','MID','MID','FWD'] as const));
+    const own=game.clubs.find(club=>club.id===game.ownClubId)!;
+    const occupied=[...own.squad,...game.academy.players,...game.academy.candidates,...game.market.map(item=>item.player)];
+    const player=createPlayer(rng,game.nextId++,choose(rng,['GK','DEF','DEF','MID','MID','FWD'] as const),false,occupied);
     game.market.push({player,price:Math.round(playerValue(player)*(.9+rng()*.35)/500)*500});
   }
 }

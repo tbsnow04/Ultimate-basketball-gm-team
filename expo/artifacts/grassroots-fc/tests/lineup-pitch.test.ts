@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { assignSlot, autoLineup, available, FORMATIONS } from '../game/lineup';
 import type { Club, Player, Position } from '../game/types';
 import colors from '../constants/colors';
-import { contrastRatio, ratingBand, ratingBubbleColor, shirtNumber } from '../components/game/lineupUi';
+import { contrastRatio, lineupPitchHeight, ratingBand, ratingBubbleColor, shirtNumber } from '../components/game/lineupUi';
 
 const player=(id:number,position:Position,overrides:Partial<Player>={}):Player=>({
   id,name:`Player ${id}`,position,subPosition:position,age:24,overall:60+id,potential:70,
@@ -47,19 +47,25 @@ test('unavailable players cannot be assigned to a pitch slot',()=>{
   assert.throws(()=>assignSlot(team,slot,injured.id),/available player/);
 });
 
-test('pitch UI shows badges, fixed 448px field, and only enables eligible swaps',()=>{
+test('pitch UI keeps selection states and adapts to short viewports',()=>{
   const pitch=readFileSync(new URL('../components/game/PitchBoard.tsx',import.meta.url),'utf8');
   const lineup=readFileSync(new URL('../components/game/LineupScreen.tsx',import.meta.url),'utf8');
   const halftime=readFileSync(new URL('../components/game/HalfTimePanel.tsx',import.meta.url),'utf8');
   assert.match(pitch,/available\(player\)/);
   assert.match(pitch,/allowPitchSwaps=true/);
-  assert.match(pitch,/playerBadgePrefix\(player\)/);
-  assert.match(pitch,/player\.academyGraduate\?'🎓 '/);
-  assert.match(pitch,/player\.wonderkidGem&&player\.wonderkidDiscovered/);
+  assert.match(pitch,/formatPlayerShortName\(player,duplicateIds\)/);
+  assert.match(pitch,/duplicateSurnamePlayerIds\(players\)/);
+  assert.match(pitch,/formatPlayerName\(player,duplicateIds\)/);
   assert.match(pitch,/const isSelected=selectedId!==null&&selectedId===id/);
   assert.match(lineup,/positions\[target\]!==positions\[selectedSlot\]/);
   assert.match(lineup,/!available\(player\)/);
   assert.match(pitch,/pitchHeight/);
+  assert.match(lineup,/<ScrollView testID="lineup-screen"/);
+  assert.match(lineup,/pitchHeight=\{pitchHeight\}/);
+  assert.match(pitch,/flexBasis:'24%'/);
+  assert.match(halftime,/Math\.max\(0,3-engine\.substitutionsUsed\[side\]-changes\.length\)/);
+  assert.deepEqual([lineupPitchHeight(563),lineupPitchHeight(566),lineupPitchHeight(743)],[360,360,409]);
+  assert.equal(lineupPitchHeight(1200),448);
 });
 
 test('rating bubbles follow the four OVR bands with readable white text',()=>{

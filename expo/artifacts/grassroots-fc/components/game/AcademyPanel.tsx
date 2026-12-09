@@ -13,12 +13,13 @@ import { MAX_SQUAD_SIZE } from '@/game/constants';
 import { hasFacility } from '@/game/progression';
 import type { LoanSource } from '@/game/types';
 import { Button, Line, money, Note, Panel, s } from './UI';
-import { formatPlayerName, wonderkidScoutNote } from './playerBadges';
+import { duplicateSurnamePlayerIds, formatPlayerName, wonderkidScoutNote } from './playerBadges';
 
 export function AcademyPanel() {
   const {game,act}=useGame();
   if(!game)return null;
   const academy=game.academy,club=ownClub(game),built=hasFacility(game,'academy');
+  const duplicateIds=duplicateSurnamePlayerIds([...club.squad,...academy.players,...academy.candidates]);
   const capacity=academyCapacity(academy.level),slots=academySigningSlots(academy.level);
   const cost=academyUpgradeCost(academy.level+1);
   const scoutCost=academyScoutCost(game);
@@ -27,7 +28,7 @@ export function AcademyPanel() {
   const firstTeamEligible=club.squad.filter(player=>player.age<=21&&!player.onLoan);
   const loanName=(id:number,source:LoanSource)=>{
     const player=source==='academy'?currentAcademyPlayer(game,id):currentOwnPlayer(game,id);
-    return player?formatPlayerName(player):source==='academy'?'Academy player':'First-team player';
+    return player?formatPlayerName(player,duplicateIds):source==='academy'?'Academy player':'First-team player';
   };
 
   return <>
@@ -50,7 +51,7 @@ export function AcademyPanel() {
       {academy.candidates.length>0&&<>
         <Note>{academy.candidates.length} candidates · sign up to {Math.max(0,slots-academy.signedThisIntake)} more this intake, if there is space. Unresolved candidates are released when the first match is played.</Note>
         {academy.candidates.map(candidate=><View key={candidate.id} style={s.separator}>
-          <Text style={[s.text,{fontWeight:'700'}]}>{formatPlayerName(candidate)} · {candidate.subPosition} · age {candidate.age}</Text>
+          <Text style={[s.text,{fontWeight:'700'}]}>{formatPlayerName(candidate,duplicateIds)} · {candidate.subPosition} · age {candidate.age}</Text>
           <Line label="Current rating" value={`${candidate.overall} OVR`}/>
           <Line label="Estimated potential" value={`${candidate.potentialRange.min}–${candidate.potentialRange.max}`}/>
           {wonderkidScoutNote(candidate)&&<Note>{wonderkidScoutNote(candidate)}</Note>}
@@ -76,7 +77,7 @@ export function AcademyPanel() {
 
     {built&&<Panel title="Academy players">
       {!academy.players.length?<Note>No signed academy players yet.</Note>:academy.players.map(player=><View key={player.id} style={s.separator}>
-        <Text style={[s.text,{fontWeight:'700'}]}>{formatPlayerName(player)} · {player.subPosition} · age {player.age}</Text>
+        <Text style={[s.text,{fontWeight:'700'}]}>{formatPlayerName(player,duplicateIds)} · {player.subPosition} · age {player.age}</Text>
         <Line label="Current rating" value={`${player.overall} OVR`}/>
         <Line label="Estimated potential" value={`${player.potentialRange.min}–${player.potentialRange.max}`}/>
         {player.onLoan&&<Note>On loan · returns at season rollover · still uses an academy space.</Note>}
@@ -120,7 +121,7 @@ export function AcademyPanel() {
       <Text style={[s.text,{fontWeight:'700'}]}>First-team players aged 21 or younger</Text>
       {firstTeamEligible.length===0?<Note>No first-team players are currently eligible for a loan.</Note>
         :firstTeamEligible.map(player=><View key={`first-${player.id}`} style={s.separator}>
-          <Line label={`${formatPlayerName(player)} · ${player.position} · age ${player.age}`} value={`${player.overall} OVR`}/>
+          <Line label={`${formatPlayerName(player,duplicateIds)} · ${player.position} · age ${player.age}`} value={`${player.overall} OVR`}/>
           <Button title={offerSets.has(`first_team:${player.id}`)?'Refresh loan offers':'Get loan offers'} secondary
             id={`first-team-loan-${player.id}`}
             onPress={()=>message(next=>{createLoanOffers(next,player.id,'first_team');})}/>

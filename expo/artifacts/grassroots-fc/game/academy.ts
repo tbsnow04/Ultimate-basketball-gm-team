@@ -42,9 +42,9 @@ export function academySigningSlots(level:number):number {
 export function academyCandidateCount(level:number):number {
   return ACADEMY_LEVELS[clamp(Math.floor(level),0,4)]?.candidates??0;
 }
-function createCandidate(game:GameState,rng:Random):AcademyCandidate {
+function createCandidate(game:GameState,rng:Random,existingPlayers:readonly Player[]):AcademyCandidate {
   const position=choose(rng,POSITIONS);
-  const player=createPlayer(rng,game.nextId++,position,true);
+  const player=createPlayer(rng,game.nextId++,position,true,existingPlayers);
   const target=integer(rng,35,50);
   let best={difference:Number.POSITIVE_INFINITY,attributes:{
     passing:player.passing,shooting:player.shooting,tackling:player.tackling,
@@ -77,7 +77,17 @@ function createCandidate(game:GameState,rng:Random):AcademyCandidate {
 }
 export function generateAcademyIntake(game:GameState,rng:Random=gameRandom(game)):number {
   const count=academyCandidateCount(game.academy.level);
-  game.academy.candidates=count?Array.from({length:count},()=>createCandidate(game,rng)):[];
+  const own=game.clubs.find(club=>club.id===game.ownClubId)!;
+  const occupiedNames:Player[]=[
+    ...own.squad,...game.academy.players,...game.academy.candidates,...game.market.map(item=>item.player),
+  ];
+  const candidates:AcademyCandidate[]=[];
+  for(let index=0;index<count;index++) {
+    const candidate=createCandidate(game,rng,occupiedNames);
+    candidates.push(candidate);
+    occupiedNames.push(candidate);
+  }
+  game.academy.candidates=candidates;
   game.academy.intakeSeason=count?game.season:null;
   game.academy.signedThisIntake=0;
   game.academy.offers=game.academy.offers.filter(set=>game.academy.loans.some(loan=>loan.playerId===set.playerId));

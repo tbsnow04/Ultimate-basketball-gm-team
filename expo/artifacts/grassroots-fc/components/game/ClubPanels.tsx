@@ -14,13 +14,14 @@ import {
 import { currentClubPosition } from '@/game/objectives';
 import { academyAgeLimitPlayers } from '@/game/academy';
 import { Button, Line, money, Note, Panel, s } from './UI';
-import { formatPlayerName } from './playerBadges';
+import { duplicateSurnamePlayerIds, formatPlayerName, formatPlayerNamesInText } from './playerBadges';
 import colors from '@/constants/colors';
 export function ClubPanel({onPlayMatch,onViewLatestMatch,onOpenAcademy}:{onPlayMatch:()=>void;onViewLatestMatch:()=>void;onOpenAcademy:()=>void}) {
   const {game}=useGame();
   if(!game) return null;
   const league=divisionState(game);
   const club=ownClub(game),fixture=league.schedule[game.round]!.find(f=>f.homeId===club.id||f.awayId===club.id)!;
+  const duplicateIds=duplicateSurnamePlayerIds([...club.squad,...game.academy.players,...game.academy.candidates]);
   const home=fixture.homeId===club.id,opponent=game.clubs.find(c=>c.id===(home?fixture.awayId:fixture.homeId))!;
   const position=sortedTable(league.table).findIndex(t=>t.clubId===club.id)+1;
   const last=game.lastMatch,summary=game.summaries.at(-1);
@@ -28,8 +29,8 @@ export function ClubPanel({onPlayMatch,onViewLatestMatch,onOpenAcademy}:{onPlayM
   return <>
     {(game.academy.candidates.length>0||overdue.length>0||approaching.length>0)&&<Panel title="Youth Academy notice">
       {game.academy.candidates.length>0&&<Note>{game.academy.candidates.length} candidates are waiting for a decision. Any unsigned candidates are released when the first match is played.</Note>}
-      {approaching.length>0&&<Note>{approaching.map(p=>formatPlayerName(p)).join(', ')} {approaching.length===1?'is':'are'} 18. Plan promotion or release before the following season.</Note>}
-      {overdue.length>0&&<Text style={[s.text,{fontWeight:'700'}]}>Season start is blocked until {overdue.map(p=>formatPlayerName(p)).join(', ')} {overdue.length===1?'is':'are'} promoted or released.</Text>}
+      {approaching.length>0&&<Note>{approaching.map(p=>formatPlayerName(p,duplicateIds)).join(', ')} {approaching.length===1?'is':'are'} 18. Plan promotion or release before the following season.</Note>}
+      {overdue.length>0&&<Text style={[s.text,{fontWeight:'700'}]}>Season start is blocked until {overdue.map(p=>formatPlayerName(p,duplicateIds)).join(', ')} {overdue.length===1?'is':'are'} promoted or released.</Text>}
       <Button title="Open Youth Academy" secondary id="club-open-academy" onPress={onOpenAcademy}/>
     </Panel>}
     {summary&&game.round===0&&<Panel title={`Season ${summary.season} review`}>
@@ -82,6 +83,10 @@ export function LeaguePanel() {
   if(!game) return null;
   const division=selectedDivision??game.division,league=divisionState(game,division);
   const selected=game.clubs.find(c=>c.id===clubId);
+  const selectedDuplicateIds=selected?duplicateSurnamePlayerIds([
+    ...selected.squad,
+    ...(selected.id===game.ownClubId?[...game.academy.players,...game.academy.candidates]:[]),
+  ]):new Set<number>();
   return <>
     <Panel title={DIVISIONS[division]!.name}>
       <View style={s.row}>{DIVISIONS.map((d,i)=><Button key={i} title={d.name} secondary={i!==division} onPress={()=>{setSelectedDivision(i);setClubId(null);}}/>)}</View>
@@ -97,7 +102,7 @@ export function LeaguePanel() {
     </Panel>
     {selected&&<Panel title={`${selected.name} · squad`}>
       <Note>{selected.squad.length} players · average age {averageAge(selected.squad).toFixed(1)}</Note>
-      {selected.squad.map(p=><Line key={p.id} label={`${formatPlayerName(p)} · ${p.subPosition} · ${p.age}`} value={`${p.overall} OVR${p.injury?' · Injured':''}${p.ban?' · Banned':''}`}/>)}
+      {selected.squad.map(p=><Line key={p.id} label={`${formatPlayerName(p,selectedDuplicateIds)} · ${p.subPosition} · ${p.age}`} value={`${p.overall} OVR${p.injury?' · Injured':''}${p.ban?' · Banned':''}`}/>)}
     </Panel>}
     <Panel title="Next round">
       {league.schedule[game.round]!.map(f=><Text key={f.homeId} style={s.text}>{game.clubs.find(c=>c.id===f.homeId)!.name} vs {game.clubs.find(c=>c.id===f.awayId)!.name}</Text>)}
@@ -110,6 +115,18 @@ export function LeaguePanel() {
 export function FinancesPanel() {
   const {game}=useGame();if(!game) return null;
   const home=matchdayBudget(game,true),away=matchdayBudget(game,false);
+  const own=ownClub(game);
+  const nameRecords=[
+    ...game.clubs.flatMap(club=>club.squad),
+    ...game.market.map(item=>item.player),
+    ...game.academy.players,...game.academy.candidates,
+  ];
+  const duplicateIds=new Set<number>();
+  game.clubs.forEach(club=>duplicateSurnamePlayerIds(club.squad).forEach(id=>duplicateIds.add(id)));
+  duplicateSurnamePlayerIds([...own.squad,...game.academy.players,...game.academy.candidates])
+    .forEach(id=>duplicateIds.add(id));
+  duplicateSurnamePlayerIds([...own.squad,...game.academy.players,...game.academy.candidates,...game.market.map(item=>item.player)])
+    .forEach(id=>duplicateIds.add(id));
   return <>
     <Panel title="Club finances">
       <Line label="Available cash" value={money(game.cash)}/>
@@ -120,12 +137,12 @@ export function FinancesPanel() {
       <Line label="14-round net at current levels" value={money(7*(home.net+away.net))}/>
       <Line label="Projected season-end balance" value={money(projectedSeasonEndBalance(game))}/>
       <Line label="Mid-table prize at current division" value={money(prizeMoney(game.division,5))}/>
-      {game.summaries.at(-1)?.forcedSale&&<Line label="Last board-forced sale" value={game.summaries.at(-1)!.forcedSale!}/>}
+      {game.summaries.at(-1)?.forcedSale&&<Line label="Last board-forced sale" value={formatPlayerNamesInText(game.summaries.at(-1)!.forcedSale!,nameRecords,duplicateIds)}/>}
       <Note>Projection uses current fan demand, squad costs and a mid-table prize; it excludes transfers, upgrades and any promotion bonus.</Note>
       <Note>Income, wages and prizes scale by division; the wage spread is moderated so mid-table budgets stay predictable.</Note>
     </Panel>
     <Panel title="Transaction ledger">
-      {!game.ledger.length?<Note>No transactions yet.</Note>:[...game.ledger].reverse().slice(0,80).map((e,i)=><Line key={i} label={`S${e.season} R${e.round} · ${e.description}`} value={money(e.amount)}/>)}
+       {!game.ledger.length?<Note>No transactions yet.</Note>:[...game.ledger].reverse().slice(0,80).map((e,i)=><Line key={i} label={`S${e.season} R${e.round} · ${formatPlayerNamesInText(e.description,nameRecords,duplicateIds)}`} value={money(e.amount)}/>)}
       {game.ledger.length>80&&<Note>Showing the latest 80 entries; older records remain in your save.</Note>}
     </Panel>
   </>;

@@ -1,8 +1,6 @@
 import type { Attributes, Player, Position, PotentialRange, Random } from './types';
 import { choose, clamp, integer } from './random';
-
-const FIRST = ['Aiden','Marcus','Theo','Jonas','Rafael','Kwame','Erik','Diego','Lars','Malik','Owen','Nico','Sami','Tobias','Rhys','Kian','Ivo','Dante','Emil','Bruno','Cole','Anders','Zane','Idris','Milo','Felix','Hugo','Mateo','Ronan','Kofi','Axel','Leon','Julius','Amir','Callum','Noel','Sven','Tariq','Elias','Reece','Finn','Yusuf','Bastian','Gideon','Oscar','Pedro','Silas','Wesley','Adrian','Kaito'];
-const LAST = ['Voss','Whitfield','Okafor','Rennik','Solberg','Marchetti','Dunmore','Castellan','Novak','Ferreira','Ashcombe','Baptiste','Halvorsen','Rourke','Delacroix','Brannigan','Osei','Kowalski','Thornbury','Adeyemi','Larkspur','Moreau','Vasquez','Lindqvist','Abara','Petrov','Callahan','Nakamura','Winslow','Duarte','Kessler','Obiora','Fitzgerald','Nystrom','Carvalho','Bergmann','Odom','Salgado','Krause','Mensah'];
+import { createPlayerName } from './playerNames';
 export const POSITIONS: Position[] = ['GK', 'DEF', 'MID', 'FWD'];
 export const ATTRIBUTES: (keyof Attributes)[] = ['passing','shooting','tackling','speed','stamina','composure'];
 const SUB: Record<Position, string[]> = {
@@ -44,7 +42,9 @@ export function narrowPotentialRange(
   const center=integer(rng,centerMin,centerMax);
   return {min:center-radius,max:center+radius};
 }
-export function createPlayer(rng: Random, id: number, position: Position, youth = false): Player {
+export function createPlayer(
+  rng:Random,id:number,position:Position,youth=false,existingPlayers:readonly Pick<Player,'name'>[]=[],
+):Player {
   const base = integer(rng, 45, 65);
   const attributes = Object.fromEntries(ATTRIBUTES.map(key => [key, clamp(base + integer(rng,-10,10),20,85)])) as Attributes;
   if (position === 'GK') { attributes.tackling += 10; attributes.composure += 10; }
@@ -54,7 +54,7 @@ export function createPlayer(rng: Random, id: number, position: Position, youth 
   if (youth) ATTRIBUTES.forEach(key => { attributes[key] *= .82; });
   const overall = overallRating({...attributes,position});
   return {
-    ...attributes, id, name:`${choose(rng,FIRST)} ${choose(rng,LAST)}`, position,
+    ...attributes, id, name:createPlayerName(rng,existingPlayers), position,
     subPosition:choose(rng,SUB[position]), age: youth ? integer(rng,16,19) : integer(rng,18,33),
     overall, potential:clamp(overall + integer(rng,youth ? 15 : 3,youth ? 30 : 20),overall,96),
     injury:0, ban:0, history:[],

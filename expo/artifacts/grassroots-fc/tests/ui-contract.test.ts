@@ -86,7 +86,7 @@ test('a pending match resumes from the saved half-time state',()=>{
 
 test('match ratings use event-derived emoji markers without redundant stat labels',()=>{
   assert.match(playbackSource,/playerEventMarkers\(match,clubId,stat\.playerId\)/);
-  assert.match(playbackSource,/player\?formatPlayerName\(player\)/);
+  assert.match(playbackSource,/player\?formatPlayerName\(player,duplicateIds\)/);
   assert.match(playbackSource,/playerBadgePrefix\(\{/);
   assert.match(playbackSource,/label=\{`\$\{name\}\$\{markers\.length/);
   assert.doesNotMatch(playbackSource,/· \$\{stat\.goals\}G/);
@@ -97,10 +97,10 @@ test('Academy gem note, player badges and badge explanations use the persisted f
   assert.match(playerBadgesSource,/player\.wonderkidGem&&player\.wonderkidDiscovered/);
   assert.match(playerBadgesSource,/Academy graduate — promoted from your Youth Academy/);
   assert.match(academySource,/wonderkidScoutNote\(candidate\)/);
-  assert.match(academySource,/formatPlayerName\(candidate\)/);
-  assert.match(tacticsSource,/formatPlayerName\(p\)/);
+  assert.match(academySource,/formatPlayerName\(candidate,duplicateIds\)/);
+  assert.match(tacticsSource,/formatPlayerName\(p,duplicateIds\)/);
   assert.match(tacticsSource,/playerBadgeExplanations\(p\)/);
-  assert.match(pitchSource,/playerBadgePrefix\(selectedPlayer\)/);
+  assert.match(pitchSource,/formatPlayerShortName\(selectedPlayer,duplicateIds\)/);
   assert.match(halftimeSource,/<PitchBoard formation=\{formation\}/);
   assert.match(playbackSource,/playerBadgePrefix\(/);
   assert.match(playbackSource,/formatPlayerNamesInText\(buildupLines/);

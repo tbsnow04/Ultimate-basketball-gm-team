@@ -9,15 +9,16 @@ import { gameRandom } from '@/game/random';
 import { acceptOffer, buyPlayer, canSell, listPlayer, quickSellPlayer, withdrawListing } from '@/game/transfers';
 import { MAX_SQUAD_SIZE } from '@/game/constants';
 import { Button, Line, money, Note, Panel, s } from './UI';
-import { formatPlayerName, playerBadgeExplanations } from './playerBadges';
+import { duplicateSurnamePlayerIds, formatPlayerName, playerBadgeExplanations } from './playerBadges';
 export function SquadPanel() {
   const {game,act}=useGame();const [expanded,setExpanded]=useState<number|null>(null);
   if(!game) return null;
   const club=ownClub(game),starters=startingXI(club).map(p=>p.id);
+  const duplicateIds=duplicateSurnamePlayerIds([...club.squad,...game.academy.players,...game.academy.candidates]);
   return <Panel title={`Your squad · ${club.squad.length}/${MAX_SQUAD_SIZE}`}>
     <Note>Tap details to inspect attributes. Potential stays hidden until Scouting is built.</Note>
     {club.squad.map(p=><View key={p.id} style={s.separator}>
-      <Line label={`${formatPlayerName(p)} · ${p.subPosition}`} value={`${p.overall} OVR`}/>
+      <Line label={`${formatPlayerName(p,duplicateIds)} · ${p.subPosition}`} value={`${p.overall} OVR`}/>
       <Note>Age {p.age} · {starters.includes(p.id)?'Starting XI':'Reserve'}{p.injury?` · Injured: ${p.injury} match(es)`:''}{p.ban?` · Suspended: ${p.ban} match`:''}</Note>
       <View style={s.row}>
         <Button title={expanded===p.id?'Hide details':'Details'} secondary onPress={()=>setExpanded(expanded===p.id?null:p.id)}/>
@@ -38,6 +39,10 @@ export function SquadPanel() {
 export function TransfersPanel() {
   const {game,act}=useGame();if(!game) return null;
   const club=ownClub(game);
+  const duplicateIds=duplicateSurnamePlayerIds([...club.squad,...game.academy.players,...game.academy.candidates]);
+  const marketDuplicateIds=duplicateSurnamePlayerIds([
+    ...club.squad,...game.academy.players,...game.academy.candidates,...game.market.map(item=>item.player),
+  ]);
   return <>
     <Panel title="Your transfer listings">
       <Note>{money(game.cash)} available · {club.squad.length}/{MAX_SQUAD_SIZE} players. Offers arrive after matches.</Note>
@@ -45,13 +50,13 @@ export function TransfersPanel() {
       {game.listings.map(l=>{
         const p=club.squad.find(p=>p.id===l.playerId);if(!p) return null;
         return <View key={l.playerId} style={s.separator}>
-          <Text style={s.heading}>{formatPlayerName(p)}</Text>
+           <Text style={s.heading}>{formatPlayerName(p,duplicateIds)}</Text>
           <Note>{l.offers.length}/{l.maxOffers} offers received · estimated value {money(playerValue(p))}</Note>
           <Button title="Withdraw listing" secondary onPress={()=>act(g=>withdrawListing(g,p.id))}/>
           {!l.offers.length&&<Note>No offers yet. Play a match to advance interest.</Note>}
           {l.offers.map(o=><View key={o.id} style={s.separator}>
             <Line label={game.clubs.find(c=>c.id===o.clubId)!.name} value={money(o.amount)}/>
-            <Button title={`Accept offer for ${formatPlayerName(p)}`} disabled={!canSell(game,p)} onPress={()=>act(g=>acceptOffer(g,p.id,o.id))} id={`accept-${o.id}`}/>
+             <Button title={`Accept offer for ${formatPlayerName(p,duplicateIds)}`} disabled={!canSell(game,p)} onPress={()=>act(g=>acceptOffer(g,p.id,o.id))} id={`accept-${o.id}`}/>
           </View>)}
         </View>;
       })}
@@ -59,7 +64,7 @@ export function TransfersPanel() {
     <Panel title="Players available">
       <Note>Market partially refreshes each matchday. Sales preserve minimum positional cover. Purchases and accepted offers save immediately.</Note>
       {game.market.map(({player:p,price})=><View key={p.id} style={s.separator}>
-        <Line label={`${formatPlayerName(p)} · ${p.subPosition}`} value={`${p.overall} OVR`}/>
+         <Line label={`${formatPlayerName(p,marketDuplicateIds)} · ${p.subPosition}`} value={`${p.overall} OVR`}/>
         <Note>Age {p.age} · Shooting {Math.round(p.shooting)} · Passing {Math.round(p.passing)} · Tackling {Math.round(p.tackling)}</Note>
         <Button title={`Sign · ${money(price)}`} disabled={game.cash<price||club.squad.length>=MAX_SQUAD_SIZE} onPress={()=>act(g=>buyPlayer(g,p.id))} id={`buy-${p.id}`}/>
       </View>)}

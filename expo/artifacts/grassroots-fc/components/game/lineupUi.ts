@@ -12,6 +12,10 @@ export function shirtNumber(formation:Formation,slot:number):number {
   return shirtNumbers[formation][slot]??slot+1;
 }
 
+export function lineupPitchHeight(usableViewportHeight:number):number {
+  return Math.max(360,Math.min(448,Math.round(usableViewportHeight*.55)));
+}
+
 export function currentTacticalFitLabel(
   fit:TacticalFit,
   formation:Formation,

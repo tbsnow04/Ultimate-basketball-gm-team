@@ -252,3 +252,87 @@ mtime_ms = 1796762445644
 storage_uri = "gcs://replit-rams-assets-spock/rams/assets/repl:e4fc93e0-b092-4954-b850-ecd16c5a49a2/147cc18c-44e7-48d4-905c-20517dffef03/facb9fa6-55c0-4c30-8183-0bbfda84da3e"
 storage_version_token = "1796763786018051"
 content_type = "image/png"
+
+[[outputs]]
+id = "wFcSJP4L45fbMeP_LmpDC"
+uri = "file://generated-artifacts/grassroots-lineup/lineup-442.png"
+type = "image"
+title = "Lineup · 4-4-2"
+description = "Static web preview at 390×844."
+logical_id = "226c83a5-e710-4225-ac6b-cd573082695d"
+content_hash = "sha256:bd6a3c235ed9c7d9ff8f57e24e87202f70cc19072484a90c0ecc29a01fe6f60b"
+size = 51420
+mtime_ms = 1796770954581
+storage_uri = "gcs://replit-rams-assets-spock/rams/assets/repl:e4fc93e0-b092-4954-b850-ecd16c5a49a2/226c83a5-e710-4225-ac6b-cd573082695d/ae5f2825-d4ba-4fc0-907e-3d5a7918b50c"
+storage_version_token = "1796771620698283"
+content_type = "image/png"
+
+[[outputs]]
+id = "Vae33SiPiULT42YvKDBA9"
+uri = "file://generated-artifacts/grassroots-lineup/lineup-433.png"
+type = "image"
+title = "Lineup · 4-3-3"
+description = "Static web preview at 390×844."
+logical_id = "6eec8ca6-d761-4a3f-b7ec-4eac268bcbf9"
+content_hash = "sha256:6cd598f6c88ce95389931dd008645e54663c359da5d854e31ef7378aeb4faa27"
+size = 52587
+mtime_ms = 1796770955013
+storage_uri = "gcs://replit-rams-assets-spock/rams/assets/repl:e4fc93e0-b092-4954-b850-ecd16c5a49a2/6eec8ca6-d761-4a3f-b7ec-4eac268bcbf9/cde86c7e-b450-4589-8778-a9931208467a"
+storage_version_token = "1796771621282304"
+content_type = "image/png"
+
+[[outputs]]
+id = "MCUkxPKf27QC_mWkoqND7"
+uri = "file://generated-artifacts/grassroots-lineup/lineup-532.png"
+type = "image"
+title = "Lineup · 5-3-2"
+description = "Static web preview at 390×844."
+logical_id = "c43f2290-04b1-481b-92a0-c607c1d403cd"
+content_hash = "sha256:789607fa1a09f99d11745463c06f06f7b8364cbc14296d869bf65ea6b0e5ffc1"
+size = 53683
+mtime_ms = 1796770955441
+storage_uri = "gcs://replit-rams-assets-spock/rams/assets/repl:e4fc93e0-b092-4954-b850-ecd16c5a49a2/c43f2290-04b1-481b-92a0-c607c1d403cd/82305f65-478e-4f23-b35b-452782d14402"
+storage_version_token = "1796771621842340"
+content_type = "image/png"
+
+[[outputs]]
+id = "DjnBf9Ib7i10ydMGZByIT"
+uri = "file://generated-artifacts/grassroots-lineup/lineup-selected.png"
+type = "image"
+title = "Lineup · selected player"
+description = "Eligible forward swaps highlighted at 390×844."
+logical_id = "6e857950-b2eb-4d0e-ac15-578ff36ac420"
+content_hash = "sha256:b76d0eb7b4b5fd690573bbc294f3ea1972189cd6024dd63927bc76e565dabfe4"
+size = 56174
+mtime_ms = 1796770955849
+storage_uri = "gcs://replit-rams-assets-spock/rams/assets/repl:e4fc93e0-b092-4954-b850-ecd16c5a49a2/6e857950-b2eb-4d0e-ac15-578ff36ac420/7fa78bc2-1b87-4698-a289-4495bd8543b5"
+storage_version_token = "1796771622410370"
+content_type = "image/png"
+
+[[outputs]]
+id = "dcNTa3NSkAZvJXThSmdag"
+uri = "file://generated-artifacts/lineup-390x844.png"
+type = "image"
+title = "Lineup at 390 × 844"
+description = "Playwright screenshot with a selected forward and Academy graduate plus discovered Wonderkid badges."
+logical_id = "35370543-d678-4b2a-8813-d69177690c2f"
+content_hash = "sha256:9bd6f7f5e2f876e89af9e00691c31b5c19fb4ca3e6ab3f8ec3f21ee7178ab40e"
+size = 55394
+mtime_ms = 1796784624013
+storage_uri = "gcs://replit-rams-assets-spock/rams/assets/repl:e4fc93e0-b092-4954-b850-ecd16c5a49a2/35370543-d678-4b2a-8813-d69177690c2f/b3b6f8fd-020f-490e-bfb6-fdcf1d12059f"
+storage_version_token = "1796784753410396"
+content_type = "image/png"
+
+[[outputs]]
+id = "zMUN3kfuA61KTOCE7vfcU"
+uri = "file://generated-artifacts/lineup-390x664.png"
+type = "image"
+title = "Lineup at 390 × 664"
+description = "Short-phone screenshot with a selected forward and both requested player badges visible."
+logical_id = "a51b6197-6046-474d-b461-1f59f725d003"
+content_hash = "sha256:edb5d56cfa73deed4bae8cb9899d89b680b3c0ef07c9cb300f951603b0590b8c"
+size = 47988
+mtime_ms = 1796784614128
+storage_uri = "gcs://replit-rams-assets-spock/rams/assets/repl:e4fc93e0-b092-4954-b850-ecd16c5a49a2/a51b6197-6046-474d-b461-1f59f725d003/b474dcea-2e3e-4e68-be5f-c9671e994924"
+storage_version_token = "1796784753957050"
+content_type = "image/png"

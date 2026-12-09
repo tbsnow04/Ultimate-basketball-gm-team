@@ -3,13 +3,11 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import colors from '@/constants/colors';
 import { FORMATIONS, available } from '@/game/lineup';
 import type { Formation, Player, Position } from '@/game/types';
-import { formatPlayerName, playerBadgePrefix } from './playerBadges';
+import { duplicateSurnamePlayerIds, formatPlayerName, formatPlayerShortName } from './playerBadges';
 import { ratingBubbleColor, shirtNumber } from './lineupUi';
 
 const c=colors.light;
 const rowOrder:Position[]=['FWD','MID','DEF','GK'];
-const surname=(player:Player)=>player.name.trim().split(/\s+/).at(-1)??player.name;
-
 function unavailableLabel(player:Player):string {
   return [
     player.injury>0?'INJ':null,
@@ -26,18 +24,21 @@ function positionName(position:Position):string {
 
 export function PitchBoard({
   formation,players,playerIds,selectedId,onPressPlayer,benchIds,onPressBench,benchDisabled,
-  allowPitchSwaps=true,
+  allowPitchSwaps=true,duplicateIds:providedDuplicateIds,pitchHeight=colors.layout.pitchHeight,
 }:{
   formation:Formation;players:Player[];playerIds:(number|null)[];
   selectedId:number|null;onPressPlayer:(id:number)=>void;
   benchIds:number[];onPressBench:(id:number)=>void;benchDisabled?:(player:Player)=>boolean;
   allowPitchSwaps?:boolean;
+  duplicateIds?:ReadonlySet<number>;
+  pitchHeight?:number;
 }) {
   const positions=FORMATIONS[formation];
+  const duplicateIds=providedDuplicateIds??duplicateSurnamePlayerIds(players);
   const selectedPlayer=selectedId===null?undefined:players.find(player=>player.id===selectedId);
-  const stripeCount=Math.ceil(colors.layout.pitchHeight/colors.layout.pitchStripeHeight);
+  const stripeCount=Math.ceil(pitchHeight/colors.layout.pitchStripeHeight);
   return <View style={styles.board}>
-    <View style={styles.pitch} testID="pitch-board" accessibilityLabel={`${formation} football pitch`}>
+     <View style={[styles.pitch,{height:pitchHeight}]} testID="pitch-board" accessibilityLabel={`${formation} football pitch`}>
       <View pointerEvents="none" style={styles.stripes}>
         {Array.from({length:stripeCount},(_,index)=><View key={index}
           style={[styles.stripe,{backgroundColor:index%2===0?c.pitchStripeA:c.pitchStripeB}]}/>)}
@@ -62,10 +63,9 @@ export function PitchBoard({
               available(player)&&player.position===selectedPlayer.position);
             const blockedBySelection=Boolean(player&&selectedId!==null&&!isSelected&&allowPitchSwaps&&!isEligible);
             const disabled=!player||isUnavailable||blockedBySelection;
-            const badgePrefix=player?playerBadgePrefix(player):'';
             const status=player?unavailableLabel(player):'';
             const label=player
-              ?`${formatPlayerName(player)}, shirt ${shirtNumber(formation,index)}, ${player.overall} overall${status?`, ${status}`:''}`
+              ?`${formatPlayerName(player,duplicateIds)}, shirt ${shirtNumber(formation,index)}, ${player.overall} overall${status?`, ${status}`:''}`
               :`Empty ${position} slot`;
             return <Pressable key={`${position}-${index}`} testID={`pitch-player-${id??`empty-${index}`}`}
               accessibilityRole="button" accessibilityLabel={label} accessibilityState={{disabled,selected:isSelected}}
@@ -76,16 +76,14 @@ export function PitchBoard({
                 pressed&&!disabled&&styles.pressed,
               ]}>
               {player?<>
-                <View style={[styles.marker,isSelected&&styles.selectedMarker,isEligible&&styles.eligibleMarker]}>
+                 <View testID={`pitch-marker-${player.id}`} style={[styles.marker,isSelected&&styles.selectedMarker,isEligible&&styles.eligibleMarker]}>
                   <Text style={styles.shirtNumber}>{shirtNumber(formation,index)}</Text>
-                  {player.wonderkidGem&&player.wonderkidDiscovered&&
-                    <Text testID={`wonderkid-star-${player.id}`} style={styles.wonderkidStar}>⭐</Text>}
                   <View style={[styles.ratingBubble,{backgroundColor:ratingBubbleColor(player.overall)}]}>
                     <Text style={styles.ratingText}>{player.overall}</Text>
                   </View>
                 </View>
                 <Text numberOfLines={1} style={styles.playerName}>
-                  {player.academyGraduate?'🎓 ':''}{surname(player)}
+                  {formatPlayerShortName(player,duplicateIds)}
                 </Text>
                 {!!status&&<Text style={styles.unavailable}>{status}</Text>}
               </>:<View style={[styles.marker,styles.emptyMarker]}>
@@ -100,7 +98,7 @@ export function PitchBoard({
       <View style={styles.benchHeader}>
         <Text style={styles.benchTitle}>BENCH</Text>
         {selectedPlayer&&<Text numberOfLines={1} style={styles.swapHint}>
-          Tap a {positionName(selectedPlayer.position)} to swap with {playerBadgePrefix(selectedPlayer)}{surname(selectedPlayer)}
+          Tap a {positionName(selectedPlayer.position)} to swap with {formatPlayerShortName(selectedPlayer,duplicateIds)}
         </Text>}
       </View>
       {!benchIds.length&&<Text style={styles.emptyBench}>No other squad players.</Text>}
@@ -115,7 +113,7 @@ export function PitchBoard({
           const disabled=unavailable||(selectedId!==null&&!eligible)||(benchDisabled?.(player)??false);
           const status=unavailableLabel(player);
           return <Pressable key={id} testID={`pitch-bench-${id}`} accessibilityRole="button"
-            accessibilityLabel={`${formatPlayerName(player)}, ${player.overall} overall, ${player.position}${status?`, ${status}`:''}`}
+             accessibilityLabel={`${formatPlayerName(player,duplicateIds)}, ${player.overall} overall, ${player.position}${status?`, ${status}`:''}`}
             accessibilityState={{disabled}}
             disabled={disabled} onPress={()=>onPressBench(id)}
             style={({pressed})=>[
@@ -129,7 +127,7 @@ export function PitchBoard({
               <Text style={styles.benchPosition}>{player.position}</Text>
             </View>
             <View style={styles.benchNameLine}>
-              <Text numberOfLines={1} style={styles.benchName}>{playerBadgePrefix(player)}{surname(player)}</Text>
+              <Text numberOfLines={1} style={styles.benchName}>{formatPlayerShortName(player,duplicateIds)}</Text>
               {!!status&&<Text style={styles.benchStatus}>{status}</Text>}
             </View>
           </Pressable>;
@@ -141,7 +139,7 @@ export function PitchBoard({
 
 const styles=StyleSheet.create({
   board:{gap:colors.space[2]},
-  pitch:{height:colors.layout.pitchHeight,borderWidth:1,borderColor:c.pitchBorder,
+  pitch:{borderWidth:1,borderColor:c.pitchBorder,
     borderRadius:colors.radiusLarge,backgroundColor:c.pitch,justifyContent:'space-around',
     paddingVertical:colors.space[4],overflow:'hidden',position:'relative'},
   stripes:{position:'absolute',top:0,right:0,bottom:0,left:0,overflow:'hidden'},
@@ -165,8 +163,6 @@ const styles=StyleSheet.create({
   ratingBubble:{position:'absolute',top:-6,right:-8,width:colors.layout.ratingBubbleWidth,
     minHeight:colors.layout.ratingBubbleHeight,borderRadius:colors.radiusPill,justifyContent:'center',alignItems:'center'},
   ratingText:{fontSize:colors.text.xs,fontWeight:'800',lineHeight:colors.lineHeight.tight,color:c.primaryForeground},
-  wonderkidStar:{position:'absolute',top:-8,left:-7,fontSize:colors.text.sm,lineHeight:colors.lineHeight.small,
-    textShadowColor:c.shadow,textShadowOffset:{width:0,height:1},textShadowRadius:2},
   playerName:{maxWidth:78,marginTop:colors.space[1],fontSize:colors.text.sm,fontWeight:'700',color:c.primaryForeground,
     textAlign:'center',textShadowColor:c.pitchTextShadow,textShadowOffset:{width:0,height:1},textShadowRadius:2},
   unavailable:{maxWidth:78,fontSize:colors.text.xs,fontWeight:'800',color:c.primaryForeground,
@@ -182,7 +178,7 @@ const styles=StyleSheet.create({
   swapHint:{flex:1,fontSize:colors.text.xs,fontWeight:'700',color:colors.fit.OK,textAlign:'right'},
   benchScroll:{maxHeight:112},
   benchGrid:{flexDirection:'row',flexWrap:'wrap',alignContent:'flex-start',gap:colors.space[1]},
-  benchItem:{flexGrow:1,flexBasis:'23.5%',minWidth:74,maxWidth:120,height:50,
+   benchItem:{flexGrow:0,flexShrink:0,flexBasis:'24%',minWidth:0,maxWidth:120,height:50,
     borderWidth:1,borderColor:c.border,borderRadius:9,backgroundColor:c.card,paddingHorizontal:colors.space[1],
     justifyContent:'center',gap:1},
   benchTopLine:{flexDirection:'row',alignItems:'baseline',gap:colors.space[1]},

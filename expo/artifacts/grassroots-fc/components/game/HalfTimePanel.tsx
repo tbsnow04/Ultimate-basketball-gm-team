@@ -9,7 +9,7 @@ import { tacticalFit } from '@/game/tactics';
 import type { Formation, GameState, HalfTimeChoices, MatchEngineState, MatchResult, PlayStyle, PendingRoundState } from '@/game/types';
 import { Button, Line, Note, Panel, s } from './UI';
 import { MatchTimeline } from './MatchPlaybackTimeline';
-import { formatPlayerName } from './playerBadges';
+import { duplicateSurnamePlayerIds, formatPlayerName } from './playerBadges';
 import { PitchBoard } from './PitchBoard';
 import { LineupControls } from './LineupControls';
 import { currentTacticalFitLabel } from './lineupUi';
@@ -20,6 +20,7 @@ export function HalfTimePanel({game,match,pending,onContinue}:{
 }) {
   const club=ownClub(game),home=game.clubs.find(item=>item.id===match.homeId)!;
   const away=game.clubs.find(item=>item.id===match.awayId)!;
+  const duplicateIds=duplicateSurnamePlayerIds([...club.squad,...game.academy.players,...game.academy.candidates]);
   const side=club.id===match.homeId?'home':'away';
   const engine:MatchEngineState=pending.match;
   const [formation,setFormation]=useState<Formation>(club.formation);
@@ -84,6 +85,7 @@ export function HalfTimePanel({game,match,pending,onContinue}:{
       <Text style={styles.substitutionCount}>{engine.substitutionsUsed[side]+changes.length}/3 used</Text>
     </View>
     <PitchBoard formation={formation} players={club.squad} playerIds={pitchIds} selectedId={selectedOut}
+      duplicateIds={duplicateIds}
       onPressPlayer={id=>{
         if(remaining<=0)return;
         const player=club.squad.find(item=>item.id===id);
@@ -99,7 +101,7 @@ export function HalfTimePanel({game,match,pending,onContinue}:{
         const outgoing=club.squad.find(player=>player.id===change.outId);
         const incoming=club.squad.find(player=>player.id===change.inId);
         return <View key={`${change.outId}-${change.inId}`} style={s.line}>
-           <Text style={[s.text,{flex:1}]}>{outgoing?formatPlayerName(outgoing):'Player'} off · {incoming?formatPlayerName(incoming):'Player'} on</Text>
+            <Text style={[s.text,{flex:1}]}>{outgoing?formatPlayerName(outgoing,duplicateIds):'Player'} off · {incoming?formatPlayerName(incoming,duplicateIds):'Player'} on</Text>
           <Button title="Remove" secondary id={`halftime-sub-remove-${index}`}
             onPress={()=>{setChanges(previous=>previous.filter((_,i)=>i!==index));setSelectedOut(null);}}/>
         </View>;

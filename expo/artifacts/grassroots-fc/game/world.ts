@@ -12,7 +12,7 @@ export const CLUB_NAMES=[
 export function generateClub(game:Pick<GameState,'nextId'>,rng:Random,index:number,division:number):Club {
   const club:Club={id:`club-${index}`,name:CLUB_NAMES[index]!,division,squad:[],formation:'4-4-2',style:'Possession',lineup:[],fanInterest:50};
   for(const position of POSITIONS) for(let n=0;n<SQUAD_COUNTS[position];n++) {
-    const p=createPlayer(rng,game.nextId++,position);
+    const p=createPlayer(rng,game.nextId++,position,false,club.squad);
     ATTRIBUTES.forEach(key=>{p[key]=clamp(p[key]+division*7,1,99);});
     p.overall=overallRating(p);p.potential=clamp(p.potential+division*7,p.overall,99);
     club.squad.push(p);
@@ -41,7 +41,7 @@ export function recruitAiClub(game:GameState,club:Club,rng:Random,division:numbe
   const target=squadMean+(divisionTarget-squadMean)*.65;
   const log=game.aiTransfers??(game.aiTransfers=[]);
   const sign=(position:typeof POSITIONS[number],rating:number,replacedId?:number)=>{
-    const p=createPlayer(rng,game.nextId++,position);
+    const p=createPlayer(rng,game.nextId++,position,false,club.squad);
     p.age=integer(rng,22,28);
     const delta=rating-p.overall;
     ATTRIBUTES.forEach(key=>{p[key]=clamp(p[key]+delta,1,99);});

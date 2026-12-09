@@ -1,25 +1,30 @@
 import React, { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { Feather } from '@expo/vector-icons';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import colors from '@/constants/colors';
 import { useGame } from '@/context/GameContext';
 import { ownClub } from '@/game/game';
 import { assignSlot, autoLineup, available, FORMATIONS } from '@/game/lineup';
 import { divisionState } from '@/game/league';
 import { tacticalFit } from '@/game/tactics';
-import type { Formation, Player } from '@/game/types';
+import type { Formation } from '@/game/types';
 import { LineupControls } from './LineupControls';
 import { PitchBoard } from './PitchBoard';
-import { currentTacticalFitLabel } from './lineupUi';
+import { currentTacticalFitLabel, lineupPitchHeight } from './lineupUi';
+import { duplicateSurnamePlayerIds } from './playerBadges';
 
 const c=colors.light;
-const surname=(player:Player)=>player.name.trim().split(/\s+/).at(-1)??player.name;
-
 export function LineupScreen({onBack}:{onBack:()=>void}) {
   const {game,act}=useGame();
+  const {height:windowHeight}=useWindowDimensions();
+  const insets=useSafeAreaInsets();
   const [selectedSlot,setSelectedSlot]=useState<number|null>(null);
   if(!game)return null;
   const club=ownClub(game);
+  const usableHeight=windowHeight-(Platform.OS==='web'?67:insets.top)-(Platform.OS==='web'?34:insets.bottom);
+  const pitchHeight=lineupPitchHeight(usableHeight);
+  const duplicateIds=duplicateSurnamePlayerIds([...club.squad,...game.academy.players,...game.academy.candidates]);
   const slots=club.lineup.length===11?club.lineup:autoLineup(club);
   const fit=tacticalFit(club);
   const fitLabel=currentTacticalFitLabel(fit,club.formation,club.style);
@@ -66,7 +71,8 @@ export function LineupScreen({onBack}:{onBack:()=>void}) {
     setSelectedSlot(null);
   };
 
-  return <View testID="lineup-screen" style={styles.root}>
+  return <ScrollView testID="lineup-screen" style={styles.root} contentContainerStyle={styles.content}
+    showsVerticalScrollIndicator={false} scrollEventThrottle={16} keyboardShouldPersistTaps="handled">
     <View style={styles.header}>
       <Pressable testID="lineup-back" accessibilityRole="button" accessibilityLabel="Back to previous section"
         onPress={onBack} style={({pressed})=>[styles.back,pressed&&styles.pressed]}>
@@ -81,15 +87,16 @@ export function LineupScreen({onBack}:{onBack:()=>void}) {
       onFormationChange={setFormation}
       onStyleChange={style=>act(state=>{ownClub(state).style=style;})}
       onAutoPick={autoPick}/>
-    <PitchBoard formation={club.formation} players={club.squad} playerIds={slots}
-      selectedId={selectedId} onPressPlayer={selectPitchPlayer}
+    <PitchBoard formation={club.formation} players={club.squad} playerIds={slots} pitchHeight={pitchHeight}
+      duplicateIds={duplicateIds} selectedId={selectedId} onPressPlayer={selectPitchPlayer}
       benchIds={reserves} onPressBench={chooseReserve}/>
-  </View>;
+  </ScrollView>;
 }
 
 const styles=StyleSheet.create({
-  root:{flex:1,width:'100%',maxWidth:560,alignSelf:'center',paddingHorizontal:colors.space[3],
-    paddingTop:colors.space[1],paddingBottom:colors.space[1],gap:colors.space[2]},
+  root:{flex:1,width:'100%'},
+  content:{flexGrow:1,width:'100%',maxWidth:560,alignSelf:'center',paddingHorizontal:colors.space[3],
+    paddingTop:0,paddingBottom:colors.space[2],gap:colors.space[2]},
   header:{height:40,flexDirection:'row',alignItems:'center',gap:colors.space[2]},
   back:{width:40,height:40,justifyContent:'center',alignItems:'flex-start'},
   title:{fontSize:colors.text.lineup,fontWeight:'700',color:c.foreground},

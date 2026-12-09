@@ -5,31 +5,32 @@ import { buildMatchTimeline } from '@/game/playback';
 import type { MatchResult, Player } from '@/game/types';
 import type { MatchTimelineEntry } from '@/game/playback';
 import { s } from './UI';
-import { formatPlayerName } from './playerBadges';
+import { duplicateSurnamePlayerIds, formatPlayerName } from './playerBadges';
 
 const c=colors.light;
-function playerName(players:Player[],id:number|undefined):string {
+function playerName(players:Player[],id:number|undefined,duplicateIds:ReadonlySet<number>):string {
   if(id===undefined)return '';
   const player=players.find(item=>item.id===id);
-  return player?formatPlayerName(player):`Player ${id}`;
+  return player?formatPlayerName(player,duplicateIds):`Player ${id}`;
 }
 function TimelineEvent({entry,homePlayers,awayPlayers}:{
   entry:MatchTimelineEntry;homePlayers:Player[];awayPlayers:Player[];
 }) {
   const event=entry.event;
   const players=entry.side==='home'?homePlayers:awayPlayers;
+  const duplicateIds=duplicateSurnamePlayerIds(players);
   const involved=players.find(player=>player.id===(event.type==='goal'?event.chance?.attackerId??event.playerId:event.playerId));
-  const name=involved?formatPlayerName(involved):event.playerName??playerName(players,event.playerId);
+  const name=involved?formatPlayerName(involved,duplicateIds):event.playerName??playerName(players,event.playerId,duplicateIds);
   let icon='🩹',detail='';
   if(event.type==='goal') {
     icon='⚽';
     const assisterId=event.chance?.assisterId??event.assistId;
-    detail=assisterId===undefined?'':`Assist: ${playerName(players,assisterId)||event.assistName||''}`;
+    detail=assisterId===undefined?'':`Assist: ${playerName(players,assisterId,duplicateIds)||event.assistName||''}`;
   } else if(event.type==='yellow')icon='🟨';
   else if(event.type==='red')icon='🟥';
   else if(event.type==='sub') {
     icon='🔄';
-    detail=event.replacedPlayerId===undefined?'':`Off: ${playerName(players,event.replacedPlayerId)||event.replacedPlayerName||''}`;
+    detail=event.replacedPlayerId===undefined?'':`Off: ${playerName(players,event.replacedPlayerId,duplicateIds)||event.replacedPlayerName||''}`;
   }
   return <View style={[
     styles.event,entry.side==='home'?styles.home:styles.away,

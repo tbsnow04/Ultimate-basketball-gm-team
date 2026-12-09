@@ -254,14 +254,20 @@ export function rolloverSeason(game:GameState):void {
     for(const pos of POSITIONS) {
       const required={GK:2,DEF:5,MID:4,FWD:3}[pos];
       while(club.squad.filter(p=>p.position===pos).length<required) {
-        const p=createPlayer(rng,game.nextId++,pos,true);
+        const occupied=club.id===game.ownClubId
+          ?[...club.squad,...game.academy.players,...game.academy.candidates]
+          :club.squad;
+        const p=createPlayer(rng,game.nextId++,pos,true,occupied);
         club.squad.push(p);
         if(club.id===game.ownClubId) game.ledger.push({season:game.season,round:14,description:`Free youth replacement: ${p.name}`,amount:0});
       }
     }
     while(club.squad.length<18) {
       const pos=POSITIONS.find(pos=>club.squad.filter(p=>p.position===pos).length<SQUAD_COUNTS[pos])??'MID';
-      const p=createPlayer(rng,game.nextId++,pos,true);club.squad.push(p);
+      const occupied=club.id===game.ownClubId
+        ?[...club.squad,...game.academy.players,...game.academy.candidates]
+        :club.squad;
+      const p=createPlayer(rng,game.nextId++,pos,true,occupied);club.squad.push(p);
       if(club.id===game.ownClubId) game.ledger.push({season:game.season,round:14,description:`Free youth replacement: ${p.name}`,amount:0});
     }
     club.lineup=autoLineup(club);
@@ -276,9 +282,15 @@ export function rolloverSeason(game:GameState):void {
       // Keep the first-team positional cover playable without a game-over state.
       for(const pos of POSITIONS) {
         const minimum={GK:2,DEF:5,MID:4,FWD:3}[pos];
-        while(own.squad.filter(p=>p.position===pos).length<minimum)own.squad.push(createPlayer(rng,game.nextId++,pos,true));
+        while(own.squad.filter(p=>p.position===pos).length<minimum) {
+          const occupied=[...own.squad,...game.academy.players,...game.academy.candidates];
+          own.squad.push(createPlayer(rng,game.nextId++,pos,true,occupied));
+        }
       }
-      while(own.squad.length<18)own.squad.push(createPlayer(rng,game.nextId++,'MID',true));
+      while(own.squad.length<18) {
+        const occupied=[...own.squad,...game.academy.players,...game.academy.candidates];
+        own.squad.push(createPlayer(rng,game.nextId++,'MID',true,occupied));
+      }
       own.lineup=autoLineup(own);
     }
   }
