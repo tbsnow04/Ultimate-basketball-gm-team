@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 
 const tacticsSource=readFileSync(new URL('../components/game/SquadPanels.tsx',import.meta.url),'utf8');
 const playbackSource=readFileSync(new URL('../components/game/MatchPlayback.tsx',import.meta.url),'utf8');
+const timelineSource=readFileSync(new URL('../components/game/MatchPlaybackTimeline.tsx',import.meta.url),'utf8');
 const halftimeSource=readFileSync(new URL('../components/game/HalfTimePanel.tsx',import.meta.url),'utf8');
 const screenSource=readFileSync(new URL('../app/(tabs)/index.tsx',import.meta.url),'utf8');
 const lineupSource=readFileSync(new URL('../components/game/LineupScreen.tsx',import.meta.url),'utf8');
@@ -27,6 +28,7 @@ test('lineup opens full-screen with opponent, formation, fit, and auto-pick cont
 test('live playback keeps a scrollable log of revealed events',()=>{
   assert.match(playbackSource,/<ScrollView style=\{styles\.liveEventScroll\}/);
   assert.match(playbackSource,/Match events · \{visibleEvents\.length\}/);
+  assert.match(playbackSource,/newestPlaybackEvents\(visibleEvents\)\.map/);
 });
 
 test('live scoreboard derives its score from revealed events rather than the final result',()=>{
@@ -64,24 +66,55 @@ test('the page header, tabs, content, and footer share the vertical screen scrol
   assert.match(screenSource,/screenScrollContent:\{flexGrow:1\}/);
 });
 
-test('half-time decision screen reuses lineup controls and caps substitutions',()=>{
+test('half-time opens with the first-half summary and exactly two decisions',()=>{
   assert.match(halftimeSource,/HALF-TIME ·/);
-  assert.match(halftimeSource,/First-half statistics/);
-  assert.match(halftimeSource,/MatchTimeline/);
+  assert.match(halftimeSource,/<MatchTimeline match=\{match\} homePlayers=\{home\.squad\} awayPlayers=\{away\.squad\} halfTimeOnly\/>/);
+  assert.match(halftimeSource,/<MatchStatistics match=\{match\} homeName=\{home\.name\} awayName=\{away\.name\}\/>/);
+  assert.match(halftimeSource,/title="Tactics & subs" secondary id="halftime-tactics" onPress=\{\(\)=>setShowTactics\(true\)\}/);
+  assert.match(halftimeSource,/title="Continue" id="halftime-continue"\s+onPress=\{\(\)=>onContinue\(\{formation:club\.formation,style:club\.style,substitutions:\[\]\}\)\}/);
+  assert.doesNotMatch(halftimeSource,/Skip to full time/);
+});
+
+test('tactics and substitutions remain available as the alternate half-time path',()=>{
   assert.match(halftimeSource,/<LineupControls prefix="halftime"/);
   assert.match(halftimeSource,/currentTacticalFitLabel/);
   assert.match(halftimeSource,/SUBSTITUTIONS/);
-  assert.match(halftimeSource,/engine\.substitutionsUsed\[side\]\+changes\.length\}\/3 used/);
+  assert.match(halftimeSource,/engine\.substitutionsUsed\[side\]\+changes\.length\}\/\{MAX_MATCH_SUBSTITUTIONS\} used/);
   assert.match(halftimeSource,/Injury replacements count/);
-  assert.match(halftimeSource,/Start second half/);
-  assert.match(halftimeSource,/Skip to full time/);
+  assert.match(halftimeSource,/title="Continue" id="halftime-continue-with-changes" onPress=\{\(\)=>onContinue\(choices\)\}/);
+  assert.match(halftimeSource,/halftime-back-to-summary/);
+});
+
+test('injury notices appear after a match and availability links open Squad details',()=>{
+  assert.match(playbackSource,/post-match-injury-notices/);
+  assert.match(playbackSource,/event\.type==='injury'&&event\.clubId===game\.ownClubId/);
+  assert.match(playbackSource,/<MatchStatistics match=\{playbackMatch\}/);
+  assert.match(clubSource,/club-injuries-link/);
+  assert.match(clubSource,/onPress=\{onOpenInjuries\}/);
+  assert.match(screenSource,/setSquadView\('injuries'\);setSection\('Squad'\)/);
+  assert.match(screenSource,/view=\{squadView\} onViewChange=\{setSquadView\}/);
+  assert.match(tacticsSource,/Injuries & suspensions/);
+  assert.match(tacticsSource,/compact-injury-player-\$\{player\.id\}/);
+  assert.match(tacticsSource,/player\.injury/);
+  assert.match(tacticsSource,/player\.ban/);
+  assert.match(tacticsSource,/remaining/);
 });
 
 test('a pending match resumes from the saved half-time state',()=>{
   assert.match(screenSource,/pendingRound\?\.stage==='halftime'/);
   assert.match(screenSource,/showPlayback\|\|pendingRound/);
-  assert.match(screenSource,/onContinueHalfTime=\{\(choices:HalfTimeChoices,_skip:boolean\)=>\{\s*setShowPlayback\(true\);/);
+  assert.match(screenSource,/onContinueHalfTime=\{\(choices:HalfTimeChoices\)=>\{\s*setShowPlayback\(true\);/);
   assert.match(playbackSource,/pendingRound\?'Skip to half-time':'Skip to full time'/);
+});
+
+test('full-time reports use plain timeline names and the shared aligned statistics layout',()=>{
+  assert.match(playbackSource,/<MatchStatistics match=\{playbackMatch\}/);
+  assert.match(timelineSource,/export function MatchStatistics/);
+  assert.match(timelineSource,/buildMatchStatistics\(match\)/);
+  assert.match(timelineSource,/styles\.statsHome/);
+  assert.match(timelineSource,/styles\.statsLabel/);
+  assert.match(timelineSource,/styles\.statsAway/);
+  assert.match(timelineSource,/event:\{gap:colors\.space\[1\],minHeight:36,justifyContent:'center'\}/);
 });
 
 test('match ratings use event-derived emoji markers without redundant stat labels',()=>{
@@ -98,8 +131,8 @@ test('Academy gem note, player badges and badge explanations use the persisted f
   assert.match(playerBadgesSource,/Academy graduate — promoted from your Youth Academy/);
   assert.match(academySource,/wonderkidScoutNote\(candidate\)/);
   assert.match(academySource,/formatPlayerName\(candidate,duplicateIds\)/);
-  assert.match(tacticsSource,/formatPlayerName\(p,duplicateIds\)/);
-  assert.match(tacticsSource,/playerBadgeExplanations\(p\)/);
+  assert.match(tacticsSource,/formatPlayerName\(selected,duplicateIds\)/);
+  assert.match(tacticsSource,/playerBadgeExplanations\(selected\)/);
   assert.match(pitchSource,/formatPlayerShortName\(selectedPlayer,duplicateIds\)/);
   assert.match(halftimeSource,/<PitchBoard formation=\{formation\}/);
   assert.match(playbackSource,/playerBadgePrefix\(/);
@@ -119,6 +152,7 @@ test('Club screen shows live board-objective progress and season-end rewards',()
 
 test('Academy screen exposes candidate decisions, development, promotion and loans',()=>{
   assert.match(screenSource,/section==='Academy'&&<AcademyPanel\/>/);
+  assert.match(academySource,/receive the first candidates immediately/);
   assert.match(academySource,/Panel title="Candidates"/);
   assert.match(academySource,/academy-sign-\$\{candidate\.id\}/);
   assert.match(academySource,/academy-scout-\$\{candidate\.id\}/);
@@ -136,8 +170,11 @@ test('Club screen warns about intake deadlines and the age-19 academy rule',()=>
   assert.match(clubSource,/Season start is blocked until/);
 });
 
-test('Ground screen separates the 17 stadium steps from independent facility purchases',()=>{
-  assert.match(clubSource,/Panel title="17-step stadium path"/);
+test('Ground screen shows only current and next stadium steps with independent facilities',()=>{
+  assert.match(clubSource,/Panel title="Snowfield Park"/);
+  assert.match(clubSource,/Current stadium step/);
+  assert.match(clubSource,/progressionCost\(game\.progressIndex\+1\)/);
+  assert.doesNotMatch(clubSource,/17-step stadium path/);
   assert.match(clubSource,/Panel title="Facilities"/);
   assert.match(clubSource,/FACILITIES\.map/);
   assert.match(clubSource,/facility-build-\$\{facility\.id\}/);

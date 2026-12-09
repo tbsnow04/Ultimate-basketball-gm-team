@@ -1,9 +1,10 @@
 import type {
-  ChanceType, Club, MatchEngineState, MatchEvent, MatchResult, Player, PlayerMatchStats, Random,
+  ChanceType, Club, MatchEngineState, MatchEvent, MatchResult, Player, PlayerMatchStats, Position, Random,
 } from './types';
 import { choose, clamp, integer } from './random';
 import { available, startingXI } from './lineup';
 import { tacticalEffects, tacticalProfile } from './tactics';
+import { MAX_MATCH_SUBSTITUTIONS } from './constants';
 
 // Formation changes chance creation AND defensive exposure, not a team's stored OVR.
 const CHANCE:Record<ChanceType,{weight:number;conversion:number}> = {
@@ -32,6 +33,25 @@ function units(players:Player[]) {
 const emptyStats=(playerId:number):PlayerMatchStats=>({playerId,goals:0,assists:0,yellow:0,red:false,rating:6});
 type Side='home'|'away';
 const sideName=(team:number):Side=>team===0?'home':'away';
+// Emergency cover prefers the nearest playing line, then the highest-rated player there.
+const emergencyPositionOrder:Record<Position,Position[]>={
+  GK:['DEF','MID','FWD'],
+  DEF:['MID','FWD','GK'],
+  MID:['FWD','DEF','GK'],
+  FWD:['MID','DEF','GK'],
+};
+
+export function bestAvailableInjuryReplacement(club:Club,injured:Player,usedPlayerIds:readonly number[]):Player|undefined {
+  const used=new Set([...usedPlayerIds,injured.id]);
+  const candidates=club.squad.filter(player=>available(player)&&!used.has(player.id));
+  const byQuality=(a:Player,b:Player)=>b.overall-a.overall||a.id-b.id;
+  const samePosition=candidates.filter(player=>player.position===injured.position).sort(byQuality);
+  if(samePosition.length)return samePosition[0];
+  const fallbackOrder=emergencyPositionOrder[injured.position];
+  return candidates.sort((a,b)=>
+    fallbackOrder.indexOf(a.position)-fallbackOrder.indexOf(b.position)||byQuality(a,b),
+  )[0];
+}
 
 export function createMatchEngineState(home:Club,away:Club,homeBonus=0):MatchEngineState {
   const homeXI=startingXI(home),awayXI=startingXI(away);
@@ -131,10 +151,8 @@ function simulateHalf(home:Club,away:Club,rng:Random,state:MatchEngineState):voi
       state.activePlayerIds[side]=state.activePlayerIds[side].filter(id=>id!==injured.id);
       lineupChanged=true;
        state.events.push({minute,type:'injury',clubId:club.id,playerId:injured.id,playerName:injured.name,text:`${injured.name} is forced off with an injury.`});
-      if(state.substitutionsUsed[side]>=3)continue;
-      const used=new Set(state.usedPlayerIds[side]);
-      const incoming=club.squad.filter(player=>available(player)&&!used.has(player.id)&&player.position===injured.position)
-        .sort((a,b)=>b.overall-a.overall||a.id-b.id)[0];
+       if(state.substitutionsUsed[side]>=MAX_MATCH_SUBSTITUTIONS)continue;
+       const incoming=bestAvailableInjuryReplacement(club,injured,state.usedPlayerIds[side]);
       if(!incoming)continue;
       state.activePlayerIds[side].push(incoming.id);
       state.usedPlayerIds[side].push(incoming.id);
@@ -233,7 +251,7 @@ export function applyHalftimeSubstitutions(club:Club,state:MatchEngineState,chan
   const side=club.id===state.homeId?'home':club.id===state.awayId?'away':null;
   if(!side)throw new Error('The club is not part of this match.');
   for(const change of changes) {
-    if(state.substitutionsUsed[side]>=3)throw new Error('A team may make at most three substitutions.');
+    if(state.substitutionsUsed[side]>=MAX_MATCH_SUBSTITUTIONS)throw new Error(`A team may make at most ${MAX_MATCH_SUBSTITUTIONS} substitutions.`);
     if(!state.activePlayerIds[side].includes(change.outId))throw new Error('The outgoing player is not on the pitch.');
     if(state.usedPlayerIds[side].includes(change.inId))throw new Error('A player who has already appeared cannot return.');
     const outgoing=club.squad.find(player=>player.id===change.outId);

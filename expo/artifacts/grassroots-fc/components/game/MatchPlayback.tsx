@@ -4,13 +4,13 @@ import colors from '@/constants/colors';
 import { chanceBuildUpLines } from '@/game/commentary';
 import {
   getLastPlaybackSpeed, getPlaybackSummary, liveScore, playerEventMarkers,
-  playbackClockStep, playbackSchedule, rememberPlaybackSpeed, skipPlaybackToFullTime, skipPlaybackToHalfTime,
+  newestPlaybackEvents, playbackClockStep, playbackSchedule, rememberPlaybackSpeed, skipPlaybackToFullTime, skipPlaybackToHalfTime,
 } from '@/game/playback';
 import type { GameState, HalfTimeChoices, MatchEvent, MatchResult, PendingRoundState, Player, PlayerMatchStats } from '@/game/types';
 import type { PlaybackSpeed } from '@/game/playback';
 import { Button, Line, Note, s } from './UI';
 import { HalfTimePanel } from './HalfTimePanel';
-import { MatchTimeline as TimelineView } from './MatchPlaybackTimeline';
+import { MatchStatistics, MatchTimeline as TimelineView } from './MatchPlaybackTimeline';
 import {
   duplicateSurnamePlayerIds, formatPlayerName, formatPlayerNamesInText, playerBadgePrefix,
 } from './playerBadges';
@@ -80,7 +80,7 @@ export function MatchPlayback({
 }:{
   game:GameState;match:MatchResult;pendingRound:PendingRoundState|null;onClose:()=>void;
   startAtFullTime?:boolean;initialHalfTime?:boolean;onHalfTimeReached:()=>void;
-  onContinueHalfTime:(choices:HalfTimeChoices,skipToFullTime:boolean)=>MatchResult|null;
+  onContinueHalfTime:(choices:HalfTimeChoices)=>MatchResult|null;
 }) {
   const [speed,setSpeed]=useState<PlaybackSpeed>(()=>getLastPlaybackSpeed());
   const [completedMatch,setCompletedMatch]=useState<MatchResult|null>(null);
@@ -198,15 +198,15 @@ export function MatchPlayback({
     halftimeShown.current=true;
     setClock(end.minute);setEventIndex(end.eventIndex);setPhase(end.phase);
   };
-  const continueAtHalfTime=(choices:HalfTimeChoices,skipToFullTime:boolean)=>{
+  const continueAtHalfTime=(choices:HalfTimeChoices)=>{
     const firstHalfEvents=playbackMatch.events.length;
-    const completed=onContinueHalfTime(choices,skipToFullTime);
+    const completed=onContinueHalfTime(choices);
     if(!completed)return;
     setCompletedMatch(completed);
     halftimeShown.current=true;
-    setEventIndex(skipToFullTime?completed.events.length:firstHalfEvents);
-    setClock(skipToFullTime?90:45);
-    setPhase(skipToFullTime?'fulltime':'advance');
+    setEventIndex(firstHalfEvents);
+    setClock(45);
+    setPhase('advance');
   };
 
   return <View style={styles.screen}>
@@ -242,7 +242,7 @@ export function MatchPlayback({
         <View style={styles.liveEventLog}>
           <Text style={s.heading}>Match events · {visibleEvents.length}</Text>
           <ScrollView style={styles.liveEventScroll} contentContainerStyle={styles.liveEventContent} scrollEnabled={visibleEvents.length>3}>
-            {visibleEvents.length?visibleEvents.map((event,index)=><View testID="live-event-item" key={`${event.minute}-${index}`} style={styles.liveEventItem}>
+             {visibleEvents.length?newestPlaybackEvents(visibleEvents).map((event,index)=><View testID="live-event-item" key={`${event.minute}-${index}`} style={styles.liveEventItem}>
               <Text style={styles.liveEventLabel}>{event.minute}′ · {momentLabel(event)}</Text>
                 <Text style={styles.liveEventText}>{formatPlayerNamesInText(event.text,[...homePlayers,...awayPlayers],allDuplicateIds)}</Text>
             </View>):<Note>Match events will appear here.</Note>}
@@ -264,11 +264,18 @@ export function MatchPlayback({
           <Text style={styles.subtitle}>{homeClub.name} · {awayClub.name}</Text>
         </View>
         <TimelineView match={playbackMatch} homePlayers={homePlayers} awayPlayers={awayPlayers}/>
+        {playbackMatch.events.some(event=>event.type==='injury'&&event.clubId===game.ownClubId)&&
+          <View testID="post-match-injury-notices" style={styles.summaryBlock}>
+            <Text style={s.heading}>Injury update</Text>
+            {playbackMatch.events.filter(event=>event.type==='injury'&&event.clubId===game.ownClubId).map((event,index)=>
+              <Text key={`${event.playerId}-${event.minute}-${index}`} style={s.text}>
+                {formatPlayerNamesInText(event.text,[...homePlayers,...awayPlayers],allDuplicateIds)}
+              </Text>
+            )}
+          </View>}
         <View style={styles.summaryBlock}>
           <Text style={s.heading}>Match statistics</Text>
-          <Line label="Shots" value={`${summary.homeShots} — ${summary.awayShots}`}/>
-          <Line label="On target" value={`${summary.homeSOT} — ${summary.awaySOT}`}/>
-          <Line label="Possession" value={`${summary.homePossession}% — ${summary.awayPossession}%`}/>
+          <MatchStatistics match={playbackMatch} homeName={homeClub.name} awayName={awayClub.name}/>
         </View>
         <PlayerRatings title={homeClub.name} stats={summary.homePlayers} players={homePlayers} match={playbackMatch}
           clubId={playbackMatch.homeId} duplicateIds={homeDuplicateIds}/>

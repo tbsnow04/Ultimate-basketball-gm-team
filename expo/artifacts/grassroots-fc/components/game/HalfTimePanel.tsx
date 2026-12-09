@@ -3,20 +3,20 @@ import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import colors from '@/constants/colors';
 import { available } from '@/game/lineup';
 import { FORMATIONS as FORMATION_SLOTS } from '@/game/lineup';
-import { getPlaybackSummary } from '@/game/playback';
 import { ownClub } from '@/game/game';
 import { tacticalFit } from '@/game/tactics';
 import type { Formation, GameState, HalfTimeChoices, MatchEngineState, MatchResult, PlayStyle, PendingRoundState } from '@/game/types';
-import { Button, Line, Note, Panel, s } from './UI';
-import { MatchTimeline } from './MatchPlaybackTimeline';
+import { Button, Note, Panel, s } from './UI';
+import { MatchStatistics, MatchTimeline } from './MatchPlaybackTimeline';
 import { duplicateSurnamePlayerIds, formatPlayerName } from './playerBadges';
 import { PitchBoard } from './PitchBoard';
 import { LineupControls } from './LineupControls';
 import { currentTacticalFitLabel } from './lineupUi';
+import { MAX_MATCH_SUBSTITUTIONS } from '@/game/constants';
 
 export function HalfTimePanel({game,match,pending,onContinue}:{
   game:GameState;match:MatchResult;pending:PendingRoundState;
-  onContinue:(choices:HalfTimeChoices,skipToFullTime:boolean)=>void;
+  onContinue:(choices:HalfTimeChoices)=>void;
 }) {
   const club=ownClub(game),home=game.clubs.find(item=>item.id===match.homeId)!;
   const away=game.clubs.find(item=>item.id===match.awayId)!;
@@ -27,7 +27,7 @@ export function HalfTimePanel({game,match,pending,onContinue}:{
   const [style,setStyle]=useState<PlayStyle>(club.style);
   const [changes,setChanges]=useState<{outId:number;inId:number}[]>([]);
   const [selectedOut,setSelectedOut]=useState<number|null>(null);
-  const [showDetails,setShowDetails]=useState(false);
+  const [showTactics,setShowTactics]=useState(false);
   const active=engine.activePlayerIds[side];
   const used=new Set([...engine.usedPlayerIds[side],...changes.map(change=>change.inId)]);
   const projectedActive=active.map(id=>id);
@@ -45,8 +45,7 @@ export function HalfTimePanel({game,match,pending,onContinue}:{
   },[active,club]);
   const fit=useMemo(()=>tacticalFit(lineupClub),[lineupClub]);
   const fitLabel=currentTacticalFitLabel(fit,formation,style);
-  const summary=getPlaybackSummary(match);
-  const remaining=Math.max(0,3-engine.substitutionsUsed[side]-changes.length);
+  const remaining=Math.max(0,MAX_MATCH_SUBSTITUTIONS-engine.substitutionsUsed[side]-changes.length);
   const pitchIds:(number|null)[]=FORMATION_SLOTS[formation].map(()=>null);
   const assignedByPosition:Record<string,number[]>={GK:[],DEF:[],MID:[],FWD:[]};
   projectedActive.forEach(id=>{
@@ -77,51 +76,52 @@ export function HalfTimePanel({game,match,pending,onContinue}:{
       <Text numberOfLines={1} style={styles.kicker}>HALF-TIME · {home.name} vs {away.name}</Text>
       <Text style={styles.score}>{match.homeGoals} – {match.awayGoals}</Text>
     </View>
-    <LineupControls prefix="halftime" formation={formation} style={style} fitLabel={fitLabel}
-      onFormationChange={setFormation} onStyleChange={setStyle}/>
-    <View style={styles.substitutionHeader}>
-      <Text style={styles.substitutionTitle}>SUBSTITUTIONS</Text>
-      <Text style={styles.injuryRule}>Injury replacements count</Text>
-      <Text style={styles.substitutionCount}>{engine.substitutionsUsed[side]+changes.length}/3 used</Text>
-    </View>
-    <PitchBoard formation={formation} players={club.squad} playerIds={pitchIds} selectedId={selectedOut}
-      duplicateIds={duplicateIds}
-      onPressPlayer={id=>{
-        if(remaining<=0)return;
-        const player=club.squad.find(item=>item.id===id);
-        if(!player||!available(player))return;
-        setSelectedOut(selectedOut===id?null:id);
-      }}
-      benchIds={reserveIds} onPressBench={addChange}
-      benchDisabled={player=>remaining<=0||selectedOut===null||used.has(player.id)}
-      allowPitchSwaps={false}/>
-    {!!changes.length&&<View style={styles.plannedChanges}>
-      <Text style={s.text}>Planned changes</Text>
-      {changes.map((change,index)=>{
-        const outgoing=club.squad.find(player=>player.id===change.outId);
-        const incoming=club.squad.find(player=>player.id===change.inId);
-        return <View key={`${change.outId}-${change.inId}`} style={s.line}>
-            <Text style={[s.text,{flex:1}]}>{outgoing?formatPlayerName(outgoing,duplicateIds):'Player'} off · {incoming?formatPlayerName(incoming,duplicateIds):'Player'} on</Text>
-          <Button title="Remove" secondary id={`halftime-sub-remove-${index}`}
-            onPress={()=>{setChanges(previous=>previous.filter((_,i)=>i!==index));setSelectedOut(null);}}/>
-        </View>;
-      })}
-    </View>}
-    {!remaining&&<Note>All three substitutions have been used.</Note>}
-    <View style={styles.actions}>
-      <Button title="Start second half" id="start-second-half" onPress={()=>onContinue(choices,false)}/>
-      <Button title="Skip to full time" secondary id="skip-second-half" onPress={()=>onContinue(choices,true)}/>
-    </View>
-    <Button title={showDetails?'Hide first-half details':'First-half match details'} secondary
-      id="halftime-details-toggle" onPress={()=>setShowDetails(open=>!open)}/>
-    {showDetails&&<>
-      <Panel title="First-half statistics">
-        <Line label="Shots" value={`${summary.homeShots} — ${summary.awayShots}`}/>
-        <Line label="On target" value={`${summary.homeSOT} — ${summary.awaySOT}`}/>
-        <Line label="Possession" value={`${summary.homePossession}% — ${100-summary.homePossession}%`}/>
-        <Line label="Current formation and style" value={`${club.formation} · ${club.style}`}/>
-      </Panel>
+    {!showTactics?<>
       <MatchTimeline match={match} homePlayers={home.squad} awayPlayers={away.squad} halfTimeOnly/>
+      <Panel title="Match statistics">
+        <MatchStatistics match={match} homeName={home.name} awayName={away.name}/>
+      </Panel>
+      <View style={styles.actions}>
+        <Button title="Tactics & subs" secondary id="halftime-tactics" onPress={()=>setShowTactics(true)}/>
+        <Button title="Continue" id="halftime-continue"
+          onPress={()=>onContinue({formation:club.formation,style:club.style,substitutions:[]})}/>
+      </View>
+    </>:<>
+      <Button title="Match summary" secondary id="halftime-back-to-summary" onPress={()=>setShowTactics(false)}/>
+      <LineupControls prefix="halftime" formation={formation} style={style} fitLabel={fitLabel}
+        onFormationChange={setFormation} onStyleChange={setStyle}/>
+      <View style={styles.substitutionHeader}>
+        <Text style={styles.substitutionTitle}>SUBSTITUTIONS</Text>
+        <Text style={styles.injuryRule}>Injury replacements count</Text>
+        <Text style={styles.substitutionCount}>{engine.substitutionsUsed[side]+changes.length}/{MAX_MATCH_SUBSTITUTIONS} used</Text>
+      </View>
+      <PitchBoard formation={formation} players={club.squad} playerIds={pitchIds} selectedId={selectedOut}
+        duplicateIds={duplicateIds}
+        onPressPlayer={id=>{
+          if(remaining<=0)return;
+          const player=club.squad.find(item=>item.id===id);
+          if(!player||!available(player))return;
+          setSelectedOut(selectedOut===id?null:id);
+        }}
+        benchIds={reserveIds} onPressBench={addChange}
+        benchDisabled={player=>remaining<=0||selectedOut===null||used.has(player.id)}
+        allowPitchSwaps={false}/>
+      {!!changes.length&&<View style={styles.plannedChanges}>
+        <Text style={s.text}>Planned changes</Text>
+        {changes.map((change,index)=>{
+          const outgoing=club.squad.find(player=>player.id===change.outId);
+          const incoming=club.squad.find(player=>player.id===change.inId);
+          return <View key={`${change.outId}-${change.inId}`} style={s.line}>
+              <Text style={[s.text,{flex:1}]}>{outgoing?formatPlayerName(outgoing,duplicateIds):'Player'} off · {incoming?formatPlayerName(incoming,duplicateIds):'Player'} on</Text>
+            <Button title="Remove" secondary id={`halftime-sub-remove-${index}`}
+              onPress={()=>{setChanges(previous=>previous.filter((_,i)=>i!==index));setSelectedOut(null);}}/>
+          </View>;
+        })}
+      </View>}
+      {!remaining&&<Note>All five substitutions have been used.</Note>}
+      <View style={styles.actions}>
+        <Button title="Continue" id="halftime-continue-with-changes" onPress={()=>onContinue(choices)}/>
+      </View>
     </>}
   </ScrollView>;
 }

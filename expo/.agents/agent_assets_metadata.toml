@@ -314,13 +314,13 @@ id = "dcNTa3NSkAZvJXThSmdag"
 uri = "file://generated-artifacts/lineup-390x844.png"
 type = "image"
 title = "Lineup at 390 × 844"
-description = "Playwright screenshot with a selected forward and Academy graduate plus discovered Wonderkid badges."
+description = "Taller phone viewport screenshot of the updated Lineup screen."
 logical_id = "35370543-d678-4b2a-8813-d69177690c2f"
-content_hash = "sha256:9bd6f7f5e2f876e89af9e00691c31b5c19fb4ca3e6ab3f8ec3f21ee7178ab40e"
-size = 55394
-mtime_ms = 1796784624013
-storage_uri = "gcs://replit-rams-assets-spock/rams/assets/repl:e4fc93e0-b092-4954-b850-ecd16c5a49a2/35370543-d678-4b2a-8813-d69177690c2f/b3b6f8fd-020f-490e-bfb6-fdcf1d12059f"
-storage_version_token = "1796784753410396"
+content_hash = "sha256:dc4db343dcc691b473abeb382b1e7a56bfaf54cd7af2ce7108819c72d8bc482f"
+size = 55251
+mtime_ms = 1796820413149
+storage_uri = "gcs://replit-rams-assets-spock/rams/assets/repl:e4fc93e0-b092-4954-b850-ecd16c5a49a2/35370543-d678-4b2a-8813-d69177690c2f/05886664-6f8e-4f32-9381-b0271ffa514f"
+storage_version_token = "1796821173363426"
 content_type = "image/png"
 
 [[outputs]]
@@ -328,11 +328,53 @@ id = "zMUN3kfuA61KTOCE7vfcU"
 uri = "file://generated-artifacts/lineup-390x664.png"
 type = "image"
 title = "Lineup at 390 × 664"
-description = "Short-phone screenshot with a selected forward and both requested player badges visible."
+description = "Phone-sized Lineup screenshot after removing fixed web padding."
 logical_id = "a51b6197-6046-474d-b461-1f59f725d003"
-content_hash = "sha256:edb5d56cfa73deed4bae8cb9899d89b680b3c0ef07c9cb300f951603b0590b8c"
-size = 47988
-mtime_ms = 1796784614128
-storage_uri = "gcs://replit-rams-assets-spock/rams/assets/repl:e4fc93e0-b092-4954-b850-ecd16c5a49a2/a51b6197-6046-474d-b461-1f59f725d003/b474dcea-2e3e-4e68-be5f-c9671e994924"
-storage_version_token = "1796784753957050"
+content_hash = "sha256:073ce05eb27fee1a42d587f416cdc46f8e5a419dc2411e8b2117f81752735498"
+size = 54305
+mtime_ms = 1796820397297
+storage_uri = "gcs://replit-rams-assets-spock/rams/assets/repl:e4fc93e0-b092-4954-b850-ecd16c5a49a2/a51b6197-6046-474d-b461-1f59f725d003/575c8f63-bffc-475f-82a2-5181e87347a6"
+storage_version_token = "1796821172792963"
 content_type = "image/png"
+
+[[outputs]]
+id = "BOS4heuGr56Gr_TSnZLmW"
+uri = "file://generated-artifacts/verification/fresh-clone-verification.txt"
+type = "text"
+title = "Fresh-clone verification output"
+description = "Actual frozen-install, typecheck, full test-suite, and mobile Playwright output for the pushed review commit."
+logical_id = "2dd5d0f6-c9af-4a19-a45f-b788e8436bcd"
+content_hash = "sha256:70dc86278df3e84372ba3119209c675b917b5c56ce99e2bcd9c44176aa83a1f7"
+size = 62020
+mtime_ms = 1796785333803
+storage_uri = "gcs://replit-rams-assets-spock/rams/assets/repl:e4fc93e0-b092-4954-b850-ecd16c5a49a2/2dd5d0f6-c9af-4a19-a45f-b788e8436bcd/35a1e057-5538-4834-a7cf-1ff7c0f1cbe2"
+storage_version_token = "1796785359395649"
+content_type = "text/plain"
+
+[[outputs]]
+id = "7Zwr7UOcHtHfdpQ3CGkR6"
+uri = "file://generated-artifacts/home-header-390x664.jpg"
+type = "image"
+title = "Home screen header at 390 × 664"
+description = "Browser preview screenshot showing the home header at the top edge with no fixed 67px strip."
+logical_id = "dd0ed1e8-fb76-4d97-a696-c67ae81c92a8"
+content_hash = "sha256:6aabd7ce8f51927e2cdf3930f6ae936fcc5c30fb54e4cdb7a3993260cb52accc"
+size = 37421
+mtime_ms = 1796821141697
+storage_uri = "gcs://replit-rams-assets-spock/rams/assets/repl:e4fc93e0-b092-4954-b850-ecd16c5a49a2/dd0ed1e8-fb76-4d97-a696-c67ae81c92a8/d7e5848b-b83a-4199-9622-1568fb4704c6"
+storage_version_token = "1796821172217078"
+content_type = "image/jpeg"
+
+[[outputs]]
+id = "WSMOlcnoRSSXpi7CGt55B"
+uri = "file://generated-artifacts/verification/safe-area-fresh-clone.txt"
+type = "text"
+title = "Safe-area fix verification output"
+description = "Actual fresh-clone install, typecheck, 124-test output, and four Playwright viewport results."
+logical_id = "d077ea67-0782-4ac8-bd85-1322317008e9"
+content_hash = "sha256:b1d50ca3871819e634219188f7d1490184a0a3e340dec3439e3760fd5c2ffa6b"
+size = 62764
+mtime_ms = 1796821054509
+storage_uri = "gcs://replit-rams-assets-spock/rams/assets/repl:e4fc93e0-b092-4954-b850-ecd16c5a49a2/d077ea67-0782-4ac8-bd85-1322317008e9/c04b428b-9fb3-4920-bc6a-62fbf446b8e0"
+storage_version_token = "1796821173918976"
+content_type = "text/plain"

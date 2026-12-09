@@ -1,7 +1,7 @@
 import React, { useMemo } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import colors from '@/constants/colors';
-import { buildMatchTimeline } from '@/game/playback';
+import { buildMatchStatistics, buildMatchTimeline } from '@/game/playback';
 import type { MatchResult, Player } from '@/game/types';
 import type { MatchTimelineEntry } from '@/game/playback';
 import { s } from './UI';
@@ -32,10 +32,7 @@ function TimelineEvent({entry,homePlayers,awayPlayers}:{
     icon='🔄';
     detail=event.replacedPlayerId===undefined?'':`Off: ${playerName(players,event.replacedPlayerId,duplicateIds)||event.replacedPlayerName||''}`;
   }
-  return <View style={[
-    styles.event,entry.side==='home'?styles.home:styles.away,
-    event.type==='yellow'&&styles.yellowCard,event.type==='red'&&styles.redCard,
-  ]}>
+  return <View style={[styles.event,entry.side==='home'?styles.home:styles.away]}>
     <Text style={styles.eventTitle}>{icon} {name}</Text>
     {!!detail&&<Text style={styles.eventDetail}>{detail}</Text>}
     {!!entry.score&&<Text style={styles.score}>{entry.score}</Text>}
@@ -72,6 +69,24 @@ export function MatchTimeline({match,homePlayers,awayPlayers,halfTimeOnly=false}
   </View>;
 }
 
+export function MatchStatistics({match,homeName,awayName}:{
+  match:MatchResult;homeName:string;awayName:string;
+}) {
+  const rows=buildMatchStatistics(match);
+  return <View testID="match-statistics" style={styles.statistics}>
+    <View style={styles.statsHeader}>
+      <Text numberOfLines={1} style={[styles.statsTeam,styles.statsHome]}>{homeName}</Text>
+      <View style={styles.statsLabelSpacer}/>
+      <Text numberOfLines={1} style={[styles.statsTeam,styles.statsAway]}>{awayName}</Text>
+    </View>
+    {rows.map(row=><View key={row.label} style={styles.statsRow}>
+      <Text style={[styles.statsValue,styles.statsHome]}>{row.home}</Text>
+      <Text style={styles.statsLabel}>{row.label}</Text>
+      <Text style={[styles.statsValue,styles.statsAway]}>{row.away}</Text>
+    </View>)}
+  </View>;
+}
+
 const styles=StyleSheet.create({
   block:{backgroundColor:c.card,borderWidth:1,borderColor:c.border,padding:colors.space[2],gap:colors.space[2]},
   timeline:{position:'relative',gap:colors.space[1]},
@@ -84,10 +99,18 @@ const styles=StyleSheet.create({
   endpoint:{width:46,alignItems:'center',justifyContent:'center',gap:colors.space[1],zIndex:1,backgroundColor:c.card},
   endpointTitle:{fontSize:colors.text.xs,fontWeight:'700',letterSpacing:colors.tracking.compact,color:c.mutedForeground,textAlign:'center',backgroundColor:c.card},
   halfTime:{width:46,alignItems:'center',justifyContent:'center',gap:colors.space[1],zIndex:1,backgroundColor:c.card,borderTopWidth:1,borderBottomWidth:1,borderColor:c.border,paddingVertical:colors.space[1]},
-  event:{borderColor:c.border,borderWidth:1,padding:colors.space[1],gap:colors.space[1],minHeight:36,justifyContent:'center'},
+  event:{gap:colors.space[1],minHeight:36,justifyContent:'center'},
   home:{alignItems:'flex-end'},away:{alignItems:'flex-start'},
-  yellowCard:{borderColor:c.yellow},redCard:{borderColor:c.warning},
   eventTitle:{fontSize:colors.text.sm,lineHeight:colors.lineHeight.compact,fontWeight:'600',color:c.foreground},
   eventDetail:{fontSize:colors.text.xs,lineHeight:colors.lineHeight.small,color:c.mutedForeground},
   score:{fontSize:colors.text.xs,fontWeight:'700',color:c.primary},
+  statistics:{gap:colors.space[1]},
+  statsHeader:{flexDirection:'row',alignItems:'center',gap:colors.space[2],paddingBottom:colors.space[1]},
+  statsTeam:{flex:1,minWidth:0,fontSize:colors.text.xs,fontWeight:'700',color:c.mutedForeground},
+  statsLabelSpacer:{width:92},
+  statsRow:{flexDirection:'row',alignItems:'center',gap:colors.space[2],minHeight:30},
+  statsValue:{flex:1,fontSize:colors.text.md,fontWeight:'600',color:c.foreground,fontVariant:['tabular-nums']},
+  statsLabel:{width:92,textAlign:'center',fontSize:colors.text.sm,color:c.mutedForeground},
+  statsHome:{textAlign:'right'},
+  statsAway:{textAlign:'left'},
 });

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createGame, ownClub, playRound } from '../game/game';
+import { buildFacility as buildGameFacility, createGame, ownClub, playRound, rolloverSeason } from '../game/game';
 import {
   acceptLoanOffer, academyCapacity, academyCandidateCount, academySigningSlots,
   academyWages, createAcademyState, createLoanOffers, developPlayer, generateAcademyIntake,
@@ -69,6 +69,45 @@ test('building and upgrading the academy has fixed costs and debt blocks upgrade
   assert.equal(upgradeAcademy(game),3);
   assert.equal(game.cash,10000);
   assert.throws(()=>upgradeAcademy(game),/Not enough cash/);
+});
+
+test('academy construction starts intake immediately and saves do not duplicate it',()=>{
+  const game=createGame(12_103);game.cash=100000;
+  assert.equal(buildGameFacility(game,'academy'),35000);
+  const firstIntake=[...game.academy.candidates];
+  assert.equal(firstIntake.length,academyCandidateCount(1));
+  assert.equal(game.academy.intakeSeason,game.season);
+  assert.equal(game.academy.signedThisIntake,0);
+
+  const loaded=parseSave(JSON.stringify(game));
+  assert.deepEqual(loaded.academy.candidates,firstIntake);
+  assert.equal(loaded.academy.intakeSeason,game.season);
+  assert.equal(loaded.nextId,game.nextId);
+  assert.throws(()=>buildGameFacility(loaded,'academy'),/already been built/);
+  assert.deepEqual(loaded.academy.candidates,firstIntake);
+});
+
+test('older built-academy saves get one first intake and the next intake stays yearly',()=>{
+  const oldSave=buildAcademy(12_104);
+  assert.equal(oldSave.academy.intakeSeason,null);
+  assert.equal(oldSave.academy.candidates.length,0);
+  const loaded=parseSave(JSON.stringify(oldSave));
+  assert.equal(loaded.academy.intakeSeason,loaded.season);
+  assert.equal(loaded.academy.candidates.length,academyCandidateCount(loaded.academy.level));
+  const migratedCandidates=[...loaded.academy.candidates];
+
+  assert.deepEqual(parseSave(JSON.stringify(loaded)).academy.candidates,migratedCandidates,
+    'Reloading a save with an intake must preserve it rather than generate another.');
+  for(let round=0;round<14;round++)playRound(loaded,true);
+  rolloverSeason(loaded);
+  assert.equal(loaded.season,2);
+  assert.equal(loaded.academy.intakeSeason,2);
+  assert.equal(loaded.academy.candidates.length,academyCandidateCount(loaded.academy.level));
+  assert.ok(loaded.academy.candidates.every(candidate=>
+    !migratedCandidates.some(previous=>previous.id===candidate.id),
+  ));
+  assert.deepEqual(parseSave(JSON.stringify(loaded)).academy.candidates,loaded.academy.candidates,
+    'Reloading after rollover must retain the one intake for the new season.');
 });
 
 test('annual candidates are age 15–16, rated 35–50, and true potential stays in range',()=>{

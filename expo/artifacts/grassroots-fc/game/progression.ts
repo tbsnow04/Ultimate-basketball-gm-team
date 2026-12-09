@@ -24,7 +24,7 @@ export const PROGRESSION: Checkpoint[] = [
 export const FACILITIES:Checkpoint[]=[
   {id:'trainingPitch',label:'Training Pitch',kind:'facility',cost:20000,effect:'Young-player annual growth +20%.'},
   {id:'medical',label:'Medical & Sports Science',kind:'facility',cost:30000,effect:'Injury risk falls 66%; injuries last one match.'},
-  {id:'academy',label:'Youth Academy',kind:'facility',cost:35000,effect:'Annual youth intake, training and promotion.'},
+  {id:'academy',label:'Youth Academy',kind:'facility',cost:35000,effect:'Immediate first intake, then annual intakes, training and promotion.'},
   {id:'scouting',label:'Scouting & Video Analysis',kind:'facility',cost:26000,effect:'Narrow estimated potential ranges.'},
   {id:'megastore',label:'Club Store',kind:'facility',cost:25000,effect:'£2,400 income per matchday, before division multiplier.'},
   {id:'clubOffices',label:'Club Offices',kind:'facility',cost:28000,effect:'Tickets +9%, sponsorship +15%, fan interest builds.'},

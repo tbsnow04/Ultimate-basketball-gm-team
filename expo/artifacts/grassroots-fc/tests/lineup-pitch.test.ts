@@ -63,7 +63,7 @@ test('pitch UI keeps selection states and adapts to short viewports',()=>{
   assert.match(lineup,/<ScrollView testID="lineup-screen"/);
   assert.match(lineup,/pitchHeight=\{pitchHeight\}/);
   assert.match(pitch,/flexBasis:'24%'/);
-  assert.match(halftime,/Math\.max\(0,3-engine\.substitutionsUsed\[side\]-changes\.length\)/);
+  assert.match(halftime,/Math\.max\(0,MAX_MATCH_SUBSTITUTIONS-engine\.substitutionsUsed\[side\]-changes\.length\)/);
   assert.deepEqual([lineupPitchHeight(563),lineupPitchHeight(566),lineupPitchHeight(743)],[360,360,409]);
   assert.equal(lineupPitchHeight(1200),448);
 });
@@ -85,9 +85,9 @@ test('shirt numbers remain unique within each formation',()=>{
   }
 });
 
-test('halftime pitch reuses the bench, prevents invalid changes, and keeps the 3-sub limit',()=>{
+test('halftime pitch reuses the bench, prevents invalid changes, and keeps the 5-sub limit',()=>{
   const halftime=readFileSync(new URL('../components/game/HalfTimePanel.tsx',import.meta.url),'utf8');
-  assert.match(halftime,/Math\.max\(0,3-engine\.substitutionsUsed\[side\]-changes\.length\)/);
+  assert.match(halftime,/Math\.max\(0,MAX_MATCH_SUBSTITUTIONS-engine\.substitutionsUsed\[side\]-changes\.length\)/);
   assert.match(halftime,/if\(selectedOut===null\|\|remaining<=0\)return/);
   assert.match(halftime,/const choices:HalfTimeChoices=\{formation,style,substitutions:changes\}/);
   assert.match(halftime,/onPressBench=\{addChange\}/);

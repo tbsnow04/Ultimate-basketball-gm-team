@@ -18,6 +18,7 @@ type Section=typeof sections[number];
 export default function GameScreen() {
   const {game,ready,error,saveStatus,act,retryLoad,retrySave,newGame,restoreBackup,clearError}=useGame();
   const [section,setSection]=useState<Section>('Club'),[lineupReturnSection,setLineupReturnSection]=useState<Section>('Club');
+  const [squadView,setSquadView]=useState<'squad'|'injuries'>('squad');
   const [confirmReset,setConfirmReset]=useState(false),[showPlayback,setShowPlayback]=useState(false),[playbackAtFullTime,setPlaybackAtFullTime]=useState(false);
   const insets=useSafeAreaInsets();
   const pageInsets=Platform.OS==='web'
@@ -25,8 +26,10 @@ export default function GameScreen() {
     :{paddingTop:insets.top,paddingBottom:insets.bottom};
   const navigateSection=(name:Section)=>{
     if(name==='Tactics'&&section!=='Tactics')setLineupReturnSection(section);
+    if(name==='Squad')setSquadView('squad');
     setSection(name);
   };
+  const openInjuries=()=>{setSquadView('injuries');setSection('Squad');};
   const pendingRound=game?.pendingRound??null;
   const pendingHome=pendingRound&&game?game.clubs.find(club=>club.id===pendingRound.match.homeId):undefined;
   const pendingAway=pendingRound&&game?game.clubs.find(club=>club.id===pendingRound.match.awayId):undefined;
@@ -37,7 +40,7 @@ export default function GameScreen() {
     <View style={styles.playbackContainer}><MatchPlayback game={game} match={playbackMatch} pendingRound={pendingRound}
       onClose={()=>setShowPlayback(false)} startAtFullTime={playbackAtFullTime}
       initialHalfTime={pendingRound?.stage==='halftime'} onHalfTimeReached={()=>{act(markHalfTimeReached);}}
-      onContinueHalfTime={(choices:HalfTimeChoices,_skip:boolean)=>{
+       onContinueHalfTime={(choices:HalfTimeChoices)=>{
          setShowPlayback(true);
         let result:MatchResult|null=null;
         const ok=act(next=>{finishHalfTimeRound(next,choices);result=next.lastMatch;});
@@ -75,8 +78,8 @@ export default function GameScreen() {
         </Panel>}
         {!ready&&!error&&<ActivityIndicator size="large" color={colors.light.primary}/>}
         {ready&&game&&<>
-            {section==='Club'&&<ClubPanel onPlayMatch={()=>{if(act(beginRoundToHalfTime)){setPlaybackAtFullTime(false);setSection('Club');setShowPlayback(true);}}} onViewLatestMatch={()=>{setPlaybackAtFullTime(true);setShowPlayback(true);}} onOpenAcademy={()=>setSection('Academy')}/>}
-          {section==='Squad'&&<SquadPanel/>}
+            {section==='Club'&&<ClubPanel onPlayMatch={()=>{if(act(beginRoundToHalfTime)){setPlaybackAtFullTime(false);setSection('Club');setShowPlayback(true);}}} onViewLatestMatch={()=>{setPlaybackAtFullTime(true);setShowPlayback(true);}} onOpenAcademy={()=>setSection('Academy')} onOpenInjuries={openInjuries}/>}
+          {section==='Squad'&&<SquadPanel view={squadView} onViewChange={setSquadView}/>}
           {section==='Transfers'&&<TransfersPanel/>}
             {section==='Academy'&&<AcademyPanel/>}
           {section==='League'&&<LeaguePanel/>}
@@ -110,6 +113,6 @@ const styles=StyleSheet.create({
     navContent:{paddingHorizontal:colors.space[3],paddingBottom:colors.space[2],gap:colors.space[1]},
     debtNotice:{marginHorizontal:colors.space[3],marginTop:colors.space[1],padding:colors.space[2],borderRadius:colors.radius,backgroundColor:colors.light.warning},
     debtText:{color:colors.light.warningForeground,fontSize:colors.text.md,fontWeight:'600'},
-    content:{flexGrow:1,padding:colors.space[3],gap:colors.space[3],paddingBottom:colors.space[4]},
-    footer:{paddingHorizontal:colors.space[3],paddingVertical:colors.space[3],gap:colors.space[2]},
+    content:{flexGrow:1,padding:colors.space[2],gap:colors.space[2],paddingBottom:colors.space[3]},
+    footer:{paddingHorizontal:colors.space[2],paddingVertical:colors.space[2],gap:colors.space[1]},
 });

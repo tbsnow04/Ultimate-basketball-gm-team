@@ -3,11 +3,16 @@ import assert from 'node:assert/strict';
 import { beginRoundToHalfTime, createGame, finishHalfTimeRound, markHalfTimeReached, ownClub, playRound } from '../game/game';
 import { seededRandom } from '../game/random';
 import { autoLineup, available, FORMATIONS } from '../game/lineup';
-import { applyHalftimeSubstitutions, getPartialMatchResult, simulateFirstHalf, simulateMatch, simulateSecondHalf } from '../game/sim';
+import {
+  applyHalftimeSubstitutions, bestAvailableInjuryReplacement, createMatchEngineState,
+  getPartialMatchResult, simulateFirstHalf, simulateMatch, simulateSecondHalf,
+} from '../game/sim';
+import { MAX_MATCH_SUBSTITUTIONS } from '../game/constants';
 import { CHANCE_BUILD_UP_TEMPLATES, chanceBuildUpLines } from '../game/commentary';
 import {
-  buildMatchTimeline, getLastPlaybackSpeed, getPlaybackSummary, liveScore, playbackClockStep,
-  playbackDurationMs, playbackSchedule, playerEventMarkers, rememberPlaybackSpeed, skipPlaybackToFullTime, skipPlaybackToHalfTime,
+  buildMatchStatistics, buildMatchTimeline, getLastPlaybackSpeed, getPlaybackSummary, liveScore, newestPlaybackEvents,
+  playbackClockStep, playbackDurationMs, playbackSchedule, playerEventMarkers, rememberPlaybackSpeed,
+  skipPlaybackToFullTime, skipPlaybackToHalfTime,
 } from '../game/playback';
 import { parseSave } from '../game/save';
 import { benchmarkTeams } from '../game/benchmarks';
@@ -123,18 +128,76 @@ test('half-time saves and reloads one pending match, then applies choices once',
   assert.equal(parseSave(JSON.stringify(restored)).totals.games,12);
 });
 
-test('a fourth planned half-time substitution is rejected',()=>{
+test('half-time Continue completes the second half without making tactical changes',()=>{
+  const game=createGame(61232),club=ownClub(game);
+  club.formation='5-3-2';club.style='High press';club.lineup=autoLineup(club);
+  const original={formation:club.formation,style:club.style,lineup:[...club.lineup]};
+  beginRoundToHalfTime(game);
+  markHalfTimeReached(game);
+  finishHalfTimeRound(game,{formation:club.formation,style:club.style,substitutions:[]});
+  assert.equal(game.pendingRound,undefined);
+  assert.equal(game.round,1);
+  assert.ok(game.lastMatch);
+  assert.equal(club.formation,original.formation);
+  assert.equal(club.style,original.style);
+  assert.ok(club.lineup.every(id=>id===null||available(club.squad.find(player=>player.id===id)!)));
+});
+
+test('pending saves accept the five-substitution match limit',()=>{
+  const game=createGame(61234);
+  beginRoundToHalfTime(game);
+  const pending=game.pendingRound!;
+  const side=game.ownClubId===pending.match.homeId?'home':'away';
+  pending.match.substitutionsUsed[side]=MAX_MATCH_SUBSTITUTIONS;
+  const restored=parseSave(JSON.stringify(game));
+  assert.equal(restored.pendingRound?.match.substitutionsUsed[side],MAX_MATCH_SUBSTITUTIONS);
+});
+
+test('a team can make five half-time substitutions but cannot make a sixth',()=>{
   const game=createGame(61235),club=ownClub(game),opponent=game.clubs.find(item=>item.id!==club.id)!;
-  const state=simulateFirstHalf(club,opponent,seededRandom(615));
+  const state=createMatchEngineState(club,opponent);
+  state.nextMinute=46;
   const side=club.id===state.homeId?'home':'away';
+  const used=new Set(state.usedPlayerIds[side]),changes:{outId:number;inId:number}[]=[];
+  for(const outId of state.activePlayerIds[side]) {
+    const outgoing=club.squad.find(player=>player.id===outId)!;
+    const incoming=club.squad.find(player=>available(player)&&!used.has(player.id)&&player.position===outgoing.position);
+    if(incoming) {
+      changes.push({outId,inId:incoming.id});
+      used.add(incoming.id);
+    }
+    if(changes.length===MAX_MATCH_SUBSTITUTIONS)break;
+  }
+  assert.equal(changes.length,MAX_MATCH_SUBSTITUTIONS,'The squad has five valid same-position replacements.');
+  applyHalftimeSubstitutions(club,state,changes);
+  assert.equal(state.substitutionsUsed[side],MAX_MATCH_SUBSTITUTIONS);
   const outgoing=state.activePlayerIds[side][0]!;
   const incoming=club.squad.find(player=>available(player)&&!state.usedPlayerIds[side].includes(player.id));
-  assert.ok(incoming,'A healthy unused bench player is available for the test.');
-  state.substitutionsUsed[side]=3;
+  assert.ok(incoming,'A healthy unused bench player remains for the sixth-change check.');
   assert.throws(
     ()=>applyHalftimeSubstitutions(club,state,[{outId:outgoing,inId:incoming.id}]),
-    /at most three substitutions/,
+    /at most 5 substitutions/,
   );
+});
+
+test('injury replacements prefer the injured position, then the closest available role',()=>{
+  const game=createGame(61236),club=ownClub(game);
+  const injured=club.squad.find(player=>player.position==='FWD')!;
+  const samePosition=club.squad.find(player=>player.position==='FWD'&&player.id!==injured.id)!;
+  const midfielder=club.squad.find(player=>player.position==='MID')!;
+  const defenders=club.squad.find(player=>player.position==='DEF')!;
+  const candidates={...club,squad:[injured,{...samePosition,overall:40},{...midfielder,overall:60},{...defenders,overall:99}]};
+  const used:number[]=[];
+
+  assert.equal(bestAvailableInjuryReplacement(candidates,injured,used)?.id,samePosition.id,
+    'An available same-position substitute wins even when another position has a higher OVR.');
+  const withoutForwards={...candidates,squad:candidates.squad.map(player=>
+    player.position==='FWD'?{...player,injury:1}:player,
+  )};
+  assert.equal(bestAvailableInjuryReplacement(withoutForwards,injured,used)?.id,midfielder.id,
+    'A midfielder is preferred as emergency cover for a forward over a higher-rated defender.');
+  assert.equal(bestAvailableInjuryReplacement(withoutForwards,injured,
+    withoutForwards.squad.map(player=>player.id)),undefined,'A team has no replacement when no unused player is available.');
 });
 
 test('first-half dismissals and injuries remove players from the remaining match',()=>{
@@ -152,7 +215,7 @@ test('first-half dismissals and injuries remove players from the remaining match
     assert.ok(!result.events.slice(removalIndex+1).some(event=>event.clubId===removal.clubId&&event.playerId===removal.playerId));
     for(const club of [home,away]) {
       const substitutions=result.events.filter(event=>event.type==='sub'&&event.clubId===club.id);
-      assert.ok(substitutions.length<=3);
+       assert.ok(substitutions.length<=MAX_MATCH_SUBSTITUTIONS);
       assert.ok(substitutions.every(event=>result.events.some(injury=>injury.type==='injury'&&injury.clubId===club.id&&
         injury.playerId===event.replacedPlayerId&&injury.minute===event.minute)));
     }
@@ -248,6 +311,17 @@ test('scores count only goals that have entered the reveal phase',()=>{
   assert.deepEqual(liveScore(events,'home',4),{homeGoals:2,awayGoals:1});
 });
 
+test('live event log orders newest revealed events first without mutating the match',()=>{
+  const events:MatchEvent[]=[
+    {minute:4,type:'goal',clubId:'home',playerId:1,text:'Opening goal'},
+    {minute:28,type:'yellow',clubId:'away',playerId:2,text:'First caution'},
+    {minute:71,type:'save',clubId:'home',playerId:3,text:'Late save'},
+  ];
+  const before=[...events];
+  assert.deepEqual(newestPlaybackEvents(events).map(event=>event.minute),[71,28,4]);
+  assert.deepEqual(events,before);
+});
+
 test('playback clock advances one minute at a time and holds at events',()=>{
   let minute=0;
   const visited:number[]=[minute];
@@ -289,6 +363,23 @@ test('match timeline includes each goal, card, substitution and injury once in m
   assert.deepEqual(rows.map(row=>row.eventIndex),[2,1,5,3,4,0]);
   assert.deepEqual(rows.filter(row=>row.score).map(row=>row.score),['1-0','1-1']);
   assert.equal(new Set(rows.map(row=>row.eventIndex)).size,rows.length);
+});
+
+test('match statistics keep a stable home-centre-away order and real values',()=>{
+  const [home,away]=benchmarkTeams();
+  const match=simulateMatch(home,away,seededRandom(14));
+  match.events.push(
+    {minute:46,type:'sub',clubId:home.id,playerId:101,replacedPlayerId:102,text:'Home change'},
+    {minute:82,type:'sub',clubId:away.id,playerId:201,replacedPlayerId:202,text:'Away change'},
+  );
+  const rows=buildMatchStatistics(match);
+  assert.deepEqual(rows.map(row=>row.label),['Shots','On target','Possession','Substitutions']);
+  assert.deepEqual(rows[0],{label:'Shots',home:String(match.homeShots),away:String(match.awayShots)});
+  assert.deepEqual(rows[1],{label:'On target',home:String(match.homeSOT),away:String(match.awaySOT)});
+  assert.deepEqual(rows[2],{
+    label:'Possession',home:`${match.homePossession}%`,away:`${100-match.homePossession}%`,
+  });
+  assert.deepEqual(rows[3],{label:'Substitutions',home:'1/5',away:'1/5'});
 });
 
 test('chance build-up is outcome-independent and uses two narrative steps',()=>{
@@ -378,9 +469,12 @@ test('post-match injury reports are retained in the saved match result',()=>{
   const injuries=game.lastMatch!.events.filter(event=>event.type==='injury');
   assert.ok(injuries.length>0);
   const duringMatch=injuries.filter(event=>event.minute<90);
-  const afterMatch=injuries.filter(event=>event.minute===90&&event.text.includes('after the match'));
+  const afterMatch=injuries.filter(event=>event.minute===90);
   assert.ok(duringMatch.length>0);
   assert.ok(afterMatch.length>0);
+  const ownInjuries=injuries.filter(event=>event.clubId===game.ownClubId);
+  assert.ok(ownInjuries.length>0);
+  assert.ok(ownInjuries.every(event=>/ injured: out for \d+ matches\.$/.test(event.text)));
   const restored=parseSave(JSON.stringify(game));
   assert.deepEqual(restored.lastMatch!.events.filter(event=>event.type==='injury'),injuries);
 });

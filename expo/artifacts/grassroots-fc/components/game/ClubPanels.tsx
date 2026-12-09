@@ -1,14 +1,14 @@
 import React, { useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useGame } from '@/context/GameContext';
-import { ownClub } from '@/game/game';
+import { buildFacility, ownClub } from '@/game/game';
 import { DIVISIONS, divisionState, sortedTable, prizeMoney } from '@/game/league';
 import { matchdayBudget, projectedSeasonEndBalance } from '@/game/finances';
 import { academyWages } from '@/game/academy';
 import { averageAge } from '@/game/players';
 import { startingXI, teamStrength } from '@/game/lineup';
 import {
-  advanceProgression, accessCapacity, buildFacility, desiredAttendance, FACILITIES,
+  advanceProgression, accessCapacity, desiredAttendance, FACILITIES,
   PROGRESSION, progressionCost, stadiumCapacity,
 } from '@/game/progression';
 import { currentClubPosition } from '@/game/objectives';
@@ -16,7 +16,9 @@ import { academyAgeLimitPlayers } from '@/game/academy';
 import { Button, Line, money, Note, Panel, s } from './UI';
 import { duplicateSurnamePlayerIds, formatPlayerName, formatPlayerNamesInText } from './playerBadges';
 import colors from '@/constants/colors';
-export function ClubPanel({onPlayMatch,onViewLatestMatch,onOpenAcademy}:{onPlayMatch:()=>void;onViewLatestMatch:()=>void;onOpenAcademy:()=>void}) {
+export function ClubPanel({onPlayMatch,onViewLatestMatch,onOpenAcademy,onOpenInjuries}:{
+  onPlayMatch:()=>void;onViewLatestMatch:()=>void;onOpenAcademy:()=>void;onOpenInjuries:()=>void;
+}) {
   const {game}=useGame();
   if(!game) return null;
   const league=divisionState(game);
@@ -24,6 +26,8 @@ export function ClubPanel({onPlayMatch,onViewLatestMatch,onOpenAcademy}:{onPlayM
   const duplicateIds=duplicateSurnamePlayerIds([...club.squad,...game.academy.players,...game.academy.candidates]);
   const home=fixture.homeId===club.id,opponent=game.clubs.find(c=>c.id===(home?fixture.awayId:fixture.homeId))!;
   const position=sortedTable(league.table).findIndex(t=>t.clubId===club.id)+1;
+  const injuredCount=club.squad.filter(player=>player.injury>0).length;
+  const suspendedCount=club.squad.filter(player=>player.ban>0).length;
   const last=game.lastMatch,summary=game.summaries.at(-1);
   const overdue=academyAgeLimitPlayers(game),approaching=game.academy.players.filter(p=>p.age===18&&!p.onLoan);
   return <>
@@ -52,12 +56,22 @@ export function ClubPanel({onPlayMatch,onViewLatestMatch,onOpenAcademy}:{onPlayM
       {startingXI(club).length<11&&<Note>Your side is short because of injuries or suspensions. Change formation or recruit cover; unavailable players will not play.</Note>}
       <Button title="Play next match" id="play-match" onPress={onPlayMatch}/>
       <Note>Saves the first half before playback. Other fixtures finish after your half-time decision.</Note>
-    </Panel>
-    <Panel title="Club overview">
+      <Text style={s.heading}>Club overview</Text>
       <Line label="League position" value={`${position} / 8`}/>
       <Line label="Cash" value={money(game.cash)}/>
       <Line label="Fans" value={`${club.fanInterest.toFixed(0)} / 100`}/>
       <Line label="Squad / average age" value={`${club.squad.length} players / ${averageAge(club.squad).toFixed(1)}`}/>
+      {(injuredCount>0||suspendedCount>0)&&<Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`Open availability: ${injuredCount} injured, ${suspendedCount} suspended`}
+        testID="club-injuries-link"
+        onPress={onOpenInjuries}
+        style={styles.availabilityLink}>
+        <Text style={styles.availabilityText}>
+          {[injuredCount>0?`${injuredCount} ${injuredCount===1?'player':'players'} injured`:null,
+            suspendedCount>0?`${suspendedCount} suspended`:null].filter(Boolean).join(' · ')}
+        </Text>
+      </Pressable>}
       <Line label="Approach" value={`${club.formation} · ${club.style}`}/>
     </Panel>
     <Panel title="Board objectives">
@@ -92,18 +106,24 @@ export function LeaguePanel() {
       <View style={s.row}>{DIVISIONS.map((d,i)=><Button key={i} title={d.name} secondary={i!==division} onPress={()=>{setSelectedDivision(i);setClubId(null);}}/>)}</View>
       <Note>Season {game.season} · {game.round}/14 rounds complete. Sort: points, goal difference, goals scored.</Note>
       <Text style={s.note}>P = played · GD = goal difference · Pts = points</Text>
-      {sortedTable(league.table).map((row,index)=><View key={row.clubId} style={s.separator}>
-        <View style={s.line}><Text style={[s.text,{flex:1,fontWeight:row.clubId===game.ownClubId?'700':'400'}]}>{index+1}. {game.clubs.find(c=>c.id===row.clubId)!.name}</Text>
-          <Text style={s.value}>{row.p} P · {row.gf-row.ga} GD · {row.pts} Pts</Text></View>
-        <Note>W {row.w} · D {row.d} · L {row.l} · Goals {row.gf}–{row.ga}</Note>
-        <Button title="View squad" secondary id={`view-${row.clubId}`} onPress={()=>setClubId(row.clubId===clubId?null:row.clubId)}/>
-      </View>)}
+      {sortedTable(league.table).map((row,index)=>{
+        const team=game.clubs.find(c=>c.id===row.clubId)!;
+        return <Pressable key={row.clubId} testID={`league-club-row-${row.clubId}`}
+          accessibilityRole="button" accessibilityLabel={`Open ${team.name} squad`}
+          onPress={()=>setClubId(row.clubId===clubId?null:row.clubId)} style={styles.leagueRow}>
+          <View style={s.line}>
+            <Text numberOfLines={1} style={[s.text,{flex:1,fontWeight:row.clubId===game.ownClubId?'700':'400'}]}>{index+1}. {team.name}</Text>
+            <Text style={s.value}>{row.pts} Pts · {row.gf-row.ga} GD</Text>
+          </View>
+          <Text style={s.note}>{row.p} P · W {row.w} · D {row.d} · L {row.l} · Goals {row.gf}–{row.ga}</Text>
+        </Pressable>;
+      })}
       <Note>All three divisions are simulated. Top two and bottom two exchange divisions at each boundary; clubs keep their identities and squads.</Note>
     </Panel>
-    {selected&&<Panel title={`${selected.name} · squad`}>
+    {selected&&<View testID={`league-selected-${selected.id}`}><Panel title={`${selected.name} · squad`}>
       <Note>{selected.squad.length} players · average age {averageAge(selected.squad).toFixed(1)}</Note>
       {selected.squad.map(p=><Line key={p.id} label={`${formatPlayerName(p,selectedDuplicateIds)} · ${p.subPosition} · ${p.age}`} value={`${p.overall} OVR${p.injury?' · Injured':''}${p.ban?' · Banned':''}`}/>)}
-    </Panel>}
+    </Panel></View>}
     <Panel title="Next round">
       {league.schedule[game.round]!.map(f=><Text key={f.homeId} style={s.text}>{game.clubs.find(c=>c.id===f.homeId)!.name} vs {game.clubs.find(c=>c.id===f.awayId)!.name}</Text>)}
     </Panel>
@@ -156,7 +176,7 @@ export function GroundPanel() {
       <Line label="Current stadium step" value={`${game.progressIndex+1}/17 · ${entry.label}`}/>
       <Line label="Ground capacity / access" value={`${stadiumCapacity(game).toLocaleString()} / ${accessCapacity(game).toLocaleString()}`}/>
       <Line label="Attendance demand" value={desiredAttendance(ownClub(game).fanInterest).toLocaleString()}/>
-      <Note>Stadium construction follows a fixed 17-step path. Facilities are separate purchases and can be built in any order.</Note>
+      <Note>Facilities are separate purchases and can be built in any order.</Note>
     </Panel>
     {next&&<Panel title={`Next: ${next.label}`}>
       <Text style={s.text}>{next.effect}</Text>
@@ -164,12 +184,6 @@ export function GroundPanel() {
       <Button title="Build next stadium step" disabled={game.cash<0||game.cash<progressionCost(game.progressIndex+1)} onPress={()=>act(advanceProgression)} id="upgrade-ground"/>
       {game.cash<0&&<Note>The board has frozen development spending until the balance is positive.</Note>}
     </Panel>}
-    <Panel title="17-step stadium path">
-      {PROGRESSION.map((p,i)=><View style={s.separator} key={p.id}>
-        <Text style={s.text}>{i<=game.progressIndex?'Built':i===game.progressIndex+1?'Next':'Locked'} · {p.label}</Text>
-        <Note>{p.effect}{i>0?` Cost: ${money(progressionCost(i))}.`:''}</Note>
-      </View>)}
-    </Panel>
     <Panel title="Facilities">
       <Note>Buy facilities independently of stadium construction. Each can be built once and remains owned.</Note>
       {FACILITIES.map(facility=>{
@@ -187,4 +201,9 @@ export function GroundPanel() {
     </Panel>
   </>;
 }
-const styles=StyleSheet.create({placeholder:{height:150,backgroundColor:colors.light.placeholder,alignItems:'center',justifyContent:'center'}});
+const styles=StyleSheet.create({
+  placeholder:{height:150,backgroundColor:colors.light.placeholder,alignItems:'center',justifyContent:'center'},
+  availabilityLink:{minHeight:40,justifyContent:'center',paddingVertical:colors.space[1]},
+  availabilityText:{fontSize:colors.text.sm,fontWeight:'600',color:colors.light.destructive},
+  leagueRow:{minHeight:56,justifyContent:'center',borderBottomWidth:1,borderColor:colors.light.border,paddingVertical:colors.space[1]},
+});

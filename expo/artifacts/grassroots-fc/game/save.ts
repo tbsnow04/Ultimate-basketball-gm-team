@@ -2,8 +2,11 @@ import { z } from 'zod';
 import type { GameState } from './types';
 import { migrateLegacyGame } from './game';
 import { assignSeasonObjectives } from './objectives';
-import { academyCapacity, academySigningSlots, createAcademyState, NON_LEAGUE_CLUBS } from './academy';
+import {
+  academyCapacity, academySigningSlots, createAcademyState, generateAcademyIntake, NON_LEAGUE_CLUBS,
+} from './academy';
 import { hasFacility, migrateLegacyDevelopment } from './progression';
+import { MAX_MATCH_SUBSTITUTIONS } from './constants';
 
 export const SAVE_KEY='grassroots-fc-expo-v2';
 export const BACKUP_KEY=`${SAVE_KEY}-backup`;
@@ -251,7 +254,7 @@ export function parseSave(raw:string):GameState {
         return new Set(active).size===active.length&&new Set(used).size===used.length&&active.length<=11&&
           active.every(id=>roster.has(id)&&used.includes(id))&&used.every(id=>roster.has(id))&&
           statsForSide.every(item=>roster.has(item.playerId))&&
-          pending.match.substitutionsUsed[side]<=3;
+          pending.match.substitutionsUsed[side]<=MAX_MATCH_SUBSTITUTIONS;
       })&&pending.match.possessions.home+pending.match.possessions.away===270&&
       pending.match.events.every(event=>event.minute>=1&&event.minute<=45&&
         (event.clubId===pending.match.homeId||event.clubId===pending.match.awayId));
@@ -277,6 +280,9 @@ export function parseSave(raw:string):GameState {
   if(game.pendingRound&&!game.pendingRound.originalChoices) {
     const own=game.clubs.find(club=>club.id===game.ownClubId)!;
     game.pendingRound.originalChoices={clubId:own.id,formation:own.formation,style:own.style,lineup:[...own.lineup]};
+  }
+  if(game.academy.level>0&&game.academy.intakeSeason===null&&!game.academy.candidates.length) {
+    generateAcademyIntake(game as GameState);
   }
   return game as GameState;
 }

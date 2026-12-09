@@ -5,11 +5,15 @@ import { autoLineup, available, FORMATIONS } from './lineup';
 import { applyTableResult, countMatch, divisionState, emptyMatchTotals, sortedTable, prizeMoney, promotionBonus } from './league';
 import { applyHalftimeSubstitutions, simulateFirstHalf, simulateMatch, simulateSecondHalf } from './sim';
 import { applyFinances, STARTING_CASH } from './finances';
-import { desiredAttendance, hasFacility, migrateLegacyDevelopment, stadiumCapacity, stadiumTier, stadiumHomeBonus } from './progression';
+import {
+  buildFacility as buildProgressionFacility, desiredAttendance, hasFacility, migrateLegacyDevelopment,
+  stadiumCapacity, stadiumTier, stadiumHomeBonus,
+} from './progression';
 import { refreshMarket, tickOffers, transferPlayerToAi } from './transfers';
 import { CLUB_NAMES, clubSnapshot, freshLeagues, generateClub, recruitAiClub } from './world';
 import { playerValue } from './players';
 import { assignSeasonObjectives, settleSeasonObjectives, updateSeasonObjectiveAfterRound } from './objectives';
+import { MAX_MATCH_SUBSTITUTIONS } from './constants';
 import {
   assertAcademyAgeLimitResolved, createAcademyState, generateAcademyIntake,
   recordLoanRound, releaseUndecidedAcademyCandidates, rolloverAcademy,
@@ -17,6 +21,11 @@ import {
 
 export const emptyTotals=():SeasonTotals=>({...emptyMatchTotals(),operatingNet:0,totalIncome:0,totalWages:0});
 export const ownClub=(game:GameState) => game.clubs.find(c=>c.id===game.ownClubId)!;
+export function buildFacility(game:GameState,id:string):number {
+  const cost=buildProgressionFacility(game,id);
+  if(id==='academy')generateAcademyIntake(game,gameRandom(game));
+  return cost;
+}
 export function createGame(seed=20261202):GameState {
   const game:GameState={
   version:4,rng:seed>>>0||1,nextId:1,ownClubId:'club-0',clubs:[],season:1,round:0,division:0,cash:STARTING_CASH,
@@ -47,6 +56,10 @@ function applyPlayerAfterMatch(game:GameState,club:Club,result:MatchResult,rng:R
   for(const p of club.squad) {
     p.ban=Math.max(0,p.ban-1);
     p.injury=newlyInjured.has(p.id)?Math.max(p.injury,integer(rng,1,medical?1:4)):Math.max(0,p.injury-1);
+    if(newlyInjured.has(p.id)) {
+      const event=result.events.find(item=>item.type==='injury'&&item.clubId===club.id&&item.playerId===p.id);
+      if(event)event.text=`${p.name} injured: out for ${p.injury} matches.`;
+    }
     const s=stats.find(s=>s.playerId===p.id);
     if(!s) continue;
     p.history=[...p.history,s.rating].slice(-5);
@@ -54,7 +67,8 @@ function applyPlayerAfterMatch(game:GameState,club:Club,result:MatchResult,rng:R
     const lateRisk=club.id===result.homeId?(result.homeLateInjuryRisk??0):(result.awayLateInjuryRisk??0);
     if(!newlyInjured.has(p.id)&&rng()<(.035+lateRisk)*(medical?.34:1)) {
       p.injury=integer(rng,1,medical?1:4);
-        result.events.push({minute:90,type:'injury',clubId:club.id,playerId:p.id,playerName:p.name,text:`${p.name} is listed with an injury after the match.`});
+        result.events.push({minute:90,type:'injury',clubId:club.id,playerId:p.id,playerName:p.name,
+          text:`${p.name} injured: out for ${p.injury} matches.`});
     }
   }
   const scored=club.id===result.homeId?result.homeGoals:result.awayGoals;
@@ -137,7 +151,7 @@ export function finishHalfTimeRound(game:GameState,choices:HalfTimeChoices={}):v
   if(choices.formation)own.formation=choices.formation;
   if(choices.style)own.style=choices.style;
   const substitutions=choices.substitutions??[];
-  if(substitutions.length>3)throw new Error('A team may make at most three substitutions.');
+  if(substitutions.length>MAX_MATCH_SUBSTITUTIONS)throw new Error(`A team may make at most ${MAX_MATCH_SUBSTITUTIONS} substitutions.`);
   applyHalftimeSubstitutions(own,pending.match,substitutions);
   for(const change of substitutions) {
     own.lineup=own.lineup.map(id=>id===change.outId?change.inId:id);

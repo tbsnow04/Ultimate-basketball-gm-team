@@ -1,4 +1,5 @@
 import type { MatchEvent, MatchResult, PlayerMatchStats } from './types';
+import { MAX_MATCH_SUBSTITUTIONS } from './constants';
 
 export const PLAYBACK_MIN_QUIET_TIME_MS=18_000;
 export const PLAYBACK_MAX_QUIET_TIME_MS=30_000;
@@ -29,6 +30,7 @@ export interface PlaybackSchedule {
   durationMs:number;
 }
 export interface RevealedScore {homeGoals:number;awayGoals:number}
+export interface MatchStatRow {label:string;home:string;away:string}
 export interface MatchTimelineEntry {
   eventIndex:number;
   minute:number;
@@ -60,6 +62,25 @@ export function liveScore(events:MatchEvent[],homeClubId:string,revealedEventCou
     else awayGoals++;
   }
   return {homeGoals,awayGoals};
+}
+
+export function newestPlaybackEvents<T>(events:readonly T[]):T[] {
+  return [...events].reverse();
+}
+
+export function buildMatchStatistics(result:MatchResult):MatchStatRow[] {
+  const homeSubs=result.events.filter(event=>event.type==='sub'&&event.clubId===result.homeId).length;
+  const awaySubs=result.events.filter(event=>event.type==='sub'&&event.clubId===result.awayId).length;
+  return [
+    {label:'Shots',home:String(result.homeShots),away:String(result.awayShots)},
+    {label:'On target',home:String(result.homeSOT),away:String(result.awaySOT)},
+    {label:'Possession',home:`${result.homePossession}%`,away:`${100-result.homePossession}%`},
+    {
+      label:'Substitutions',
+      home:`${homeSubs}/${MAX_MATCH_SUBSTITUTIONS}`,
+      away:`${awaySubs}/${MAX_MATCH_SUBSTITUTIONS}`,
+    },
+  ];
 }
 
 const TIMELINE_EVENT_TYPES=new Set<MatchEvent['type']>(['goal','yellow','red','sub','injury']);
