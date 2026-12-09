@@ -7,8 +7,9 @@ import { mkdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 const viewportCases=[
-  {width:390,height:664,scrolls:true,screenshot:'lineup-390x664.png'},
-  {width:375,height:667,scrolls:true,screenshot:null},
+  {width:390,height:664,scrolls:false,screenshot:'lineup-390x664.png'},
+  {width:375,height:667,scrolls:false,screenshot:null},
+  {width:390,height:550,scrolls:true,screenshot:null},
   {width:390,height:844,scrolls:false,screenshot:'lineup-390x844.png'},
 ] as const;
 
@@ -57,13 +58,29 @@ for(const viewport of viewportCases) {
     },{key:SAVE_KEY,save:fixture.save});
     await page.goto('/',{waitUntil:'domcontentloaded'});
     await page.getByTestId('nav-tactics').waitFor();
+    if(viewport.width===390&&viewport.height===664) {
+      const homeHeader=await page.getByText('Grassroots FC',{exact:true}).boundingBox();
+      expect(homeHeader).not.toBeNull();
+      expect(homeHeader!.y).toBeLessThan(24);
+    }
     await page.getByTestId('nav-tactics').click();
     const lineup=page.getByTestId('lineup-screen');
     await expect(lineup).toBeVisible();
+    const rootInsets=await lineup.evaluate(element=>{
+      const root=element.parentElement!;
+      const style=getComputedStyle(root);
+      return {top:style.paddingTop,bottom:style.paddingBottom};
+    });
+    if(viewport.width===390&&viewport.height===664) {
+      expect(rootInsets).toEqual({top:'0px',bottom:'0px'});
+      const lineupHeader=await page.getByText('Lineup',{exact:true}).boundingBox();
+      expect(lineupHeader).not.toBeNull();
+      expect(lineupHeader!.y).toBeLessThan(24);
+    }
     const pitch=page.getByTestId('pitch-board');
     const pitchBox=await pitch.boundingBox();
     expect(pitchBox).not.toBeNull();
-    const usableHeight=viewport.height-67-34;
+    const usableHeight=viewport.height-parseFloat(rootInsets.top)-parseFloat(rootInsets.bottom);
     const expectedPitchHeight=Math.max(360,Math.min(448,Math.round(usableHeight*.55)));
     expect(Math.round(pitchBox!.height)).toBe(expectedPitchHeight);
     const scrollBefore=await lineup.evaluate(element=>element.scrollTop);
@@ -81,6 +98,8 @@ for(const viewport of viewportCases) {
     } else {
       await dragUpFrom(page,pitchBox!.x+pitchBox!.width*.5,pitchBox!.y+pitchBox!.height*.8);
       expect(await lineup.evaluate(element=>element.scrollTop)).toBe(0);
+      const metrics=await lineup.evaluate(element=>({height:element.clientHeight,content:element.scrollHeight}));
+      expect(metrics.content).toBeLessThanOrEqual(metrics.height+1);
     }
 
     const selected=page.locator('[data-testid^="pitch-player-"]').first();

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import colors from '@/constants/colors';
@@ -22,7 +22,7 @@ export function LineupScreen({onBack}:{onBack:()=>void}) {
   const [selectedSlot,setSelectedSlot]=useState<number|null>(null);
   if(!game)return null;
   const club=ownClub(game);
-  const usableHeight=windowHeight-(Platform.OS==='web'?67:insets.top)-(Platform.OS==='web'?34:insets.bottom);
+  const usableHeight=windowHeight-insets.top-insets.bottom;
   const pitchHeight=lineupPitchHeight(usableHeight);
   const duplicateIds=duplicateSurnamePlayerIds([...club.squad,...game.academy.players,...game.academy.candidates]);
   const slots=club.lineup.length===11?club.lineup:autoLineup(club);

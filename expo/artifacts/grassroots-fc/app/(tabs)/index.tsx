@@ -20,6 +20,9 @@ export default function GameScreen() {
   const [section,setSection]=useState<Section>('Club'),[lineupReturnSection,setLineupReturnSection]=useState<Section>('Club');
   const [confirmReset,setConfirmReset]=useState(false),[showPlayback,setShowPlayback]=useState(false),[playbackAtFullTime,setPlaybackAtFullTime]=useState(false);
   const insets=useSafeAreaInsets();
+  const pageInsets=Platform.OS==='web'
+    ?{paddingTop:'env(safe-area-inset-top, 0px)',paddingBottom:'env(safe-area-inset-bottom, 0px)'}
+    :{paddingTop:insets.top,paddingBottom:insets.bottom};
   const navigateSection=(name:Section)=>{
     if(name==='Tactics'&&section!=='Tactics')setLineupReturnSection(section);
     setSection(name);
@@ -30,7 +33,7 @@ export default function GameScreen() {
   const playbackMatch=pendingRound&&pendingHome&&pendingAway
     ?getPartialMatchResult(pendingHome,pendingAway,pendingRound.match)
     :game?.lastMatch??null;
-  if(ready&&game&&playbackMatch&&(showPlayback||pendingRound)) return <View style={[styles.playbackPage,{paddingTop:Platform.OS==='web'?67:insets.top,paddingBottom:Platform.OS==='web'?34:insets.bottom}]}>
+  if(ready&&game&&playbackMatch&&(showPlayback||pendingRound)) return <View style={[styles.playbackPage,pageInsets]}>
     <View style={styles.playbackContainer}><MatchPlayback game={game} match={playbackMatch} pendingRound={pendingRound}
       onClose={()=>setShowPlayback(false)} startAtFullTime={playbackAtFullTime}
       initialHalfTime={pendingRound?.stage==='halftime'} onHalfTimeReached={()=>{act(markHalfTimeReached);}}
@@ -42,10 +45,10 @@ export default function GameScreen() {
       }}
     /></View>
   </View>;
-  if(ready&&game&&section==='Tactics')return <View style={[styles.page,{paddingTop:Platform.OS==='web'?67:insets.top,paddingBottom:Platform.OS==='web'?34:insets.bottom}]}>
+  if(ready&&game&&section==='Tactics')return <View style={[styles.page,pageInsets]}>
     <LineupScreen onBack={()=>setSection(lineupReturnSection)}/>
   </View>;
-  return <View style={[styles.page,{paddingTop:Platform.OS==='web'?67:insets.top,paddingBottom:Platform.OS==='web'?34:insets.bottom}]}>
+  return <View style={[styles.page,pageInsets]}>
     <ScrollView key={section} testID="whole-screen-scroll" style={styles.screenScroll} contentContainerStyle={styles.screenScrollContent} keyboardShouldPersistTaps="handled">
       <View style={styles.container}>
         <View style={styles.header}>
