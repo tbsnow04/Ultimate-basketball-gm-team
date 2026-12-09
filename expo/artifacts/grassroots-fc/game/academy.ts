@@ -11,6 +11,7 @@ import { DIVISIONS } from './league';
 import { hasFacility } from './progression';
 import { MAX_SQUAD_SIZE } from './constants';
 import { startingXI } from './lineup';
+import { createPlayerContract } from './contracts';
 
 export const ACADEMY_LEVELS = [
   null,
@@ -171,7 +172,8 @@ export function promoteAcademyPlayer(game:GameState,id:number):Player {
     potentialRange:_potentialRange,scouted:_scouted,keptThroughSeason:_keptThroughSeason,
     ...playerData
   }=player;
-  const promoted:Player={...playerData,academyGraduate:true,onLoan:false};
+  const promoted:Player={...playerData,academyGraduate:true,onLoan:false,
+    contract:createPlayerContract(player,game.season,own.division,{length:3})};
   own.squad.push(promoted);
   game.academy.players.splice(index,1);
   game.academy.offers=game.academy.offers.filter(set=>set.playerId!==id);

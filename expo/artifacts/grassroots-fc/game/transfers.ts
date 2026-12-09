@@ -4,6 +4,7 @@ import { createPlayer, playerValue } from './players';
 import { applyBestFitTactics } from './tactics';
 import { recordYoungSigning } from './objectives';
 import { MAX_SQUAD_SIZE } from './constants';
+import { createPlayerContract } from './contracts';
 export { MAX_SQUAD_SIZE } from './constants';
 const minimum:Record<Position,number>={GK:2,DEF:5,MID:4,FWD:3};
 export function canSell(game:GameState,player:Player):boolean {
@@ -12,12 +13,14 @@ export function canSell(game:GameState,player:Player):boolean {
 }
 export function refreshMarket(game:GameState,rng:Random):void {
   game.market=game.market.slice(0,3);
+  const own=game.clubs.find(club=>club.id===game.ownClubId)!;
   while(game.market.length<6) {
-    const own=game.clubs.find(club=>club.id===game.ownClubId)!;
     const occupied=[...own.squad,...game.academy.players,...game.academy.candidates,...game.market.map(item=>item.player)];
     const player=createPlayer(rng,game.nextId++,choose(rng,['GK','DEF','DEF','MID','MID','FWD'] as const),false,occupied);
+    player.contract=createPlayerContract(player,game.season,game.division);
     game.market.push({player,price:Math.round(playerValue(player)*(.9+rng()*.35)/500)*500});
   }
+  game.shortlist=game.shortlist.filter(id=>game.market.some(item=>item.player.id===id));
 }
 export function buyPlayer(game:GameState,id:number):void {
   const item=game.market.find(p=>p.player.id===id),club=game.clubs.find(c=>c.id===game.ownClubId)!;
@@ -25,7 +28,9 @@ export function buyPlayer(game:GameState,id:number):void {
   if(club.squad.length>=MAX_SQUAD_SIZE) throw new Error(`The squad is full (${MAX_SQUAD_SIZE} players).`);
   if(game.cash<0) throw new Error('The board has frozen player purchases while the club is in debt.');
   if(game.cash<item.price) throw new Error('Not enough cash to sign this player.');
+  item.player.contract=createPlayerContract(item.player,game.season,game.division);
   game.cash-=item.price; club.squad.push(item.player); game.market=game.market.filter(p=>p!==item);
+  game.shortlist=game.shortlist.filter(playerId=>playerId!==id);
   recordYoungSigning(game,item.player.age);
   game.ledger.push({season:game.season,round:game.round+1,description:`Signed ${item.player.name}`,amount:-item.price});
 }
@@ -58,7 +63,19 @@ export function listPlayer(game:GameState,id:number,rng:Random):void {
   const player=game.clubs.find(c=>c.id===game.ownClubId)!.squad.find(p=>p.id===id);
   if(!player||!canSell(game,player)) throw new Error('Keep enough players to cover every formation.');
   if(game.listings.some(l=>l.playerId===id)) throw new Error('Player already listed.');
-  game.listings.push({playerId:id,offers:[],maxOffers:integer(rng,2,5)});
+  game.listings.push({playerId:id,offers:[],maxOffers:integer(rng,2,5),askingPrice:playerValue(player)});
+}
+export function changeAskingPrice(game:GameState,id:number,price:number):void {
+  const listing=game.listings.find(item=>item.playerId===id);
+  if(!listing)throw new Error('This player is not listed.');
+  if(!Number.isFinite(price)||price<500)throw new Error('Asking price must be at least £500.');
+  listing.askingPrice=Math.round(price/500)*500;
+}
+export function toggleShortlist(game:GameState,id:number):void {
+  if(!game.market.some(item=>item.player.id===id))throw new Error('This player is no longer available.');
+  game.shortlist.includes(id)
+    ?game.shortlist=game.shortlist.filter(playerId=>playerId!==id)
+    :game.shortlist.push(id);
 }
 export function withdrawListing(game:GameState,id:number):void {
   game.listings=game.listings.filter(l=>l.playerId!==id);
@@ -69,7 +86,8 @@ export function tickOffers(game:GameState,rng:Random):void {
     if(listing.offers.length>=listing.maxOffers||rng()>=.55) return;
     const p=squad.find(p=>p.id===listing.playerId);
     const buyers=game.clubs.filter(c=>c.id!==game.ownClubId&&!listing.offers.some(o=>o.clubId===c.id));
-    if(p&&buyers.length) listing.offers.push({id:game.nextId++,clubId:choose(rng,buyers).id,amount:Math.round(playerValue(p)*(.45+rng()*.55)/500)*500});
+    if(p&&buyers.length) listing.offers.push({id:game.nextId++,clubId:choose(rng,buyers).id,
+      amount:Math.round((listing.askingPrice??playerValue(p))*(.45+rng()*.55)/500)*500});
     listing.offers.sort((a,b)=>b.amount-a.amount);
   });
 }

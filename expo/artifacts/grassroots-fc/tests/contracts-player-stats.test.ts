@@ -1,0 +1,161 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { buildFacility, createGame, ownClub, playRound, rolloverSeason } from '../game/game';
+import { createPlayerContract, defaultContractLength, renewalDemand, submitRenewalOffer, weeklyWageForOverall } from '../game/contracts';
+import { recordPlayerSeasonStats, summarizePlayerStats } from '../game/playerStats';
+import { buyPlayer, quickSellPlayer } from '../game/transfers';
+import { promoteAcademyPlayer, signAcademyCandidate } from '../game/academy';
+import { ATTRIBUTES, overallRating } from '../game/players';
+import { parseSave } from '../game/save';
+import type { MatchResult, PlayerMatchStats } from '../game/types';
+
+function resultFor(game:ReturnType<typeof createGame>,home:PlayerMatchStats[],away:PlayerMatchStats[]):MatchResult {
+  const homeId=game.ownClubId,awayId=game.clubs.find(club=>club.id!==homeId)!.id;
+  return {
+    homeId,awayId,homeGoals:1,awayGoals:0,homeShots:3,awayShots:2,homeSOT:2,awaySOT:1,
+    homePossession:54,homeCorners:2,awayCorners:1,homeFouls:4,awayFouls:5,
+    homePlayers:home,awayPlayers:away,events:[
+      {minute:31,type:'goal',clubId:homeId,playerId:home[0]!.playerId,text:'Goal'},
+      {minute:31,type:'yellow',clubId:homeId,playerId:home[1]!.playerId,text:'Yellow card'},
+      {minute:68,type:'red',clubId:homeId,playerId:home[1]!.playerId,text:'Red card'},
+    ],
+  };
+}
+
+test('starting club contracts preserve the former division-scaled wage formula',()=>{
+  const game=createGame(12001);
+  for(const club of game.clubs) {
+    const wageTotal=club.squad.reduce((sum,player)=>sum+player.contract.weeklyWage,0);
+    const previousFormula=club.squad.reduce((sum,player)=>
+      sum+Math.round(Math.max(0,1218+(player.overall-60)*4)*[1,1.4,2][club.division]!),0);
+    assert.equal(wageTotal,previousFormula,club.name);
+    assert.equal(club.squad.length,18);
+    assert.ok(club.squad.every(player=>player.contract.endSeason>=game.season));
+  }
+});
+
+test('academy graduates receive three-year deals and purchases receive age-based defaults',()=>{
+  const game=createGame(12006);
+  game.cash=1_000_000;
+  buildFacility(game,'academy');
+  const candidate=game.academy.candidates[0]!;
+  const youth=signAcademyCandidate(game,candidate.id);
+  youth.age=19;
+  ownClub(game).squad.pop();
+  const promoted=promoteAcademyPlayer(game,youth.id);
+  assert.equal(promoted.contract.endSeason,game.season+2);
+  assert.equal(promoted.academyGraduate,true);
+
+  const buyer=createGame(12007);
+  buyer.cash=1_000_000;
+  const marketPlayer=buyer.market[0]!.player;
+  const expectedLength=defaultContractLength(marketPlayer.age,marketPlayer.overall);
+  ownClub(buyer).squad.pop();
+  buyPlayer(buyer,marketPlayer.id);
+  const signed=ownClub(buyer).squad.find(player=>player.id===marketPlayer.id)!;
+  assert.equal(signed.contract.endSeason,buyer.season+expectedLength-1);
+  const fixed=createPlayerContract({age:19,overall:72},buyer.season,buyer.division,{length:3});
+  assert.equal(fixed.endSeason,buyer.season+2);
+});
+
+test('renewal demands, attempts, and talks-closing rules are enforced',()=>{
+  const game=createGame(12002),player=ownClub(game).squad[0]!;
+  const demand=renewalDemand(player);
+  game.rng=1;
+  const accepted=submitRenewalOffer(game,player.id,{...demand,weeklyWage:Math.round(demand.weeklyWage*1.1)});
+  assert.equal(accepted.accepted,true);
+  assert.equal(player.contract.weeklyWage,Math.round(demand.weeklyWage*1.1));
+
+  const refusedGame=createGame(12008),refusedPlayer=ownClub(refusedGame).squad[0]!;
+  const refusedDemand=renewalDemand(refusedPlayer);
+  const low={...refusedDemand,weeklyWage:Math.floor(refusedDemand.weeklyWage*.5)};
+  const refused=submitRenewalOffer(refusedGame,refusedPlayer.id,low);
+  assert.deepEqual(refused,{accepted:false,chance:0,talksClosed:true});
+  assert.equal(refusedPlayer.contract.attempts,1);
+  assert.equal(refusedPlayer.contract.talksClosedUntilSeason,refusedGame.season+1);
+  assert.throws(()=>submitRenewalOffer(refusedGame,refusedPlayer.id,refusedDemand),/talks are closed/);
+
+  refusedPlayer.contract.talksClosedUntilSeason=undefined;
+  refusedPlayer.contract.attempts=3;
+  refusedPlayer.contract.attemptsSeason=refusedGame.season;
+  assert.throws(()=>submitRenewalOffer(refusedGame,refusedPlayer.id,refusedDemand),/all three renewal attempts/);
+});
+
+test('expiring player contracts become saved free agents and old saves gain contract defaults',()=>{
+  const game=createGame(12003);
+  game.cash=10_000_000;
+  const leaving=ownClub(game).squad.find(player=>player.age<31)!;
+  leaving.contract.endSeason=game.season;
+  for(let round=0;round<14;round++)playRound(game,true);
+  rolloverSeason(game);
+  assert.ok(game.freeAgents.some(player=>player.id===leaving.id));
+  assert.ok(!ownClub(game).squad.some(player=>player.id===leaving.id));
+  const saved=parseSave(JSON.stringify(game));
+  assert.ok(saved.freeAgents.some(player=>player.id===leaving.id));
+
+  const old=JSON.parse(JSON.stringify(createGame(12004))) as any;
+  old.version=4;
+  delete (old as Partial<typeof old>).freeAgents;
+  delete (old as Partial<typeof old>).shortlist;
+  const strip=(player:Record<string,unknown>)=>{delete player.contract;delete player.seasonStats;};
+  for(const club of old.clubs)for(const player of club.squad)strip(player as unknown as Record<string,unknown>);
+  for(const item of old.market)strip(item.player as unknown as Record<string,unknown>);
+  for(const player of [...old.academy.players,...old.academy.candidates])strip(player as unknown as Record<string,unknown>);
+  const migrated=parseSave(JSON.stringify(old));
+  assert.equal(migrated.version,5);
+  assert.ok(migrated.clubs.every(club=>club.squad.every(player=>
+    player.contract.weeklyWage===weeklyWageForOverall(player.overall,club.division)&&player.seasonStats.length===0,
+  )));
+});
+
+test('AI renews most good players whose contracts expire',()=>{
+  const game=createGame(12009);
+  const goodPlayers=game.clubs.filter(item=>item.id!=='club-0').map(club=>{
+    const player=club.squad[0]!;
+    const target=Math.round(game.aiQualityTargets![club.division]!+6);
+    player.age=25;player.potential=99;ATTRIBUTES.forEach(attribute=>{player[attribute]=target;});
+    player.overall=overallRating(player);
+    player.contract.endSeason=game.season;
+    return {club,player};
+  });
+  for(let round=0;round<14;round++)playRound(game,true);
+  rolloverSeason(game);
+  const retained=goodPlayers.filter(({club,player})=>club.squad.some(item=>item.id===player.id)).length;
+  assert.ok(retained>=18,`${retained} of ${goodPlayers.length} good players stayed at their clubs`);
+});
+
+test('season and career totals include substitutes, cards, clean sheets, POTM, and transfers',()=>{
+  const game=createGame(12005),club=ownClub(game),forward=club.squad.find(player=>player.position==='FWD')!;
+  const defender=club.squad.find(player=>player.position==='DEF')!;
+  const keeper=club.squad.find(player=>player.position==='GK')!;
+  const substitute=club.squad.find(player=>player.position==='MID')!;
+  const opponent=game.clubs.find(item=>item.id!==club.id)!;
+  const first=resultFor(game,[
+    {playerId:forward.id,goals:1,assists:0,yellow:0,red:false,rating:8},
+    {playerId:defender.id,goals:0,assists:0,yellow:1,red:true,rating:6.8},
+    {playerId:keeper.id,goals:0,assists:0,yellow:0,red:false,rating:7},
+    {playerId:substitute.id,goals:0,assists:1,yellow:0,red:false,rating:9},
+  ],[{playerId:opponent.squad[0]!.id,goals:0,assists:0,yellow:0,red:false,rating:6.4}]);
+  recordPlayerSeasonStats(game,club,first);
+  assert.deepEqual(summarizePlayerStats(substitute.seasonStats),{
+    season:0,clubId:'',clubName:'',appearances:1,goals:0,assists:1,averageRating:9,ratingTotal:9,
+    yellowCards:0,redCards:0,playerOfMatch:1,cleanSheets:0,
+  });
+  assert.equal(defender.seasonStats[0]!.yellowCards,1);
+  assert.equal(defender.seasonStats[0]!.redCards,1);
+  assert.equal(defender.seasonStats[0]!.cleanSheets,1);
+  assert.equal(keeper.seasonStats[0]!.cleanSheets,1);
+
+  quickSellPlayer(game,forward.id);
+  const newClub=game.clubs.find(item=>item.squad.some(player=>player.id===forward.id))!;
+  recordPlayerSeasonStats(game,newClub,{
+    ...first,homeId:newClub.id,awayId:club.id,
+    homePlayers:[{playerId:forward.id,goals:0,assists:0,yellow:0,red:false,rating:7.2}],
+    awayPlayers:[],
+    homeGoals:0,awayGoals:0,events:[],
+  });
+  assert.equal(forward.seasonStats.length,2);
+  assert.equal(summarizePlayerStats(forward.seasonStats).appearances,2);
+  assert.equal(forward.seasonStats[0]!.clubId,club.id);
+  assert.equal(forward.seasonStats[1]!.clubId,newClub.id);
+});

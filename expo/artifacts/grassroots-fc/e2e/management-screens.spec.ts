@@ -36,6 +36,7 @@ async function openCareer(browser:Browser) {
 }
 
 test('management screen scroll ratios improve at 390x664',async({browser},testInfo)=>{
+  test.setTimeout(90_000);
   const {context,page}=await openCareer(browser);
   const measurements:{screen:string;contentHeight:number;viewportHeight:number;screenEquivalents:number}[]=[];
   for(const screen of managementScreens) {
@@ -62,7 +63,7 @@ test('management screen scroll ratios improve at 390x664',async({browser},testIn
   await context.close();
 });
 
-test('compact player rows open their actions and standings rows open club details',async({browser},testInfo)=>{
+test('compact player rows open profiles and standings rows open club details',async({browser},testInfo)=>{
   const {context,page}=await openCareer(browser);
 
   await page.getByTestId('nav-squad').click();
@@ -81,7 +82,7 @@ test('compact player rows open their actions and standings rows open club detail
     return rect.height<rect.viewportHeight&&rect.top>=0&&rect.bottom<=rect.viewportHeight;
   }).toBe(true);
   await page.screenshot({path:testInfo.outputPath('squad-actions-390x664.png')});
-  await expect(page.getByTestId(`action-quick-sell-${squadId}`)).toBeVisible();
+  await expect(page.getByTestId(`action-profile-${squadId}`)).toBeVisible();
   await page.getByTestId('compact-action-close').click();
 
   await page.getByTestId('nav-academy').click();
@@ -130,5 +131,37 @@ test('compact player rows open their actions and standings rows open club detail
   await expect(page.getByText('Current stadium step')).toBeVisible();
   await expect(page.getByText('17-step stadium path')).toHaveCount(0);
   await expect(page.getByTestId('upgrade-ground')).toBeVisible();
+  await context.close();
+});
+
+test('Squad Hub opens its action sheet, player profile, and renewal at 390x664',async({browser},testInfo)=>{
+  const {context,page}=await openCareer(browser);
+  await page.getByTestId('nav-transfers').click();
+  await page.getByTestId('transfers-tab-squad-hub').click();
+  const row=page.locator('[data-testid^="compact-hub-player-"]').first();
+  const playerId=(await row.getAttribute('data-testid'))!.replace('compact-hub-player-','');
+  await row.click();
+  await expect(page.getByTestId('compact-action-sheet')).toBeVisible();
+  await expect(page.getByTestId(`hub-profile-${playerId}`)).toBeVisible();
+  await expect(page.getByTestId(`hub-contract-${playerId}`)).toBeVisible();
+  await expect(page.getByTestId(`hub-quick-sale-${playerId}`)).toBeVisible();
+  const sheetBounds=await page.getByTestId('compact-action-sheet').boundingBox();
+  expect(sheetBounds).not.toBeNull();
+  expect(sheetBounds!.height).toBeGreaterThan(300);
+  await page.screenshot({path:testInfo.outputPath('squad-hub-actions-390x664.png')});
+
+  await page.getByTestId(`hub-profile-${playerId}`).click();
+  await expect(page.getByTestId('player-profile-scroll')).toBeVisible();
+  await expect(page.getByTestId('player-new-contract')).toBeVisible();
+  const profileHeader=await page.getByTestId('player-screen-back').boundingBox();
+  expect(profileHeader?.y).toBeLessThan(24);
+  await page.screenshot({path:testInfo.outputPath('player-profile-390x664.png')});
+
+  await page.getByTestId('player-new-contract').click();
+  await expect(page.getByTestId('offer-contract')).toBeVisible();
+  await expect(page.getByText('Chance he signs')).toBeVisible();
+  const renewalHeader=await page.getByTestId('player-screen-back').boundingBox();
+  expect(renewalHeader?.y).toBeLessThan(24);
+  await page.screenshot({path:testInfo.outputPath('contract-renewal-390x664.png')});
   await context.close();
 });

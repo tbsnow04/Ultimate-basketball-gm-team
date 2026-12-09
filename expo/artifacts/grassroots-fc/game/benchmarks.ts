@@ -1,4 +1,4 @@
-import { createGame, playRound, rolloverSeason } from './game';
+import { createGame, ownClub, playRound, rolloverSeason } from './game';
 import { ATTRIBUTES, agePlayer, createPlayer, narrowPotentialRange, overallRating, potentialRangeFor, potentialRangeWidth } from './players';
 import { autoLineup } from './lineup';
 import { gameRandom, integer, seededRandom } from './random';
@@ -9,6 +9,7 @@ import {
   stadiumHomeBonus, STADIUM_COSTS,
 } from './progression';
 import { matchdayBudget } from './finances';
+import { createPlayerContract, renewalDemand } from './contracts';
 import { DIVISIONS, promotionBonus, prizeMoney } from './league';
 import type { Club, Formation, PlayStyle } from './types';
 import { assignSeasonObjectives, settleSeasonObjectives } from './objectives';
@@ -244,11 +245,11 @@ function setScenarioPosition(game:ReturnType<typeof createGame>,position:number)
 }
 
 export function runWellRunClubTimeline(seeds=[20261241,20261242,20261243],seasons=20) {
-  const strategy='Budget scenario (finish positions are assumptions, not match-result predictions): buy Club Store and Club Offices when affordable, then invest available positive cash in stadium steps. Assume 2nd in lower divisions and 4th in the Premier; all fixtures and cashflows are simulated.';
+  const strategy='Budget scenario (finish positions are assumptions, not match-result predictions): buy Club Store and Club Offices when affordable, renew expiring own-club contracts at listed demand, then invest available positive cash in stadium steps. Assume 2nd in lower divisions and 4th in the Premier; all fixtures and cashflows are simulated.';
   const rows=seeds.map(seed=>{
     const game=createGame(seed);
     const builtFacilities:string[]=[];
-    const seasonsLog:{season:number;division:string;position:number;stadiumStep:string;stepIndex:number;
+    const seasonsLog:{season:number;division:string;position:number;stadiumStep:string;stepIndex:number;renewals:number;
       upgrades:string[];cashAfterInvestment:number;cashAfterSeason:number}[]=[];
     for(let season=1;season<=seasons;season++) {
       const upgrades:string[]=[];
@@ -267,10 +268,16 @@ export function runWellRunClubTimeline(seeds=[20261241,20261242,20261243],season
       const cashAfterInvestment=game.cash;
       for(let round=0;round<14;round++)playRound(game,round===13);
       setScenarioPosition(game,targetPosition);
+      let renewals=0;
+      for(const player of ownClub(game).squad) if(player.contract.endSeason<=game.season) {
+        const demand=renewalDemand(player);
+        player.contract=createPlayerContract(player,game.season+1,game.division,demand);
+        renewals++;
+      }
       rolloverSeason(game);
       seasonsLog.push({
         season,division:startDivision,position:targetPosition,
-        stadiumStep:PROGRESSION[game.progressIndex]!.label,stepIndex:game.progressIndex,
+        stadiumStep:PROGRESSION[game.progressIndex]!.label,stepIndex:game.progressIndex,renewals,
         upgrades,cashAfterInvestment,cashAfterSeason:game.cash,
       });
     }
@@ -285,22 +292,38 @@ export function runWellRunClubTimeline(seeds=[20261241,20261242,20261243],season
 export function runObjectiveCalibration(seeds=[20261221,20261222,20261223],seasons=20) {
   const rows=seeds.map(seed=>{
     const game=createGame(seed);
-    for(let round=0;round<seasons*14;round++)playRound(game);
+    let renewals=0;
+    for(let season=0;season<seasons;season++) {
+      for(let round=0;round<14;round++)playRound(game,round===13);
+      for(const player of ownClub(game).squad) if(player.contract.endSeason<=game.season) {
+        const demand=renewalDemand(player);
+        player.contract.weeklyWage=Math.max(player.contract.weeklyWage,demand.weeklyWage);
+        player.contract.endSeason=game.season+3;
+        player.contract.attempts=0;
+        player.contract.attemptsSeason=game.season;
+        delete player.contract.talksClosedUntilSeason;
+        renewals++;
+      }
+      rolloverSeason(game);
+    }
     const reviews=game.summaries.slice(0,seasons).flatMap(summary=>summary.objectiveReview?[summary.objectiveReview]:[]);
     const completed=reviews.filter(review=>review.main.completed).length;
-    return {seed,seasons:reviews.length,completed,completionRate:reviews.length?completed/reviews.length:0};
+    return {seed,seasons:reviews.length,completed,renewals,completionRate:reviews.length?completed/reviews.length:0};
   });
   const completed=rows.reduce((sum,row)=>sum+row.completed,0),totalSeasons=rows.reduce((sum,row)=>sum+row.seasons,0);
-  return {seeds,seasons,definition:'No purchases, tactical changes, or objective-specific actions; standard match simulation only.',
+  return {seeds,seasons,definition:'No purchases or tactical changes; expiring own-club contracts are routinely renewed at current wage or demand before rollover, without objective-specific actions.',
     completed,totalSeasons,overallCompletionRate:totalSeasons?completed/totalSeasons:0,rows};
 }
 export function runFinanceCheck(seeds=100) {
   const prepareDivision=(game:ReturnType<typeof createGame>,division:number)=>{
     const own=game.clubs.find(club=>club.id===game.ownClubId)!;
+    const previousDivision=own.division;
     if(own.division!==division) {
       const swap=game.clubs.find(club=>club.division===division&&club.id!==own.id)!;
       swap.division=own.division;own.division=division;
     }
+    const wageScale=DIVISIONS[division]!.multiplier/DIVISIONS[previousDivision]!.multiplier;
+    for(const player of own.squad)player.contract.weeklyWage=Math.round(player.contract.weeklyWage*wageScale);
     game.division=division;
     game.facilities=['academy'];
     game.academy=createAcademyState(2);

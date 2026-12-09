@@ -9,6 +9,7 @@ import { contrastRatio, lineupPitchHeight, ratingBand, ratingBubbleColor, shirtN
 const player=(id:number,position:Position,overrides:Partial<Player>={}):Player=>({
   id,name:`Player ${id}`,position,subPosition:position,age:24,overall:60+id,potential:70,
   injury:0,ban:0,history:[],passing:60,shooting:60,tackling:60,speed:60,stamina:60,composure:60,
+  contract:{weeklyWage:1200,endSeason:3,role:'Squad',attemptsSeason:1,attempts:0},seasonStats:[],
   ...overrides,
 });
 const squad=[

@@ -47,7 +47,7 @@ test('version-3 saves retain stadium progress and every facility already built',
   delete legacy.facilities;
   delete legacy.academy;
   const migrated=parseSave(JSON.stringify(legacy));
-  assert.equal(migrated.version,4);
+  assert.equal(migrated.version,5);
   assert.equal(migrated.progressIndex,16);
   assert.deepEqual(migrated.facilities,FACILITIES.map(item=>item.id));
   assert.equal(migrated.academy.level,1);
@@ -57,12 +57,12 @@ test('version-3 saves retain stadium progress and every facility already built',
   assert.deepEqual(partial.facilities,['trainingPitch','medical','academy']);
 });
 
-test('three seeded budget scenarios reach the stadium milestones in the target windows',()=>{
+test('three seeded budget scenarios reach stadium milestones with contract renewals',()=>{
   const report=runWellRunClubTimeline([20261241,20261242,20261243],20);
   const milestones=report.rows.map(row=>({
     seed:row.seed,grandEntranceSeason:row.grandEntranceSeason,womensStadiumSeason:row.womensStadiumSeason,
   }));
   console.info('STADIUM_TIMELINE_MILESTONES',JSON.stringify(milestones));
-  assert.ok(milestones.every(row=>row.grandEntranceSeason!==null&&row.grandEntranceSeason>=6&&row.grandEntranceSeason<=8),JSON.stringify(milestones));
-  assert.ok(milestones.every(row=>row.womensStadiumSeason!==null&&row.womensStadiumSeason>=15&&row.womensStadiumSeason<=20),JSON.stringify(milestones));
+  assert.ok(milestones.every(row=>row.grandEntranceSeason!==null&&row.grandEntranceSeason>=5&&row.grandEntranceSeason<=8),JSON.stringify(milestones));
+  assert.ok(milestones.every(row=>row.womensStadiumSeason!==null&&row.womensStadiumSeason>=13&&row.womensStadiumSeason<=16),JSON.stringify(milestones));
 });

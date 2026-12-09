@@ -2,11 +2,21 @@ export type Position = 'GK' | 'DEF' | 'MID' | 'FWD';
 export type Formation = '4-4-2' | '4-3-3' | '5-3-2';
 export type PlayStyle = 'Possession' | 'Counter-attack' | 'High press';
 export type LegacyTempo = 'Defensive' | 'Balanced' | 'Attacking';
+export type PlayerRole='Key player'|'Starter'|'Rotation'|'Squad';
 export type Attributes = Record<'passing' | 'shooting' | 'tackling' | 'speed' | 'stamina' | 'composure', number>;
 export interface PotentialRange { min:number; max:number }
+export interface PlayerContract {
+  weeklyWage:number;endSeason:number;role:PlayerRole;
+  attemptsSeason:number;attempts:number;talksClosedUntilSeason?:number;leaveAtExpiry?:boolean;
+}
+export interface PlayerSeasonStats {
+  season:number;clubId:string;clubName:string;appearances:number;goals:number;assists:number;
+  averageRating:number;ratingTotal:number;yellowCards:number;redCards:number;playerOfMatch:number;cleanSheets:number;
+}
 export interface Player extends Attributes {
   id: number; name: string; position: Position; subPosition: string; age: number;
   overall: number; potential: number; injury: number; ban: number; history: number[];
+  contract:PlayerContract;seasonStats:PlayerSeasonStats[];
   academyGraduate?:boolean;
   wonderkidGem?:boolean;
   wonderkidDiscovered?:boolean;
@@ -58,6 +68,7 @@ export interface MatchEvent {
 }
 export interface PlayerMatchStats {
   playerId: number; goals: number; assists: number; yellow: number; red: boolean; rating: number;
+  playerOfMatch?:boolean;
   playerName?:string;
   academyGraduate?:boolean; wonderkidGem?:boolean; wonderkidDiscovered?:boolean;
 }
@@ -110,7 +121,7 @@ export interface ObjectiveReview {
 export interface LedgerEntry { season: number; round: number; description: string; amount: number }
 export interface MarketPlayer { player: Player; price: number }
 export interface Offer { id: number; clubId: string; amount: number }
-export interface Listing { playerId: number; offers: Offer[]; maxOffers: number }
+export interface Listing { playerId: number; offers: Offer[]; maxOffers: number; askingPrice?:number }
 export interface SeasonSummary {
   season: number; division: number; position: number; cash: number; averageAge: number;
   goals: number; games: number; homeWins: number; draws: number; awayWins: number;
@@ -126,9 +137,9 @@ export interface MatchTotals { goals: number; games: number; homeWins: number; d
 export interface SeasonTotals extends MatchTotals { operatingNet: number; totalIncome: number; totalWages: number }
 export interface DivisionState { division: number; table: TableRow[]; schedule: Fixture[][]; totals: MatchTotals }
 export interface GameState {
-  version: 4; rng: number; nextId: number; ownClubId: string; clubs: Club[];
+  version: 5; rng: number; nextId: number; ownClubId: string; clubs: Club[];
   season: number; round: number; division: number; cash: number; progressIndex: number; facilities:string[];
-  leagues: DivisionState[]; market: MarketPlayer[]; listings: Listing[];
+  leagues: DivisionState[]; market: MarketPlayer[]; listings: Listing[];freeAgents:Player[];shortlist:number[];
   ledger: LedgerEntry[]; lastMatch: MatchResult | null; lastRound: MatchResult[];
   pendingRound?:PendingRoundState;
   academy:YouthAcademy;
@@ -138,8 +149,10 @@ export interface GameState {
   aiTransfers?:{season:number;clubId:string;playerId:number;replacedId?:number;reason:'vacancy'|'signing'}[];
   debtWarning?:boolean;
 }
-export type LegacyGameState = Omit<GameState,'version'|'facilities'|'leagues'|'clubs'|'totals'|'summaries'|'objectives'|'academy'> & {
-  version: 2; clubs: (Omit<Club,'division'|'style'> & {tempo:LegacyTempo})[];
+export type LegacyPlayer=Omit<Player,'contract'|'seasonStats'>&{contract?:PlayerContract;seasonStats?:PlayerSeasonStats[]};
+export type LegacyGameState = Omit<GameState,'version'|'facilities'|'leagues'|'clubs'|'totals'|'summaries'|'objectives'|'academy'|'freeAgents'|'shortlist'|'market'> & {
+  version: 2; clubs: (Omit<Club,'division'|'style'|'squad'> & {squad:LegacyPlayer[];tempo:LegacyTempo})[];
+  market:{player:LegacyPlayer;price:number}[];
   table: TableRow[]; schedule: Fixture[][];
   totals: Omit<SeasonTotals,'totalIncome'|'totalWages'>;
   summaries: Omit<SeasonSummary,'totalIncome'|'totalWages'|'topAiClubs'|'divisionStats'|'aiClubs'|'prizeMoney'|'promotionBonus'|'debtWarning'|'forcedSale'|'forcedSaleAmount'>[];

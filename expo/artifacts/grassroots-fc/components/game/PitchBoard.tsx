@@ -97,9 +97,11 @@ export function PitchBoard({
     <View style={styles.bench}>
       <View style={styles.benchHeader}>
         <Text style={styles.benchTitle}>BENCH</Text>
-        {selectedPlayer&&<Text numberOfLines={1} style={styles.swapHint}>
-          Tap a {positionName(selectedPlayer.position)} to swap with {formatPlayerShortName(selectedPlayer,duplicateIds)}
-        </Text>}
+        <Text numberOfLines={1} style={styles.swapHint}>
+          {selectedPlayer
+            ?`Tap a ${positionName(selectedPlayer.position)} to swap with ${formatPlayerShortName(selectedPlayer,duplicateIds)}`
+            :'Tap a reserve for profile'}
+        </Text>
       </View>
       {!benchIds.length&&<Text style={styles.emptyBench}>No other squad players.</Text>}
       {!!benchIds.length&&<ScrollView style={styles.benchScroll} contentContainerStyle={styles.benchGrid}
@@ -112,8 +114,9 @@ export function PitchBoard({
             !unavailable&&!(benchDisabled?.(player)??false));
           const disabled=unavailable||(selectedId!==null&&!eligible)||(benchDisabled?.(player)??false);
           const status=unavailableLabel(player);
-          return <Pressable key={id} testID={`pitch-bench-${id}`} accessibilityRole="button"
+           return <Pressable key={id} testID={`pitch-bench-${id}`} accessibilityRole="button"
              accessibilityLabel={`${formatPlayerName(player,duplicateIds)}, ${player.overall} overall, ${player.position}${status?`, ${status}`:''}`}
+             accessibilityHint={selectedPlayer?'Selects this player for the active pitch slot':'Opens this player profile'}
             accessibilityState={{disabled}}
             disabled={disabled} onPress={()=>onPressBench(id)}
             style={({pressed})=>[

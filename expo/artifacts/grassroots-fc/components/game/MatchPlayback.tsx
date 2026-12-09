@@ -55,9 +55,9 @@ function ToneEvent({event,homePlayers,awayPlayers,homeDuplicateIds,awayDuplicate
   </View>;
 }
 
-function PlayerRatings({stats,players,title,match,clubId,duplicateIds}:{
+function PlayerRatings({stats,players,title,match,clubId,duplicateIds,onOpenPlayer}:{
   stats:PlayerMatchStats[];players:Player[];title:string;match:MatchResult;clubId:string;
-  duplicateIds:ReadonlySet<number>;
+  duplicateIds:ReadonlySet<number>;onOpenPlayer?:(id:number)=>void;
 }) {
   return <View testID="player-rating-group" style={styles.ratingGroup}>
     <Text style={s.heading}>{title}</Text>
@@ -70,17 +70,18 @@ function PlayerRatings({stats,players,title,match,clubId,duplicateIds}:{
       })}${stat.playerName??`Player ${stat.playerId}`}`,players,duplicateIds);
       return <Line key={stat.playerId}
         label={`${name}${markers.length?` ${markers.join(' ')}`:''}`}
-        value={stat.rating.toFixed(1)}/>;
+        value={stat.rating.toFixed(1)} onPress={player&&onOpenPlayer?()=>onOpenPlayer(player.id):undefined}/>;
     })}
   </View>;
 }
 
 export function MatchPlayback({
-  game,match,pendingRound,onClose,startAtFullTime=false,initialHalfTime=false,onHalfTimeReached,onContinueHalfTime,
+  game,match,pendingRound,onClose,startAtFullTime=false,initialHalfTime=false,onHalfTimeReached,onContinueHalfTime,onOpenPlayer,
 }:{
   game:GameState;match:MatchResult;pendingRound:PendingRoundState|null;onClose:()=>void;
   startAtFullTime?:boolean;initialHalfTime?:boolean;onHalfTimeReached:()=>void;
   onContinueHalfTime:(choices:HalfTimeChoices)=>MatchResult|null;
+  onOpenPlayer?:(id:number)=>void;
 }) {
   const [speed,setSpeed]=useState<PlaybackSpeed>(()=>getLastPlaybackSpeed());
   const [completedMatch,setCompletedMatch]=useState<MatchResult|null>(null);
@@ -278,9 +279,9 @@ export function MatchPlayback({
           <MatchStatistics match={playbackMatch} homeName={homeClub.name} awayName={awayClub.name}/>
         </View>
         <PlayerRatings title={homeClub.name} stats={summary.homePlayers} players={homePlayers} match={playbackMatch}
-          clubId={playbackMatch.homeId} duplicateIds={homeDuplicateIds}/>
+          clubId={playbackMatch.homeId} duplicateIds={homeDuplicateIds} onOpenPlayer={onOpenPlayer}/>
         <PlayerRatings title={awayClub.name} stats={summary.awayPlayers} players={awayPlayers} match={playbackMatch}
-          clubId={playbackMatch.awayId} duplicateIds={awayDuplicateIds}/>
+          clubId={playbackMatch.awayId} duplicateIds={awayDuplicateIds} onOpenPlayer={onOpenPlayer}/>
         <View style={styles.returnButton}><Button title="Return to club" id="return-to-club" onPress={returnToClub}/></View>
       </ScrollView>
     </>}

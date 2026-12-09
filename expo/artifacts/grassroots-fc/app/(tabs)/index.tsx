@@ -12,6 +12,7 @@ import { SquadPanel, TransfersPanel } from '@/components/game/SquadPanels';
 import { LineupScreen } from '@/components/game/LineupScreen';
 import { DebugPanel } from '@/components/game/DebugPanel';
 import { AcademyPanel } from '@/components/game/AcademyPanel';
+import { PlayerScreens } from '@/components/game/PlayerScreens';
 import { Button, money, Note, Panel, s } from '@/components/game/UI';
 const sections=['Club','Squad','Tactics','Transfers','Academy','League','Finances','Ground','Debug'] as const;
 type Section=typeof sections[number];
@@ -19,6 +20,7 @@ export default function GameScreen() {
   const {game,ready,error,saveStatus,act,retryLoad,retrySave,newGame,restoreBackup,clearError}=useGame();
   const [section,setSection]=useState<Section>('Club'),[lineupReturnSection,setLineupReturnSection]=useState<Section>('Club');
   const [squadView,setSquadView]=useState<'squad'|'injuries'>('squad');
+  const [playerScreen,setPlayerScreen]=useState<{playerId:number;mode:'profile'|'renewal'}|null>(null);
   const [confirmReset,setConfirmReset]=useState(false),[showPlayback,setShowPlayback]=useState(false),[playbackAtFullTime,setPlaybackAtFullTime]=useState(false);
   const insets=useSafeAreaInsets();
   const pageInsets=Platform.OS==='web'
@@ -30,6 +32,13 @@ export default function GameScreen() {
     setSection(name);
   };
   const openInjuries=()=>{setSquadView('injuries');setSection('Squad');};
+  const openPlayer=(playerId:number)=>setPlayerScreen({playerId,mode:'profile'});
+  const openContract=(playerId:number)=>setPlayerScreen({playerId,mode:'renewal'});
+  const playerOverlay=game&&playerScreen
+    ?<PlayerScreens key={`${playerScreen.playerId}-${playerScreen.mode}`} game={game} playerId={playerScreen.playerId}
+      mode={playerScreen.mode} onModeChange={mode=>setPlayerScreen(current=>current?{...current,mode}:null)}
+      onClose={()=>setPlayerScreen(null)} act={act}/>
+    :null;
   const pendingRound=game?.pendingRound??null;
   const pendingHome=pendingRound&&game?game.clubs.find(club=>club.id===pendingRound.match.homeId):undefined;
   const pendingAway=pendingRound&&game?game.clubs.find(club=>club.id===pendingRound.match.awayId):undefined;
@@ -37,8 +46,9 @@ export default function GameScreen() {
     ?getPartialMatchResult(pendingHome,pendingAway,pendingRound.match)
     :game?.lastMatch??null;
   if(ready&&game&&playbackMatch&&(showPlayback||pendingRound)) return <View style={[styles.playbackPage,pageInsets]}>
-    <View style={styles.playbackContainer}><MatchPlayback game={game} match={playbackMatch} pendingRound={pendingRound}
+     <View style={styles.playbackContainer}><MatchPlayback game={game} match={playbackMatch} pendingRound={pendingRound}
       onClose={()=>setShowPlayback(false)} startAtFullTime={playbackAtFullTime}
+       onOpenPlayer={openPlayer}
       initialHalfTime={pendingRound?.stage==='halftime'} onHalfTimeReached={()=>{act(markHalfTimeReached);}}
        onContinueHalfTime={(choices:HalfTimeChoices)=>{
          setShowPlayback(true);
@@ -46,10 +56,11 @@ export default function GameScreen() {
         const ok=act(next=>{finishHalfTimeRound(next,choices);result=next.lastMatch;});
         return ok?result:null;
       }}
-    /></View>
+     /></View>{playerOverlay}
   </View>;
   if(ready&&game&&section==='Tactics')return <View style={[styles.page,pageInsets]}>
-    <LineupScreen onBack={()=>setSection(lineupReturnSection)}/>
+    <LineupScreen onBack={()=>setSection(lineupReturnSection)} onOpenPlayer={openPlayer}/>
+    {playerOverlay}
   </View>;
   return <View style={[styles.page,pageInsets]}>
     <ScrollView key={section} testID="whole-screen-scroll" style={styles.screenScroll} contentContainerStyle={styles.screenScrollContent} keyboardShouldPersistTaps="handled">
@@ -79,8 +90,8 @@ export default function GameScreen() {
         {!ready&&!error&&<ActivityIndicator size="large" color={colors.light.primary}/>}
         {ready&&game&&<>
             {section==='Club'&&<ClubPanel onPlayMatch={()=>{if(act(beginRoundToHalfTime)){setPlaybackAtFullTime(false);setSection('Club');setShowPlayback(true);}}} onViewLatestMatch={()=>{setPlaybackAtFullTime(true);setShowPlayback(true);}} onOpenAcademy={()=>setSection('Academy')} onOpenInjuries={openInjuries}/>}
-          {section==='Squad'&&<SquadPanel view={squadView} onViewChange={setSquadView}/>}
-          {section==='Transfers'&&<TransfersPanel/>}
+          {section==='Squad'&&<SquadPanel view={squadView} onViewChange={setSquadView} onOpenPlayer={openPlayer}/>}
+          {section==='Transfers'&&<TransfersPanel onOpenPlayer={openPlayer} onOpenContract={openContract}/>}
             {section==='Academy'&&<AcademyPanel/>}
           {section==='League'&&<LeaguePanel/>}
           {section==='Finances'&&<FinancesPanel/>}
@@ -99,6 +110,7 @@ export default function GameScreen() {
         </View>
       </View>
     </ScrollView>
+    {playerOverlay}
   </View>;
 }
 const styles=StyleSheet.create({

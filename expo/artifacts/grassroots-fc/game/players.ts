@@ -1,6 +1,7 @@
 import type { Attributes, Player, Position, PotentialRange, Random } from './types';
 import { choose, clamp, integer } from './random';
 import { createPlayerName } from './playerNames';
+import { createPlayerContract } from './contracts';
 export const POSITIONS: Position[] = ['GK', 'DEF', 'MID', 'FWD'];
 export const ATTRIBUTES: (keyof Attributes)[] = ['passing','shooting','tackling','speed','stamina','composure'];
 const SUB: Record<Position, string[]> = {
@@ -53,11 +54,13 @@ export function createPlayer(
   if (position === 'FWD') { attributes.shooting += 12; attributes.composure += 6; }
   if (youth) ATTRIBUTES.forEach(key => { attributes[key] *= .82; });
   const overall = overallRating({...attributes,position});
+  const name=createPlayerName(rng,existingPlayers);
+  const subPosition=choose(rng,SUB[position]);
+  const age=youth?integer(rng,16,19):integer(rng,18,33);
   return {
-    ...attributes, id, name:createPlayerName(rng,existingPlayers), position,
-    subPosition:choose(rng,SUB[position]), age: youth ? integer(rng,16,19) : integer(rng,18,33),
+    ...attributes, id, name, position, subPosition, age,
     overall, potential:clamp(overall + integer(rng,youth ? 15 : 3,youth ? 30 : 20),overall,96),
-    injury:0, ban:0, history:[],
+    injury:0, ban:0, history:[],contract:createPlayerContract({overall,age},1,0),seasonStats:[],
   };
 }
 export function retirementProbability(age: number): number {

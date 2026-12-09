@@ -11,10 +11,10 @@ export function matchdayBudget(game:GameState,home:boolean) {
   const tickets=Math.round((home?attendance:demand*.15)*16*mult*(offices?1.09:1));
   const sponsorship=Math.round((1400+club.fanInterest*15)*mult*(offices?1.15:1));
   const store=hasFacility(game,'megastore')?Math.round(2400*mult):0;
-  // Keep average season cost near the previous baseline, but narrow the wage
-  // spread between generated squads so mid-table results can be forecastable.
-  const wages=Math.round(club.squad.filter(player=>!player.onLoan)
-    .reduce((s,p)=>s+Math.max(0,1218+(p.overall-60)*4),0)*mult)+academyWages(game);
+  // Contract wages already include the division adjustment applied when deals
+  // are created; loaned players' wages are paid by their destination club.
+  const wages=club.squad.filter(player=>!player.onLoan)
+    .reduce((sum,player)=>sum+player.contract.weeklyWage,0)+academyWages(game);
   return {attendance:home?attendance:Math.round(demand*.15),tickets,sponsorship,store,wages,net:tickets+sponsorship+store-wages};
 }
 export function applyFinances(game:GameState,home:boolean):void {

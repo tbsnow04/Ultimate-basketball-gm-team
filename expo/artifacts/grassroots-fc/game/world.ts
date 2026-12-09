@@ -4,6 +4,7 @@ import { clamp, integer } from './random';
 import { autoLineup } from './lineup';
 import { createSchedule, createTable, emptyMatchTotals } from './league';
 import { applyBestFitTactics } from './tactics';
+import { assignInitialContracts, createPlayerContract } from './contracts';
 export const CLUB_NAMES=[
   'Grassroots FC','Frostgate Athletic','Ironbridge United','Redwood Town','Cobalt Rovers','Ashford Dynamo','Marlowe City','Thistledown FC',
   'Brambleford United','Eastmere Town','Kingswell Rovers','Northwick Athletic','Stonehaven FC','Westbrook City','Oakridge Albion','Harbour Vale',
@@ -15,8 +16,10 @@ export function generateClub(game:Pick<GameState,'nextId'>,rng:Random,index:numb
     const p=createPlayer(rng,game.nextId++,position,false,club.squad);
     ATTRIBUTES.forEach(key=>{p[key]=clamp(p[key]+division*7,1,99);});
     p.overall=overallRating(p);p.potential=clamp(p.potential+division*7,p.overall,99);
+    p.contract=createPlayerContract(p,1,division);
     club.squad.push(p);
   }
+  assignInitialContracts(club,1);
   applyBestFitTactics(club);return club;
 }
 export function freshLeagues(clubs:Club[]) {
@@ -36,7 +39,7 @@ export const DEFAULT_AI_TARGETS=[62,69,76];
 export function recruitAiClub(game:GameState,club:Club,rng:Random,division:number):void {
   // Blend the immutable division anchor with the current roster so promotion
   // and relegation change squad quality over several seasons, not in one window.
-  const divisionTarget=(game.aiQualityTargets??DEFAULT_AI_TARGETS)[division]!+.5;
+  const divisionTarget=(game.aiQualityTargets??DEFAULT_AI_TARGETS)[division]!;
   const squadMean=club.squad.reduce((sum,p)=>sum+p.overall,0)/Math.max(1,club.squad.length);
   const target=squadMean+(divisionTarget-squadMean)*.65;
   const log=game.aiTransfers??(game.aiTransfers=[]);
@@ -46,6 +49,7 @@ export function recruitAiClub(game:GameState,club:Club,rng:Random,division:numbe
     const delta=rating-p.overall;
     ATTRIBUTES.forEach(key=>{p[key]=clamp(p[key]+delta,1,99);});
     p.overall=overallRating(p);p.potential=clamp(p.overall+integer(rng,5,13),p.overall,99);
+    p.contract=createPlayerContract(p,game.season,division);
     club.squad.push(p);
     log.push({season:game.season,clubId:club.id,playerId:p.id,replacedId,reason:replacedId===undefined?'vacancy':'signing'});
   };

@@ -15,7 +15,7 @@ import { currentTacticalFitLabel, lineupPitchHeight } from './lineupUi';
 import { duplicateSurnamePlayerIds } from './playerBadges';
 
 const c=colors.light;
-export function LineupScreen({onBack}:{onBack:()=>void}) {
+export function LineupScreen({onBack,onOpenPlayer}:{onBack:()=>void;onOpenPlayer:(id:number)=>void}) {
   const {game,act}=useGame();
   const {height:windowHeight}=useWindowDimensions();
   const insets=useSafeAreaInsets();
@@ -57,7 +57,7 @@ export function LineupScreen({onBack}:{onBack:()=>void}) {
     setSelectedSlot(null);
   };
   const chooseReserve=(id:number)=>{
-    if(selectedSlot===null)return;
+    if(selectedSlot===null) {onOpenPlayer(id);return;}
     const player=club.squad.find(item=>item.id===id);
     if(!player||!available(player)||player.position!==positions[selectedSlot])return;
     act(state=>assignSlot(ownClub(state),selectedSlot,id));
@@ -96,7 +96,7 @@ export function LineupScreen({onBack}:{onBack:()=>void}) {
 const styles=StyleSheet.create({
   root:{flex:1,width:'100%'},
   content:{flexGrow:1,width:'100%',maxWidth:560,alignSelf:'center',paddingHorizontal:colors.space[3],
-    paddingTop:0,paddingBottom:colors.space[2],gap:colors.space[2]},
+    paddingTop:0,paddingBottom:colors.space[1],gap:colors.space[2]},
   header:{height:40,flexDirection:'row',alignItems:'center',gap:colors.space[2]},
   back:{width:40,height:40,justifyContent:'center',alignItems:'flex-start'},
   title:{fontSize:colors.text.lineup,fontWeight:'700',color:c.foreground},

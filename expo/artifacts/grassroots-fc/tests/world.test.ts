@@ -59,22 +59,27 @@ test('all 23 AI club identities persist across a ten-season career',()=>{
 });
 test('midseason v2 save migration preserves career data and catches up only added divisions',()=>{
   const fresh=createGame();for(let n=0;n<4;n++) playRound(fresh);
-  const {leagues,...rest}=fresh;
+  const {leagues,freeAgents,shortlist,...rest}=fresh;
   const active=divisionState(fresh);
   const legacy:LegacyGameState={
     ...rest,version:2,
-    clubs:fresh.clubs.filter(c=>c.division===fresh.division).map(({division,style,...club})=>({
-      ...club,tempo:style==='Possession'?'Balanced':style==='Counter-attack'?'Attacking':'Defensive',
+    clubs:fresh.clubs.filter(c=>c.division===fresh.division).map(({division,style,squad,...club})=>({
+      ...club,squad:squad.map(({contract,seasonStats,...player})=>player),
+      tempo:style==='Possession'?'Balanced':style==='Counter-attack'?'Attacking':'Defensive',
+    })),
+    market:fresh.market.map(({player,...listing})=>({
+      ...listing,player:(({contract,seasonStats,...legacyPlayer})=>legacyPlayer)(player),
     })),
     table:active.table,schedule:active.schedule,
     totals:{...active.totals,operatingNet:fresh.totals.operatingNet},
     summaries:[],
   };
   const raw=JSON.stringify(legacy),upgraded=parseSave(raw);
-  assert.equal(upgraded.version,4);assert.equal(upgraded.clubs.length,24);
+  assert.equal(upgraded.version,5);assert.equal(upgraded.clubs.length,24);
   assert.equal(upgraded.cash,legacy.cash);assert.equal(upgraded.round,4);assert.equal(upgraded.rng,legacy.rng);
-  assert.deepEqual(upgraded.clubs.slice(0,8).map(({division,style,...c})=>({
-    ...c,tempo:style==='Possession'?'Balanced':style==='Counter-attack'?'Attacking':'Defensive',
+  assert.deepEqual(upgraded.clubs.slice(0,8).map(({division,style,squad,...c})=>({
+    ...c,squad:squad.map(({contract,seasonStats,...player})=>player),
+    tempo:style==='Possession'?'Balanced':style==='Counter-attack'?'Attacking':'Defensive',
   })),legacy.clubs);
   assert.deepEqual(divisionState(upgraded).table,legacy.table);
   assert.equal(upgraded.totals.games,48);assert.ok(upgraded.leagues.every(l=>l.totals.games===16));

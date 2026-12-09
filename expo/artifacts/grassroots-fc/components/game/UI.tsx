@@ -1,5 +1,5 @@
 import React from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import colors from '@/constants/colors';
 const c=colors.light;
 export const money=(n:number) => `${n<0?'-':''}£${Math.abs(Math.round(n)).toLocaleString('en-GB')}`;
@@ -12,8 +12,11 @@ export function Button({title,onPress,disabled=false,secondary=false,id}:{title:
 export function Panel({title,children}:{title:string;children:React.ReactNode}) {
   return <View style={s.panel}><Text style={s.heading}>{title}</Text>{children}</View>;
 }
-export function Line({label,value}:{label:string;value:string|number}) {
-  return <View style={s.line}><Text style={[s.text,{flex:1}]}>{label}</Text><Text style={s.value}>{value}</Text></View>;
+export function Line({label,value,onPress}:{label:React.ReactNode;value:React.ReactNode;onPress?:()=>void}) {
+  const contents=<><Text style={[s.text,{flex:1}]}>{label}</Text><Text style={s.value}>{value}</Text></>;
+  return onPress
+    ?<Pressable accessibilityRole="button" accessibilityHint="Opens player profile" onPress={onPress} style={s.line}>{contents}</Pressable>
+    :<View style={s.line}>{contents}</View>;
 }
 export function Note({children}:{children:React.ReactNode}) {return <Text style={s.note}>{children}</Text>;}
 export type CompactAction={id:string;title:string;onPress:()=>void;disabled?:boolean;secondary?:boolean};
@@ -41,7 +44,7 @@ export function CompactPlayerRow({id,name,position,age,overall,status,onPress}:{
 export function CompactActionSheet({visible,title,description,details=[],actions,onClose}:{
   visible:boolean;title:string;description?:string;details?:CompactDetail[];actions:CompactAction[];onClose:()=>void;
 }) {
-  return <Modal transparent visible={visible} animationType="slide" onRequestClose={onClose}>
+  return <Modal transparent visible={visible} animationType={Platform.OS==='web'?'none':'slide'} onRequestClose={onClose}>
     <View style={compactStyles.overlay}>
       <Pressable
         testID="compact-action-backdrop"
@@ -102,7 +105,7 @@ const compactStyles=StyleSheet.create({
   playerMeta:{fontSize:colors.text.xs,color:c.mutedForeground},
   playerOverall:{fontSize:colors.text.md,fontWeight:'700',color:c.foreground,fontVariant:['tabular-nums']},
   chevron:{fontSize:colors.text.xl,lineHeight:colors.lineHeight.tight,color:c.mutedForeground},
-  overlay:{flex:1,justifyContent:'flex-end',backgroundColor:c.shadow},
+  overlay:{position:'absolute',top:0,right:0,bottom:0,left:0,flex:1,justifyContent:'flex-end',backgroundColor:c.shadow},
   sheet:{
     width:'100%',maxWidth:560,maxHeight:'82%',alignSelf:'center',
     backgroundColor:c.card,borderTopLeftRadius:colors.radiusLarge,borderTopRightRadius:colors.radiusLarge,
