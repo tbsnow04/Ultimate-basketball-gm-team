@@ -22,7 +22,9 @@ test('rollover preserves clubs and surviving players, ages once and resets fixtu
       if(ages.has(p.id)) assert.equal(p.age,ages.get(p.id)!+1);
       assert.equal(p.overall,overallRating(p));
     }
-    assert.ok(club.squad.filter(p=>ages.has(p.id)).length>=12);
+    // Expiring contracts plus up to three AI replacement signings may change
+    // seven roster slots in a season, while the full squad is rebuilt.
+    assert.ok(club.squad.filter(p=>ages.has(p.id)).length>=10);
   }
   assert.throws(()=>rolloverSeason(game));
 });

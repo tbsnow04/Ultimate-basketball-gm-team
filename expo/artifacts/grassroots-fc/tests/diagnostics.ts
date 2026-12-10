@@ -1,15 +1,15 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { runDebug, runMismatch } from '../game/debug';
+import { runAutoManagerDebug, runDebug, runMismatch } from '../game/debug';
 import { DIVISIONS } from '../game/league';
 import {
   runTacticsMatrix, runStadium, runDivisionHealth, runFinanceCheck, runObjectiveCalibration,
   runAcademyDevelopment, runPotentialRangeValidation, runWellRunClubTimeline,
 } from '../game/benchmarks';
-const report=runDebug(10,20261202),mismatch=runMismatch(5000,500015);
+const report=runDebug(10,20261202),autoManager=runAutoManagerDebug(10,20261202),mismatch=runMismatch(5000,500015);
 const potentialRange=runPotentialRangeValidation(5000,20261240);
 const stadiumTimeline=runWellRunClubTimeline([20261241,20261242,20261243],20);
-console.info('THREE_DIVISION_CAREER');
+console.info('UNMANAGED_NO_ACTION_10_SEASONS');
 console.info(`seed=${report.seed} seasons=${report.seasons} clubs=24 divisions=3 matches=${report.games} goals=${report.goals}`);
 console.info(`goals_per_match=${report.goalsPerMatch.toFixed(6)} home=${report.homeWinPct.toFixed(4)}% draw=${report.drawPct.toFixed(4)}% away=${report.awayWinPct.toFixed(4)}%`);
 console.info('Season | Division | Pos | Age | Cash | Income | Wages | Debt warning | Forced sale | Games D2/D1/Premier | Top 3 AI by final position (squad OVR)');
@@ -17,6 +17,12 @@ for(const r of report.rows) console.info([
   r.season,DIVISIONS[r.division]!.name,r.position,r.averageAge.toFixed(2),r.cash,r.totalIncome,r.totalWages,
   r.debtWarning?'YES':'no',r.forcedSale??'none',
   r.divisionStats.map(d=>d.games).join('/'),r.topAiClubs.map(c=>`${c.name} [${c.clubId}] ${c.overall.toFixed(2)}`).join('; '),
+].join(' | '));
+console.info(`AUTO_MANAGER_10_SEASONS seed=${autoManager.seed} renewals=${autoManager.renewals}`);
+console.info('Season | Division | Pos | Renewals | Age | Cash | Income | Wages | Operating net');
+for(const [index,r] of autoManager.rows.entries())console.info([
+  r.season,DIVISIONS[r.division]!.name,r.position,autoManager.renewalsBySeason[index],r.averageAge.toFixed(2),r.cash,
+  r.totalIncome,r.totalWages,r.operatingNet,
 ].join(' | '));
 console.info('ORIGINAL_SEVEN_AI_PERSISTENCE: club-id name | S1..S10 squad OVR (division)');
 for(let i=1;i<=7;i++) {
@@ -75,9 +81,9 @@ console.info('ACADEMY_DEVELOPMENT_SCENARIO_B_3_SEEDS_10_INTAKES');
 console.info(JSON.stringify(academyCommitted,null,2));
 if(process.argv.includes('--save')) {
   const dir=resolve('../../generated-artifacts/verification');mkdirSync(dir,{recursive:true});
-  writeFileSync(resolve(dir,'ten-seasons-and-mismatch.json'),JSON.stringify({report,mismatch},null,2));
+  writeFileSync(resolve(dir,'ten-seasons-and-mismatch.json'),JSON.stringify({report,autoManager,mismatch},null,2));
   writeFileSync(resolve(dir,'engine-checks.json'),JSON.stringify({
-    report,mismatch,potentialRange,stadiumTimeline,tactics,stadium,health,finance,objectiveCalibration,
+    report,autoManager,mismatch,potentialRange,stadiumTimeline,tactics,stadium,health,finance,objectiveCalibration,
     academyTypical,academyCommitted,
   },null,2));
 }

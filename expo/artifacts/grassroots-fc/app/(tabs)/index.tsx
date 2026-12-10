@@ -20,6 +20,7 @@ export default function GameScreen() {
   const {game,ready,error,saveStatus,act,retryLoad,retrySave,newGame,restoreBackup,clearError}=useGame();
   const [section,setSection]=useState<Section>('Club'),[lineupReturnSection,setLineupReturnSection]=useState<Section>('Club');
   const [squadView,setSquadView]=useState<'squad'|'injuries'>('squad');
+  const [transferLanding,setTransferLanding]=useState<'market'|'ending'>('market');
   const [playerScreen,setPlayerScreen]=useState<{playerId:number;mode:'profile'|'renewal'|'market'}|null>(null);
   const [confirmReset,setConfirmReset]=useState(false),[showPlayback,setShowPlayback]=useState(false),[playbackAtFullTime,setPlaybackAtFullTime]=useState(false);
   const insets=useSafeAreaInsets();
@@ -29,9 +30,11 @@ export default function GameScreen() {
   const navigateSection=(name:Section)=>{
     if(name==='Tactics'&&section!=='Tactics')setLineupReturnSection(section);
     if(name==='Squad')setSquadView('squad');
+    if(name==='Transfers')setTransferLanding('market');
     setSection(name);
   };
   const openInjuries=()=>{setSquadView('injuries');setSection('Squad');};
+  const openEndingContracts=()=>{setTransferLanding('ending');setSection('Transfers');};
   const openPlayer=(playerId:number)=>setPlayerScreen({playerId,mode:'profile'});
   const openMarketPlayer=(playerId:number)=>setPlayerScreen({playerId,mode:'market'});
   const openContract=(playerId:number)=>setPlayerScreen({playerId,mode:'renewal'});
@@ -90,10 +93,11 @@ export default function GameScreen() {
         </Panel>}
         {!ready&&!error&&<ActivityIndicator size="large" color={colors.light.primary}/>}
         {ready&&game&&<>
-            {section==='Club'&&<ClubPanel onPlayMatch={()=>{if(act(beginRoundToHalfTime)){setPlaybackAtFullTime(false);setSection('Club');setShowPlayback(true);}}} onViewLatestMatch={()=>{setPlaybackAtFullTime(true);setShowPlayback(true);}} onOpenAcademy={()=>setSection('Academy')} onOpenInjuries={openInjuries}/>}
+            {section==='Club'&&<ClubPanel onPlayMatch={()=>{if(act(beginRoundToHalfTime)){setPlaybackAtFullTime(false);setSection('Club');setShowPlayback(true);}}} onViewLatestMatch={()=>{setPlaybackAtFullTime(true);setShowPlayback(true);}} onOpenAcademy={()=>setSection('Academy')} onOpenInjuries={openInjuries} onOpenEndingContracts={openEndingContracts}/>}
           {section==='Squad'&&<SquadPanel view={squadView} onViewChange={setSquadView} onOpenPlayer={openPlayer}/>}
           {section==='Transfers'&&<TransfersPanel onOpenPlayer={openPlayer} onOpenMarketPlayer={openMarketPlayer}
-            onOpenContract={openContract}/>}
+            onOpenContract={openContract} initialTab={transferLanding==='ending'?'Squad Hub':'Market'}
+            initialFilter={transferLanding==='ending'?'Ending':'All'}/>}
             {section==='Academy'&&<AcademyPanel/>}
           {section==='League'&&<LeaguePanel/>}
           {section==='Finances'&&<FinancesPanel/>}

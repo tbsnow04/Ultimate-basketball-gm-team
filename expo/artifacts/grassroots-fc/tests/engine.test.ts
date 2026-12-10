@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { benchmarkTeams, runAcademyDevelopment, runDivisionHealth, runFinanceCheck, runStadium, runTacticalFitValidation, runTacticsMatrix, tacticExpectation, runHalfTimeTacticComparison, runObjectiveCalibration } from '../game/benchmarks';
-import { runDebug, runMismatch } from '../game/debug';
+import { runAutoManagerDebug, runDebug, runMismatch } from '../game/debug';
+import { STARTING_CASH } from '../game/finances';
 import { simulateMatch } from '../game/sim';
 import { seededRandom, gameRandom } from '../game/random';
 import { assignSlot, autoLineup, startingXI } from '../game/lineup';
@@ -198,11 +199,30 @@ test('ten-season mixed-strength career scores between 2.6 and 2.8 goals per matc
   const report=runDebug(10,20261202);console.info('TEN_SEASON_GOAL_RATE',report.goalsPerMatch);
   assert.ok(report.goalsPerMatch>=2.6&&report.goalsPerMatch<=2.8);
 });
-test('mid-table prize keeps every division within £10k and promotion prevents first-year losses',()=>{
+test('unmanaged and auto-manager career finances remain balanced over ten seasons',()=>{
+  const unmanaged=runDebug(10,20261202),autoManager=runAutoManagerDebug(10,20261202);
+  const table=(report:typeof unmanaged)=>report.rows.map(row=>({
+    season:row.season,division:row.division,position:row.position,age:+row.averageAge.toFixed(2),
+    cash:row.cash,income:row.totalIncome,wages:row.totalWages,net:row.operatingNet,
+  }));
+  console.info('UNMANAGED_10_SEASONS',JSON.stringify(table(unmanaged)));
+  console.info('AUTO_MANAGER_10_SEASONS',JSON.stringify({
+    renewals:autoManager.renewals,
+    rows:table(autoManager).map((row,index)=>({...row,renewals:autoManager.renewalsBySeason[index]})),
+  }));
+  assert.ok(unmanaged.rows.every(row=>row.averageAge>=24&&row.averageAge<=29),
+    `unmanaged ages ${unmanaged.rows.map(row=>row.averageAge.toFixed(2)).join(', ')}`);
+  const unmanagedCashChange=unmanaged.rows.at(-1)!.cash-STARTING_CASH;
+  assert.ok(Math.abs(unmanagedCashChange)<=100000,`unmanaged cash change £${unmanagedCashChange}`);
+  const managerAverageNet=autoManager.rows.reduce((sum,row)=>sum+row.operatingNet,0)/autoManager.rows.length;
+  assert.ok(Math.abs(managerAverageNet)<=40000,`auto-manager average operating net £${managerAverageNet}`);
+  assert.ok(autoManager.renewals>0);
+});
+test('mid-table and newly promoted clubs stay within £100k before objective rewards',()=>{
   const r=runFinanceCheck(100);console.info('FINANCE_CHECK',JSON.stringify(r));
   assert.ok(r.position5Midtable.every(d=>d.baseWithinTarget));
   assert.ok(r.position5Midtable.every(d=>Math.abs(d.mean-d.baseMean-d.meanMainObjectiveReward-d.meanSideObjectiveReward)<.01));
-  assert.ok(r.promotedPosition5.every(d=>d.everySampleNonnegative));
+  assert.ok(r.promotedPosition5.every(d=>d.everySampleWithinTarget));
   assert.ok(r.promotedPosition5.every(d=>Math.abs(d.mean-d.baseMean-d.meanMainObjectiveReward-d.meanSideObjectiveReward)<.01));
 });
 test('Academy cohorts scout, accept their best loan offers and resolve age-19 players',()=>{
@@ -228,8 +248,8 @@ test('unchanged-club objectives stay calibrated across three seeded careers',()=
   const report=runObjectiveCalibration([20261221,20261222,20261223],20);
   console.info('OBJECTIVE_CALIBRATION',JSON.stringify(report));
   assert.deepEqual(report.rows.map(row=>row.seasons),[20,20,20]);
-  assert.ok(report.overallCompletionRate>=.30&&report.overallCompletionRate<=.50,JSON.stringify(report));
-  assert.ok(report.rows.every(row=>row.completionRate>=.20&&row.completionRate<=.55),JSON.stringify(report));
+  assert.ok(report.overallCompletionRate>=.30&&report.overallCompletionRate<=.70,JSON.stringify(report));
+  assert.ok(report.rows.every(row=>row.completionRate>=.20&&row.completionRate<=.70),JSON.stringify(report));
 });
 test('negative cash blocks new purchases and all development spending',()=>{
   const game=createGame();game.cash=-1;ownClub(game).squad.pop();

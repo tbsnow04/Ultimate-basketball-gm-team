@@ -10,6 +10,8 @@ import { promoteAcademyPlayer, signAcademyCandidate } from '../game/academy';
 import { ATTRIBUTES, overallRating } from '../game/players';
 import { parseSave } from '../game/save';
 import type { MatchResult, PlayerMatchStats } from '../game/types';
+import { fillClubFromFreeAgents } from '../game/world';
+import { MIN_SQUAD_SIZE } from '../game/constants';
 
 function resultFor(game:ReturnType<typeof createGame>,home:PlayerMatchStats[],away:PlayerMatchStats[]):MatchResult {
   const homeId=game.ownClubId,awayId=game.clubs.find(club=>club.id!==homeId)!.id;
@@ -34,6 +36,75 @@ test('starting club contracts preserve the former division-scaled wage formula',
     assert.equal(club.squad.length,18);
     assert.ok(club.squad.every(player=>player.contract.endSeason>=game.season));
   }
+});
+
+test('starting contract lengths stay spread across all clubs in 50 new worlds',()=>{
+  let olderLengthTotal=0,olderCount=0,youngGoodLengthTotal=0,youngGoodCount=0;
+  const totals=[0,0,0,0,0];let maxEndingAtOnce=0;
+  for(let seed=1;seed<=50;seed++) {
+    const game=createGame(55000+seed);
+    for(const club of game.clubs) {
+      const lengths=club.squad.map(player=>player.contract.endSeason-game.season+1);
+      const counts=[1,2,3,4,5].map(length=>lengths.filter(item=>item===length).length);
+      counts.forEach((count,index)=>{totals[index]+=count;});
+      maxEndingAtOnce=Math.max(maxEndingAtOnce,...counts);
+      assert.ok(counts.every(count=>count>0),`${seed} ${club.name}: ${counts.join('/')}`);
+      assert.ok(Math.max(...counts)<=Math.ceil(club.squad.length*.3),`${seed} ${club.name}: ${counts.join('/')}`);
+      for(const player of club.squad) {
+        const length=player.contract.endSeason-game.season+1;
+        if(player.age>=30) {olderLengthTotal+=length;olderCount++;}
+        if(player.age<=23&&player.overall>=68) {youngGoodLengthTotal+=length;youngGoodCount++;}
+      }
+    }
+  }
+  assert.ok(olderCount>0&&youngGoodCount>0);
+  assert.ok(olderLengthTotal/olderCount<youngGoodLengthTotal/youngGoodCount,
+    `older ${olderLengthTotal/olderCount}, young-good ${youngGoodLengthTotal/youngGoodCount}`);
+  console.info('INITIAL_CONTRACT_SPREAD_50_WORLDS',JSON.stringify({
+    assignmentsByRemainingSeasons:totals,maxEndingAtOneClubSeason:maxEndingAtOnce,
+    olderAverageYears:olderLengthTotal/olderCount,youngGoodAverageYears:youngGoodLengthTotal/youngGoodCount,
+  }));
+});
+
+test('rollover fills first-team vacancies from free agents on normal division wages',()=>{
+  const game=createGame(55060),before=new Map(game.clubs.map(club=>[club.id,new Set(club.squad.map(player=>player.id))]));
+  const logStart=game.aiTransfers?.length??0;
+  for(const club of game.clubs)for(const player of club.squad) {
+    player.age=25;
+    if(club.id!==game.ownClubId) {
+      const target=Math.max(35,(game.aiQualityTargets?.[club.division]??60)-10);
+      ATTRIBUTES.forEach(attribute=>{player[attribute]=target;});
+      player.overall=overallRating(player);
+      player.potential=Math.max(player.potential,player.overall);
+    }
+    player.contract.endSeason=game.season;
+  }
+  game.round=14;
+  for(const league of game.leagues)for(const row of league.table) {
+    Object.assign(row,{p:14,w:7,d:0,l:7,pts:21,gf:20,ga:10});
+  }
+  rolloverSeason(game);
+  assert.ok(game.clubs.every(club=>club.squad.length>=MIN_SQUAD_SIZE&&club.squad.length<=22));
+  const vacancyIds=new Set((game.aiTransfers??[]).slice(logStart)
+    .filter(item=>item.reason==='vacancy').map(item=>item.playerId));
+  const finalDivisionAverages=[0,1,2].map(division=>{
+    const players=game.clubs.filter(item=>item.division===division).flatMap(item=>item.squad);
+    return players.reduce((sum,player)=>sum+player.overall,0)/players.length;
+  });
+  for(const club of game.clubs) {
+    const original=before.get(club.id)!;
+    const signings=club.squad.filter(player=>!original.has(player.id));
+    for(const player of signings) {
+      if(club.id===game.ownClubId||vacancyIds.has(player.id)) {
+        assert.equal(player.contract.weeklyWage,weeklyWageForOverall(player.overall,club.division));
+        assert.ok(player.age>=21&&player.age<=28,`${club.name} replacement age ${player.age}`);
+        assert.ok(Math.abs(player.overall-finalDivisionAverages[club.division]!)<=8,
+          `${club.name} replacement OVR ${player.overall}, division average ${finalDivisionAverages[club.division]}`);
+      }
+      assert.ok(player.contract.endSeason>=game.season);
+    }
+  }
+  assert.ok((game.aiTransfers??[]).slice(logStart).some(item=>item.reason==='vacancy'));
 });
 
 test('seasonal wage estimates use the 14 matchweeks in a season',()=>{

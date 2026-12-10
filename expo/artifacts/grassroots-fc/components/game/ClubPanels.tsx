@@ -16,8 +16,9 @@ import { academyAgeLimitPlayers } from '@/game/academy';
 import { Button, Line, money, Note, Panel, s } from './UI';
 import { duplicateSurnamePlayerIds, formatPlayerName, formatPlayerNamesInText } from './playerBadges';
 import colors from '@/constants/colors';
-export function ClubPanel({onPlayMatch,onViewLatestMatch,onOpenAcademy,onOpenInjuries}:{
+export function ClubPanel({onPlayMatch,onViewLatestMatch,onOpenAcademy,onOpenInjuries,onOpenEndingContracts}:{
   onPlayMatch:()=>void;onViewLatestMatch:()=>void;onOpenAcademy:()=>void;onOpenInjuries:()=>void;
+  onOpenEndingContracts:()=>void;
 }) {
   const {game}=useGame();
   if(!game) return null;
@@ -28,6 +29,7 @@ export function ClubPanel({onPlayMatch,onViewLatestMatch,onOpenAcademy,onOpenInj
   const position=sortedTable(league.table).findIndex(t=>t.clubId===club.id)+1;
   const injuredCount=club.squad.filter(player=>player.injury>0).length;
   const suspendedCount=club.squad.filter(player=>player.ban>0).length;
+  const expiring=club.squad.filter(player=>player.contract.endSeason<=game.season);
   const last=game.lastMatch,summary=game.summaries.at(-1);
   const overdue=academyAgeLimitPlayers(game),approaching=game.academy.players.filter(p=>p.age===18&&!p.onLoan);
   return <>
@@ -61,6 +63,19 @@ export function ClubPanel({onPlayMatch,onViewLatestMatch,onOpenAcademy,onOpenInj
       <Line label="Cash" value={money(game.cash)}/>
       <Line label="Fans" value={`${club.fanInterest.toFixed(0)} / 100`}/>
       <Line label="Squad / average age" value={`${club.squad.length} players / ${averageAge(club.squad).toFixed(1)}`}/>
+      {game.round>=7&&expiring.length>0&&<Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`${expiring.length} contracts end this season. Open Squad Hub filtered to Ending.`}
+        testID="club-contract-expiry-link"
+        onPress={onOpenEndingContracts}
+        style={styles.contractExpiryLink}>
+        <Text style={styles.contractExpiryText}>{expiring.length} contracts end this season</Text>
+      </Pressable>}
+      {game.round>=11&&expiring.length>0&&<Text testID="club-leaving-contract-notice" style={s.note}>
+        These players will leave after this season unless renewed: {formatPlayerNamesInText(
+          expiring.map(player=>player.name).join(', '),[...club.squad,...game.academy.players,...game.academy.candidates],duplicateIds,
+        )}.
+      </Text>}
       {(injuredCount>0||suspendedCount>0)&&<Pressable
         accessibilityRole="button"
         accessibilityLabel={`Open availability: ${injuredCount} injured, ${suspendedCount} suspended`}
@@ -205,5 +220,7 @@ const styles=StyleSheet.create({
   placeholder:{height:150,backgroundColor:colors.light.placeholder,alignItems:'center',justifyContent:'center'},
   availabilityLink:{minHeight:40,justifyContent:'center',paddingVertical:colors.space[1]},
   availabilityText:{fontSize:colors.text.sm,fontWeight:'600',color:colors.light.destructive},
+  contractExpiryLink:{minHeight:40,justifyContent:'center',paddingVertical:colors.space[1]},
+  contractExpiryText:{fontSize:colors.text.sm,fontWeight:'700',color:colors.light.primary},
   leagueRow:{minHeight:56,justifyContent:'center',borderBottomWidth:1,borderColor:colors.light.border,paddingVertical:colors.space[1]},
 });

@@ -12,9 +12,9 @@ export function countMatch(totals:MatchTotals,result:MatchResult):void {
   else totals.draws++;
 }
 export const DIVISIONS = [
-  {name:'Division Two', multiplier:1},
-  {name:'Division One', multiplier:1.4},
-  {name:'Premier Division', multiplier:2},
+  {name:'Division Two', multiplier:1, incomeMultiplier:1},
+  {name:'Division One', multiplier:1.4, incomeMultiplier:1.12},
+  {name:'Premier Division', multiplier:2, incomeMultiplier:1.8},
 ];
 export const POSITION_PRIZES=[15000,12000,9500,7000,1500,1300,900,500] as const;
 export function prizeMoney(division:number,position:number):number {

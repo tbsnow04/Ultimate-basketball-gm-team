@@ -40,10 +40,23 @@ export function createPlayerContract(
 }
 
 export function assignInitialContracts(club:Club,season:number):void {
-  const ordered=[...club.squad].sort((a,b)=>b.overall-a.overall||a.id-b.id);
-  for(const [index,player] of ordered.entries()) {
-    const role:PlayerRole=index<2?'Key player':index<6?'Starter':index<12?'Rotation':'Squad';
-    player.contract=createPlayerContract(player,season,club.division,{role});
+  const roleById=new Map([...club.squad].sort((a,b)=>b.overall-a.overall||a.id-b.id).map((player,index)=>[
+    player.id,index<2?'Key player':index<6?'Starter':index<12?'Rotation':'Squad',
+  ] as const));
+  const ordered=[...club.squad].sort((a,b)=>{
+    const preferenceA=(33-a.age)*3+(a.overall-60)*.75;
+    const preferenceB=(33-b.age)*3+(b.overall-60)*.75;
+    return preferenceA-preferenceB||a.id-b.id;
+  });
+  const base=Math.floor(ordered.length/5),extra=ordered.length%5;
+  let index=0;
+  for(let length=1;length<=5;length++) {
+    const slots=base+(length<=extra?1:0);
+    for(let slot=0;slot<slots;slot++) {
+      const player=ordered[index++]!;
+      const role=roleById.get(player.id)??'Squad';
+      player.contract=createPlayerContract(player,season,club.division,{role,length});
+    }
   }
 }
 

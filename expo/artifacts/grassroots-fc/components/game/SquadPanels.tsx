@@ -71,16 +71,18 @@ export function SquadPanel({view,onViewChange,onOpenPlayer}:{
       details={details} actions={actions} onClose={()=>setSelectedPlayerId(null)}/>
   </Panel>;
 }
-export function TransfersPanel({onOpenPlayer,onOpenMarketPlayer,onOpenContract}:{
+export function TransfersPanel({onOpenPlayer,onOpenMarketPlayer,onOpenContract,initialTab='Market',initialFilter='All'}:{
   onOpenPlayer:(id:number)=>void;onOpenMarketPlayer:(id:number)=>void;onOpenContract:(id:number)=>void;
+  initialTab?:'Market'|'Shortlist'|'Offers'|'Squad Hub';
+  initialFilter?:'All'|'Listed'|'Ending'|'On loan';
 }) {
   const {game,act}=useGame();
   const [sheet,setSheet]=useState<{
     title:string;description?:string;details:CompactDetail[];actions:CompactAction[];
     actionStyle?:'buttons'|'list';ratingOverall?:number;
   }|null>(null);
-  const [tab,setTab]=useState<'Market'|'Shortlist'|'Offers'|'Squad Hub'>('Market');
-  const [filter,setFilter]=useState<'All'|'Listed'|'Ending'|'On loan'>('All');
+  const [tab,setTab]=useState<'Market'|'Shortlist'|'Offers'|'Squad Hub'>(initialTab);
+  const [filter,setFilter]=useState<'All'|'Listed'|'Ending'|'On loan'>(initialFilter);
   const [search,setSearch]=useState(''),[position,setPosition]=useState<'All'|'FWD'|'MID'|'DEF'|'GK'>('All');
   const [ageRange,setAgeRange]=useState<'Any'|'15–21'|'22–27'|'28+'>('Any');
   const [maxFee,setMaxFee]=useState<number|null>(null),[endingThisSeason,setEndingThisSeason]=useState(false);

@@ -1,6 +1,6 @@
 import type { Club, GameState, HalfTimeChoices, LegacyGameState, LegacyPlayer, MatchResult, PreMatchChoices, Random, SeasonTotals } from './types';
 import { gameRandom, seededRandom, clamp, choose, integer } from './random';
-import { agePlayer, averageAge, createPlayer, potentialRangeWidth, POSITIONS, SQUAD_COUNTS } from './players';
+import { agePlayer, averageAge, potentialRangeWidth } from './players';
 import { autoLineup, available, FORMATIONS } from './lineup';
 import { applyTableResult, countMatch, divisionState, emptyMatchTotals, sortedTable, prizeMoney, promotionBonus } from './league';
 import { applyHalftimeSubstitutions, simulateFirstHalf, simulateMatch, simulateSecondHalf } from './sim';
@@ -10,7 +10,7 @@ import {
   stadiumCapacity, stadiumTier, stadiumHomeBonus,
 } from './progression';
 import { refreshMarket, tickOffers, transferPlayerToAi } from './transfers';
-import { CLUB_NAMES, clubSnapshot, freshLeagues, generateClub, recruitAiClub } from './world';
+import { CLUB_NAMES, clubSnapshot, fillClubFromFreeAgents, freshLeagues, generateClub, recruitAiClub } from './world';
 import { playerValue } from './players';
 import { assignSeasonObjectives, settleSeasonObjectives, updateSeasonObjectiveAfterRound } from './objectives';
 import { MAX_MATCH_SUBSTITUTIONS } from './constants';
@@ -269,6 +269,7 @@ export function rolloverSeason(game:GameState):void {
     retired+=retirees.length;
     club.squad=club.squad.filter(p=>!retirees.includes(p));
     const nextDivision=moves.get(club.id)??club.division;
+    club.division=nextDivision;
     const retained:typeof club.squad=[];
     for(const player of club.squad) {
       const preContracted=game.preContracts.some(entry=>entry.playerId===player.id&&entry.fromClubId===club.id&&entry.season===game.season);
@@ -290,67 +291,30 @@ export function rolloverSeason(game:GameState):void {
       }
     }
     club.squad=retained;
-    if(club.id!==game.ownClubId) {
-      recruitAiClub(game,club,rng,moves.get(club.id)??club.division);
-      continue;
-    }
     if(club.id===game.ownClubId) {
       for(const p of retirees) game.ledger.push({season:game.season,round:14,description:`${p.name} retired at ${p.age}`,amount:0});
       game.listings=game.listings.filter(l=>club.squad.some(p=>p.id===l.playerId));
     }
-    // Every club has a basic intake after retirements. Free replacements prevent
-    // a no-action career becoming unplayable; wages still apply. No wholesale reset.
-    for(const pos of POSITIONS) {
-      const required={GK:2,DEF:5,MID:4,FWD:3}[pos];
-      while(club.squad.filter(p=>p.position===pos).length<required) {
-        const occupied=club.id===game.ownClubId
-          ?[...club.squad,...game.academy.players,...game.academy.candidates]
-          :club.squad;
-        const p=createPlayer(rng,game.nextId++,pos,true,occupied);
-        p.joinedSeason=game.season+1;
-        p.contract=createPlayerContract(p,game.season+1,nextDivision);
-        club.squad.push(p);
-        if(club.id===game.ownClubId) game.ledger.push({season:game.season,round:14,description:`Free youth replacement: ${p.name}`,amount:0});
-      }
-    }
-    while(club.squad.length<18) {
-      const pos=POSITIONS.find(pos=>club.squad.filter(p=>p.position===pos).length<SQUAD_COUNTS[pos])??'MID';
-      const occupied=club.id===game.ownClubId
-        ?[...club.squad,...game.academy.players,...game.academy.candidates]
-        :club.squad;
-      const p=createPlayer(rng,game.nextId++,pos,true,occupied);
-      p.joinedSeason=game.season+1;
-      p.contract=createPlayerContract(p,game.season+1,nextDivision);club.squad.push(p);
-      if(club.id===game.ownClubId) game.ledger.push({season:game.season,round:14,description:`Free youth replacement: ${p.name}`,amount:0});
-    }
-    club.lineup=autoLineup(club);
   }
   resolvePreContractsAtRollover(game,moves);
+  const divisionAverages=[0,1,2].map(division=>{
+    const players=game.clubs.filter(club=>club.division===division).flatMap(club=>club.squad);
+    return players.reduce((sum,player)=>sum+player.overall,0)/Math.max(1,players.length);
+  });
+  for(const club of game.clubs) {
+    fillClubFromFreeAgents(game,club,club.division,game.season+1,divisionAverages[club.division]);
+    if(club.id!==game.ownClubId)recruitAiClub(game,club,rng,club.division);
+  }
+  const own=ownClub(game);
+  own.lineup=autoLineup(own);
   let forcedSale:string|null=null,forcedSaleAmount=0;
   if(game.cash<0) {
-    const own=ownClub(game),mostValuable=[...own.squad].sort((a,b)=>playerValue(b)-playerValue(a)||a.id-b.id)[0];
+    const mostValuable=[...own.squad].sort((a,b)=>playerValue(b)-playerValue(a)||a.id-b.id)[0];
     if(mostValuable) {
       const sale=transferPlayerToAi(game,mostValuable.id,'board');
       forcedSaleAmount=sale.amount;
       forcedSale=`${sale.playerName} → ${sale.buyerName} (£${sale.amount.toLocaleString('en-GB')})`;
-      // Keep the first-team positional cover playable without a game-over state.
-      for(const pos of POSITIONS) {
-        const minimum={GK:2,DEF:5,MID:4,FWD:3}[pos];
-        while(own.squad.filter(p=>p.position===pos).length<minimum) {
-          const occupied=[...own.squad,...game.academy.players,...game.academy.candidates];
-          const player=createPlayer(rng,game.nextId++,pos,true,occupied);
-          player.joinedSeason=game.season+1;
-          player.contract=createPlayerContract(player,game.season+1,newDivision);
-          own.squad.push(player);
-        }
-      }
-        while(own.squad.length<18) {
-          const occupied=[...own.squad,...game.academy.players,...game.academy.candidates];
-          const player=createPlayer(rng,game.nextId++,'MID',true,occupied);
-          player.joinedSeason=game.season+1;
-          player.contract=createPlayerContract(player,game.season+1,newDivision);
-          own.squad.push(player);
-      }
+      fillClubFromFreeAgents(game,own,newDivision,game.season+1,divisionAverages[newDivision]);
       own.lineup=autoLineup(own);
     }
     refreshSquadRoles(ownClub(game));

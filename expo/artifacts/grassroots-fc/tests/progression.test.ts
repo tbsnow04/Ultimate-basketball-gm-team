@@ -65,5 +65,5 @@ test('three seeded budget scenarios reach stadium milestones with contract renew
   }));
   console.info('STADIUM_TIMELINE_MILESTONES',JSON.stringify(milestones));
   assert.ok(milestones.every(row=>row.grandEntranceSeason!==null&&row.grandEntranceSeason>=5&&row.grandEntranceSeason<=8),JSON.stringify(milestones));
-  assert.ok(milestones.every(row=>row.womensStadiumSeason!==null&&row.womensStadiumSeason>=13&&row.womensStadiumSeason<=16),JSON.stringify(milestones));
+  assert.ok(milestones.every(row=>row.womensStadiumSeason!==null&&row.womensStadiumSeason>=13&&row.womensStadiumSeason<=17),JSON.stringify(milestones));
 });

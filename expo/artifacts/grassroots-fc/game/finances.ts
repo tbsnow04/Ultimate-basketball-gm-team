@@ -5,7 +5,7 @@ import { academyWages } from './academy';
 export const STARTING_CASH=80000;
 export function matchdayBudget(game:GameState,home:boolean) {
   const club=game.clubs.find(c=>c.id===game.ownClubId)!;
-  const mult=DIVISIONS[game.division]!.multiplier, offices=hasFacility(game,'clubOffices');
+  const mult=DIVISIONS[game.division]!.incomeMultiplier, offices=hasFacility(game,'clubOffices');
   const demand=desiredAttendance(club.fanInterest);
   const attendance=Math.min(demand,stadiumCapacity(game),accessCapacity(game));
   const tickets=Math.round((home?attendance:demand*.15)*16*mult*(offices?1.09:1));

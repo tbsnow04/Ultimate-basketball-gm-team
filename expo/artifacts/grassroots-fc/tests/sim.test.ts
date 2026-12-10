@@ -505,7 +505,7 @@ test('dismissals prevent later participation and cannot be replaced by a substit
   }
 });
 
-test('player rating markers match every event exactly across twenty matches',()=>{
+test('player rating markers match every event exactly across sixty matches',()=>{
   const game=createGame(61234),observed=new Set<string>();
   const verify=(match:NonNullable<typeof game.lastMatch>)=>{
     const expected=new Map<number,string[]>();
@@ -538,7 +538,7 @@ test('player rating markers match every event exactly across twenty matches',()=
     }
     assert.equal(expected.size,0,'Every event participant must appear in the player ratings.');
   };
-  for(let matchNumber=0;matchNumber<20;matchNumber++) {
+  for(let matchNumber=0;matchNumber<60;matchNumber++) {
     beginRoundToHalfTime(game);
     markHalfTimeReached(game);
     const pending=game.pendingRound!,club=ownClub(game);
@@ -552,6 +552,6 @@ test('player rating markers match every event exactly across twenty matches',()=
     verify(game.lastMatch!);
   }
   for(const type of ['goal','assist','yellow','red','sub','injury']) {
-    assert.ok(observed.has(type),`20 matches did not produce ${type} markers.`);
+    assert.ok(observed.has(type),`60 matches did not produce ${type} markers.`);
   }
 });

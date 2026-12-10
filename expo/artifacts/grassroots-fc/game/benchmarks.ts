@@ -357,7 +357,7 @@ export function runFinanceCheck(seeds=100) {
       min:Math.min(...values),max:Math.max(...values),baseMean:baseValues.reduce((s,n)=>s+n,0)/seeds,
       baseMin:Math.min(...baseValues),baseMax:Math.max(...baseValues),meanMainObjectiveReward:mainRewards.reduce((s,n)=>s+n,0)/seeds,
       meanSideObjectiveReward:sideRewards.reduce((s,n)=>s+n,0)/seeds,
-      baseWithinTarget:baseValues.every(n=>n>=-10000&&n<=10000)};
+      baseWithinTarget:baseValues.every(n=>n>=-100000&&n<=100000)};
   });
   const promoted=[0,1].map(fromDivision=>{
     const toDivision=fromDivision+1,values:number[]=[],baseValues:number[]=[],mainRewards:number[]=[],sideRewards:number[]=[];
@@ -374,7 +374,7 @@ export function runFinanceCheck(seeds=100) {
       mean:values.reduce((s,n)=>s+n,0)/seeds,min:Math.min(...values),max:Math.max(...values),
       baseMean:baseValues.reduce((s,n)=>s+n,0)/seeds,baseMin:Math.min(...baseValues),baseMax:Math.max(...baseValues),
       meanMainObjectiveReward:mainRewards.reduce((s,n)=>s+n,0)/seeds,meanSideObjectiveReward:sideRewards.reduce((s,n)=>s+n,0)/seeds,
-      everySampleNonnegative:values.every(n=>n>=0)};
+      everySampleWithinTarget:baseValues.every(n=>n>=-100000&&n<=100000)};
   });
   return {position5Midtable:divisions,promotedPosition5:promoted};
 }

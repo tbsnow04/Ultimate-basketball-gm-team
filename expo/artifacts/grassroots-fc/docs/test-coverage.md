@@ -1,6 +1,6 @@
 # Automated test coverage
 
-The latest full run passed **114 tests, 0 failed**. One line per test:
+This is a historical inventory of 114 test cases. The latest 154-test run and its results are recorded in `verification.md`.
 
 1. A 15-OVR quality gap produces 65–75% strong-team wins and at most 15% losses in 5,000 games.
 2. Twenty thousand equal-60 OVR games retain 2.7 goals and 45/25/30 home/draw/away results.

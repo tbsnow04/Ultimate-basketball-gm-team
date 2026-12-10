@@ -1,9 +1,10 @@
-import { createGame, playRound } from './game';
+import { createGame, ownClub, playRound, rolloverSeason } from './game';
 import type { Club, SeasonSummary } from './types';
 import { ATTRIBUTES, overallRating } from './players';
 import { seededRandom } from './random';
 import { autoLineup, teamStrength } from './lineup';
 import { simulateMatch } from './sim';
+import { createPlayerContract, renewalDemand } from './contracts';
 export interface DebugReport {
   seed:number; seasons:number; games:number; goals:number; goalsPerMatch:number;
   homeWinPct:number; drawPct:number; awayWinPct:number; rows:SeasonSummary[];
@@ -47,5 +48,33 @@ export function runDebug(seasons=10,seed=20261202):DebugReport {
     homeWinPct:rows.reduce((s,r)=>s+r.homeWins,0)/games*100,
     drawPct:rows.reduce((s,r)=>s+r.draws,0)/games*100,
     awayWinPct:rows.reduce((s,r)=>s+r.awayWins,0)/games*100,rows,
+  };
+}
+
+export function runAutoManagerDebug(seasons=10,seed=20261202):DebugReport&{renewals:number;renewalsBySeason:number[]} {
+  const game=createGame(seed);
+  let renewals=0;const renewalsBySeason:number[]=[];
+  for(let season=0;season<seasons;season++) {
+    for(let round=0;round<14;round++)playRound(game,round===13);
+    const divisionPlayers=game.clubs.filter(club=>club.division===game.division).flatMap(club=>club.squad);
+    const divisionAverage=divisionPlayers.reduce((sum,player)=>sum+player.overall,0)/divisionPlayers.length;
+    let renewedThisSeason=0;
+    for(const player of ownClub(game).squad) {
+      if(player.contract.endSeason>game.season||player.overall<divisionAverage)continue;
+      const demand=renewalDemand(player);
+      player.contract=createPlayerContract(player,game.season,game.division,demand);
+      renewals++;renewedThisSeason++;
+    }
+    renewalsBySeason.push(renewedThisSeason);
+    rolloverSeason(game);
+  }
+  const rows=game.summaries;
+  const games=rows.reduce((sum,row)=>sum+row.games,0),goals=rows.reduce((sum,row)=>sum+row.goals,0);
+  return {
+    seed,seasons,games,goals,goalsPerMatch:goals/games,
+    homeWinPct:rows.reduce((sum,row)=>sum+row.homeWins,0)/games*100,
+    drawPct:rows.reduce((sum,row)=>sum+row.draws,0)/games*100,
+    awayWinPct:rows.reduce((sum,row)=>sum+row.awayWins,0)/games*100,
+    rows,renewals,renewalsBySeason,
   };
 }
