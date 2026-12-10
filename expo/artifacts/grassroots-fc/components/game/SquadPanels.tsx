@@ -11,10 +11,11 @@ import { acceptOffer, buyPlayer, canSell, changeAskingPrice, listPlayer, quickSe
 import { MAX_SQUAD_SIZE } from '@/game/constants';
 import { createLoanOffers } from '@/game/academy';
 import {
-  Button, CompactActionSheet, CompactPlayerRow, money, Note, Panel, s,
+  Button, CompactActionSheet, CompactPlayerRow, money, Note, Panel, PillChip, SegmentedControl, s,
 } from './UI';
 import type { CompactAction, CompactDetail } from './UI';
 import { duplicateSurnamePlayerIds, formatPlayerName, playerBadgeExplanations } from './playerBadges';
+import { ratingBubbleColor } from './lineupUi';
 type SquadAvailabilityView='squad'|'injuries';
 export function SquadPanel({view,onViewChange,onOpenPlayer}:{
   view:SquadAvailabilityView;onViewChange:(view:SquadAvailabilityView)=>void;onOpenPlayer:(id:number)=>void;
@@ -70,7 +71,10 @@ export function TransfersPanel({onOpenPlayer,onOpenContract}:{
   onOpenPlayer:(id:number)=>void;onOpenContract:(id:number)=>void;
 }) {
   const {game,act}=useGame();
-  const [sheet,setSheet]=useState<{title:string;description?:string;details:CompactDetail[];actions:CompactAction[]}|null>(null);
+  const [sheet,setSheet]=useState<{
+    title:string;description?:string;details:CompactDetail[];actions:CompactAction[];
+    actionStyle?:'buttons'|'list';ratingOverall?:number;
+  }|null>(null);
   const [tab,setTab]=useState<'Market'|'Shortlist'|'Offers'|'Squad Hub'>('Market');
   const [filter,setFilter]=useState<'All'|'Listed'|'Ending'|'On loan'>('All');
   const [pricePlayerId,setPricePlayerId]=useState<number|null>(null),[priceDraft,setPriceDraft]=useState(0);
@@ -87,11 +91,13 @@ export function TransfersPanel({onOpenPlayer,onOpenContract}:{
     const actions:CompactAction[]=[
       {id:`hub-profile-${player.id}`,title:'View profile and stats',onPress:()=>onOpenPlayer(player.id)},
       listing
-        ?{id:`hub-change-price-${player.id}`,title:`Change asking price · ${money(listing.askingPrice??playerValue(player))}`,
+        ?{id:`hub-change-price-${player.id}`,title:'Change asking price',
+          hint:`Listed at ${money(listing.askingPrice??playerValue(player))}`,
           secondary:true,onPress:()=>{
             setPriceDraft(listing.askingPrice??playerValue(player));setPricePlayerId(player.id);
           }}
-        :{id:`hub-list-${player.id}`,title:'List for transfer',secondary:true,disabled:!canSell(game,player),
+        :{id:`hub-list-${player.id}`,title:'List for transfer',hint:'Add to transfer list',
+          secondary:true,disabled:!canSell(game,player),
           onPress:()=>act(state=>listPlayer(state,player.id,gameRandom(state)))},
       ...(listing?[{id:`hub-unlist-${player.id}`,title:'Take off the transfer list',secondary:true,
         onPress:()=>act(state=>withdrawListing(state,player.id))}]:[]),
@@ -99,17 +105,15 @@ export function TransfersPanel({onOpenPlayer,onOpenContract}:{
         onPress:()=>onOpenContract(player.id)},
       ...(player.age<=21&&!player.onLoan?[{id:`hub-loan-${player.id}`,title:'Loan out',secondary:true,
         onPress:()=>act(state=>createLoanOffers(state,player.id,'first_team'))}]:[]),
-      {id:`hub-quick-sale-${player.id}`,title:`Quick sale · ${money(Math.round(playerValue(player)*.6))}`,
+      {id:`hub-quick-sale-${player.id}`,title:'Quick sale',
+        hint:`60% · ${money(Math.round(playerValue(player)*.6))} now`,danger:true,
         disabled:club.squad.length<=11||player.onLoan,onPress:()=>act(state=>quickSellPlayer(state,player.id))},
     ];
     setSheet({title:formatPlayerName(player,duplicateIds),
-      description:`${player.position} · ${player.age} · ${money(player.contract.weeklyWage)}/wk · ${money(playerValue(player))}`,
-      details:[
-        ...playerBadgeExplanations(player).map((value,index)=>({label:`Badge ${index+1}`,value})),
-        {label:'Contract',value:player.contract.endSeason===game.season?'Ends this season':`Ends season ${player.contract.endSeason}`},
-        ...(player.injury?[{label:'Injury',value:`${player.injury} matches`}]:[]),
-        ...(player.onLoan?[{label:'Status',value:'On loan'}]:[]),
-      ],actions});
+      description:`${player.position} · ${player.age} · ${money(player.contract.weeklyWage)}/wk · ${
+        player.contract.endSeason===game.season?'until this season':`until S${player.contract.endSeason}`
+      } · value ${money(playerValue(player))}`,
+      details:[],actions,actionStyle:'list',ratingOverall:player.overall});
   };
   const listings=game.listings.flatMap(listing=>{
     const player=club.squad.find(item=>item.id===listing.playerId);
@@ -144,13 +148,16 @@ export function TransfersPanel({onOpenPlayer,onOpenContract}:{
   };
   const marketRows=tab==='Shortlist'?game.market.filter(item=>game.shortlist.includes(item.player.id)):game.market;
   return <>
-    <Panel title="Transfers">
-      <View style={s.row}>
-        {(['Market','Shortlist','Offers','Squad Hub'] as const).map(value=><Button
-          key={value} title={value==='Offers'?`Offers (${listings.reduce((sum,item)=>sum+item.listing.offers.length,0)})`:value}
-          secondary={tab!==value} id={`transfers-tab-${value.toLowerCase().replaceAll(' ','-')}`} onPress={()=>setTab(value)}/>)}
-      </View>
-    </Panel>
+    <View style={styles.transfersHeader}>
+      <Text testID="transfers-title" style={styles.transfersTitle}>Transfers</Text>
+      <Text style={styles.cashLabel}>Cash <Text style={styles.cashValue}>{money(game.cash)}</Text></Text>
+    </View>
+    <SegmentedControl id="transfers-tab" options={[
+      {value:'Market',label:'Market'},
+      {value:'Shortlist',label:'Shortlist'},
+      {value:'Offers',label:`Offers (${listings.reduce((sum,item)=>sum+item.listing.offers.length,0)})`},
+      {value:'Squad Hub',label:'Squad Hub'},
+    ]} value={tab} onChange={value=>setTab(value as typeof tab)}/>
     {tab==='Market'||tab==='Shortlist'?<Panel title={tab==='Market'?'Players available':'Shortlist'}>
       <Note>{money(game.cash)} available · market players receive a default contract when signed.</Note>
       {!marketRows.length&&<Note>{tab==='Shortlist'?'Your shortlist is empty.':'No players available.'}</Note>}
@@ -179,33 +186,35 @@ export function TransfersPanel({onOpenPlayer,onOpenContract}:{
         onPress={()=>openListing(player,listing)}/>)}
     </Panel>:null}
     {tab==='Squad Hub'?<>
-      <Panel title="Squad Hub">
+      <View style={s.panel}>
         <View style={styles.summaryStrip}>
           <HubMetric label="Squad" value={`${club.squad.length} / ${MAX_SQUAD_SIZE}`}/>
           <HubMetric label="Wages" value={`${money(totalWages)}/wk`}/>
           <HubMetric label="Ending" value={String(ending)}/>
         </View>
-        <View style={s.row}>{(['All','Listed','Ending','On loan'] as const).map(value=><Button key={value}
-          title={value} secondary={filter!==value} id={`hub-filter-${value.toLowerCase().replaceAll(' ','-')}`}
+        <View style={styles.filterRow}>{(['All','Listed','Ending','On loan'] as const).map(value=><PillChip key={value}
+          title={value} selected={filter===value} id={`hub-filter-${value.toLowerCase().replaceAll(' ','-')}`}
           onPress={()=>setFilter(value)}/>)}</View>
         {!hubPlayers.length&&<Note>No players match this filter.</Note>}
         {hubPlayers.map(player=>{
           const listing=game.listings.find(item=>item.playerId===player.id);
-          const status=[
-            player.onLoan?'On loan':null,
-            listing?`Listed · ${money(listing.askingPrice??playerValue(player))}`:null,
-            player.injury?`Injured · ${player.injury} matches`:null,
-            player.contract.endSeason<=game.season?'Ends this season':`Until season ${player.contract.endSeason}`,
-          ].filter(Boolean).join(' · ');
+          const status=player.injury>0?`Injured · ${player.injury} ${player.injury===1?'game':'games'}`
+            :listing?`Listed · ${money(listing.askingPrice??playerValue(player))}`
+              :player.contract.endSeason<=game.season?'Ends this season'
+                :player.onLoan?'On loan':`Ends S${player.contract.endSeason}`;
+          const statusTone=player.injury>0?'red':listing||player.onLoan?'blue'
+            :player.contract.endSeason<=game.season?'amber':'muted';
           return <CompactPlayerRow key={player.id} id={`compact-hub-player-${player.id}`}
             name={formatPlayerName(player,duplicateIds)} position={player.position} age={player.age} overall={player.overall}
-            status={`${money(player.contract.weeklyWage)}/wk · ${money(playerValue(player))} · ${status}`}
+            status={status} statusTone={statusTone} presentation="hub"
+            weeklyWage={player.contract.weeklyWage} value={playerValue(player)}
             onPress={()=>openSquadSheet(player)}/>;
         })}
-      </Panel>
+      </View>
     </>:null}
     <CompactActionSheet visible={!!sheet} title={sheet?.title??'Player'}
       description={sheet?.description} details={sheet?.details} actions={sheet?.actions??[]}
+      actionStyle={sheet?.actionStyle} ratingOverall={sheet?.ratingOverall}
       onClose={()=>setSheet(null)}/>
     <Modal transparent visible={pricePlayerId!==null} animationType="fade" onRequestClose={()=>setPricePlayerId(null)}>
       <View style={styles.priceBackdrop}>
@@ -230,6 +239,11 @@ function HubMetric({label,value}:{label:string;value:string}) {
   return <View style={styles.hubMetric}><Text style={s.note}>{label}</Text><Text style={styles.metricValue}>{value}</Text></View>;
 }
 const styles=StyleSheet.create({
+  transfersHeader:{minHeight:36,flexDirection:'row',alignItems:'center',justifyContent:'space-between'},
+  transfersTitle:{fontSize:colors.text.lg,fontWeight:'800',color:colors.light.foreground},
+  cashLabel:{fontSize:colors.text.sm,color:colors.light.mutedForeground},
+  cashValue:{fontWeight:'700',color:colors.light.foreground},
+  filterRow:{flexDirection:'row',flexWrap:'wrap',alignItems:'center',gap:colors.space[1]},
   summaryStrip:{flexDirection:'row',gap:colors.space[1]},
   hubMetric:{flex:1,minWidth:0,padding:colors.space[1],borderRadius:colors.radius,backgroundColor:colors.light.secondary},
   metricValue:{fontWeight:'800',fontSize:colors.text.md,color:colors.light.foreground},

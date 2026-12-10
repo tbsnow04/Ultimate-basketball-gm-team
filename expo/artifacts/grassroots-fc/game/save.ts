@@ -16,6 +16,7 @@ const nonnegative=z.number().int().nonnegative();
 const playerV4=z.object({
   id:z.number().int().positive(),name:z.string(),position:z.enum(['GK','DEF','MID','FWD']),subPosition:z.string(),
   age:z.number().int().min(15).max(99),overall:z.number().min(1).max(99),potential:z.number().min(1).max(99),
+  joinedSeason:z.number().int().positive().optional(),
   passing:z.number().min(1).max(99),shooting:z.number().min(1).max(99),tackling:z.number().min(1).max(99),
   speed:z.number().min(1).max(99),stamina:z.number().min(1).max(99),composure:z.number().min(1).max(99),
   injury:nonnegative,ban:nonnegative,history:z.array(z.number().min(0).max(10)),

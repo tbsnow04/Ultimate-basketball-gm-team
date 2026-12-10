@@ -16,6 +16,7 @@ export interface PlayerSeasonStats {
 export interface Player extends Attributes {
   id: number; name: string; position: Position; subPosition: string; age: number;
   overall: number; potential: number; injury: number; ban: number; history: number[];
+  joinedSeason?:number;
   contract:PlayerContract;seasonStats:PlayerSeasonStats[];
   academyGraduate?:boolean;
   wonderkidGem?:boolean;

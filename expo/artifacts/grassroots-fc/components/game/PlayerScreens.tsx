@@ -3,13 +3,15 @@ import { Modal, Platform, ScrollView, StyleSheet, Text, View } from 'react-nativ
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import colors from '@/constants/colors';
 import { playerValue, ATTRIBUTES } from '@/game/players';
-import { isRenewalOfferTooLow, PLAYER_ROLES, renewalDemand, renewalOfferChance, setPlayerLeavingAtExpiry, submitRenewalOffer } from '@/game/contracts';
+import { isRenewalOfferTooLow, PLAYER_ROLES, renewalDemand, renewalOfferChance, seasonalWageCost,
+  setPlayerLeavingAtExpiry, submitRenewalOffer } from '@/game/contracts';
 import { createLoanOffers } from '@/game/academy';
 import { gameRandom } from '@/game/random';
 import { canSell, listPlayer, quickSellPlayer, withdrawListing } from '@/game/transfers';
 import type { GameState, Player, PlayerRole } from '@/game/types';
 import { duplicateSurnamePlayerIds, formatPlayerName, playerBadgeExplanations } from './playerBadges';
-import { Button, Line, money, Note, Panel, s } from './UI';
+import { Button, Line, money, Note, SegmentedControl, s } from './UI';
+import { ratingBubbleColor } from './lineupUi';
 
 const c=colors.light;
 type ViewMode='profile'|'renewal';
@@ -57,6 +59,8 @@ export function PlayerScreens({game,playerId,mode,onModeChange,onClose,act}:{
     cleanSheets:sum.cleanSheets+item.cleanSheets,
   }),{appearances:0,goals:0,assists:0,ratingTotal:0,yellowCards:0,redCards:0,playerOfMatch:0,cleanSheets:0});
   const averageRating=aggregate.appearances?Math.round(aggregate.ratingTotal/aggregate.appearances*10)/10:0;
+  const tenureStats=club?existing.filter(item=>item.clubId===club.id).map(item=>item.season):[];
+  const joinedSeason=club?(player.joinedSeason??(tenureStats.length?Math.min(...tenureStats):1)):undefined;
   const listed=game.listings.find(item=>item.playerId===player.id);
   const canOfferRenewal=Boolean(club?.id===game.ownClubId);
   const renewalOffer={weeklyWage:wage,length,role};
@@ -89,19 +93,28 @@ export function PlayerScreens({game,playerId,mode,onModeChange,onClose,act}:{
   const screenContent=<View style={[styles.screen,safeInsets]}>
       <View style={styles.header}>
         <Button title="‹ Back" secondary id="player-screen-back" onPress={mode==='renewal'?()=>onModeChange('profile'):onClose}/>
-        <Text style={styles.title}>{mode==='renewal'?'Contract renewal':'Player profile'}</Text>
+        <Text style={styles.title}>{mode==='renewal'?'Contract renewal':'Squad Hub'}</Text>
       </View>
       {mode==='renewal'&&demand
         ?<ScrollView contentContainerStyle={styles.content}>
-          <Panel title={name}>
-            <Text style={s.text}>{player.overall} OVR · {player.position} · age {player.age}</Text>
+          <View style={s.panel}>
+            <View style={styles.profileHeader}>
+              <Text style={[styles.overall,{backgroundColor:ratingBubbleColor(player.overall)}]}>{player.overall}</Text>
+              <View style={{flex:1}}>
+                <Text style={styles.playerName}>{name}</Text>
+                <Text style={s.note}>{player.position} · {player.age} · {player.contract.role.toLowerCase()}</Text>
+                <Text style={styles.renewalWarning}>Contract ends {player.contract.endSeason===game.season
+                  ?'this season':`in season ${player.contract.endSeason}`}</Text>
+              </View>
+            </View>
             <View style={s.row}>
               <View style={styles.summaryCell}><Text style={s.note}>NOW</Text><Text style={s.value}>{money(player.contract.weeklyWage)}/wk</Text></View>
               <View style={styles.summaryCell}><Text style={s.note}>HE WANTS</Text><Text style={s.value}>{money(demand.weeklyWage)}/wk</Text></View>
               <View style={styles.summaryCell}><Text style={s.note}>FOR</Text><Text style={s.value}>{demand.length} yrs · {demand.role}</Text></View>
             </View>
-          </Panel>
-          <Panel title="Your offer">
+          </View>
+          <View style={s.panel}>
+            <Text style={styles.sectionLabel}>YOUR OFFER</Text>
             <View style={styles.offerRow}>
               <Text style={s.text}>Wage</Text>
               <Button title="−" secondary id="contract-wage-minus" onPress={()=>setWage(Math.max(0,wage-100))}/>
@@ -117,7 +130,9 @@ export function PlayerScreens({game,playerId,mode,onModeChange,onClose,act}:{
               onPress={()=>setRole(playerRole)}/>)}</View>
             <Line label="Chance he signs" value={`${offerChance}% · ${offerChance>=75?'Good':offerChance>=50?'Fair':'Low'}`}/>
             <View style={styles.meter}><View style={[styles.meterFill,{width:`${offerChance}%`}]}/></View>
-            <Note>Wage bill {wage-player.contract.weeklyWage>=0?'+':''}{money(wage-player.contract.weeklyWage)}/wk · about {money((wage-player.contract.weeklyWage)*52)} a season</Note>
+            <Note>Wage bill {wage-player.contract.weeklyWage>=0?'+':''}{money(wage-player.contract.weeklyWage)}/wk · about {
+              money(seasonalWageCost(wage-player.contract.weeklyWage))
+            } a season</Note>
             <Note>Attempts this season: {attempts}/3. Wage matters most; role and contract length also affect acceptance.</Note>
             {talksClosed&&<Note>Contract talks are closed until next season.</Note>}
             {!!feedback&&<Text accessibilityLiveRegion="polite" style={styles.feedback}>{feedback}</Text>}
@@ -129,23 +144,24 @@ export function PlayerScreens({game,playerId,mode,onModeChange,onClose,act}:{
               <Button title="Let him leave" secondary id="renewal-let-leave" onPress={leaveAtExpiry}/>
             </View>
             <Note>Without a renewal, he leaves for free at the end of season {player.contract.endSeason}.</Note>
-          </Panel>
+          </View>
         </ScrollView>
         :<ScrollView contentContainerStyle={styles.content} testID="player-profile-scroll">
-          <Panel title={name}>
+          <View style={s.panel}>
             <View style={styles.profileHeader}>
-              <Text style={styles.overall}>{player.overall}</Text>
+              <Text style={[styles.overall,{backgroundColor:ratingBubbleColor(player.overall)}]}>{player.overall}</Text>
               <View style={{flex:1}}>
                 <Text style={styles.playerName}>{name}</Text>
-                <Text style={s.note}>{player.position} · {player.age} · {club?'At '+club.name:'Free agent or market player'}</Text>
+                <Text style={s.note}>{player.position} · {player.age} · {club
+                  ?`at the club since season ${joinedSeason}`:'free agent'}</Text>
                 <Text style={styles.form}>Form: {player.history.length
                   ?(player.history.reduce((sum,value)=>sum+value,0)/player.history.length).toFixed(1)+' avg in last '+player.history.length
                   :'No recent appearances'}</Text>
               </View>
             </View>
             {playerBadgeExplanations(player).map(item=><Note key={item}>{item}</Note>)}
-          </Panel>
-          <Panel title="Attributes">
+          </View>
+          <View style={s.panel}>
             <View style={styles.attributeGrid}>{ATTRIBUTES.map(attribute=>{
               const value=Math.round(player[attribute]);
               return <View key={attribute} style={styles.attribute}>
@@ -153,20 +169,23 @@ export function PlayerScreens({game,playerId,mode,onModeChange,onClose,act}:{
                 <View style={styles.attributeTrack}><View style={[styles.attributeFill,{width:`${value}%`}]}/></View>
               </View>;
             })}</View>
-          </Panel>
-          <Panel title="Statistics">
-            <View style={s.row}>{(['This season','At the club','Career'] as const).map(value=>
-              <Button key={value} title={value} secondary={tab!==value} id={`player-stats-${value.toLowerCase().replaceAll(' ','-')}`}
-                onPress={()=>setTab(value)}/>)}</View>
+          </View>
+          <View style={s.panel}>
+            <SegmentedControl id="player-stats" options={[
+              {value:'This season',label:'This season'},
+              {value:'At the club',label:'At the club'},
+              {value:'Career',label:'Career'},
+            ]} value={tab} onChange={value=>setTab(value as typeof tab)}/>
             <View style={styles.statGrid}>
               <Stat label="Apps" value={aggregate.appearances}/><Stat label="Goals" value={aggregate.goals}/>
-              <Stat label="Assists" value={aggregate.assists}/><Stat label="Avg rating" value={averageRating.toFixed(1)}/>
+              <Stat label="Assists" value={aggregate.assists}/><Stat label="Avg rating" value={aggregate.appearances?averageRating.toFixed(1):'–'}/>
               <Stat label="Yellow cards" value={aggregate.yellowCards}/><Stat label="Red cards" value={aggregate.redCards}/>
               <Stat label="Player of match" value={aggregate.playerOfMatch}/>
               {(player.position==='GK'||player.position==='DEF')&&<Stat label="Clean sheets" value={aggregate.cleanSheets}/>}
             </View>
-          </Panel>
-          <Panel title="Season by season">
+          </View>
+          <View style={s.panel}>
+            <Text style={styles.sectionLabel}>SEASON BY SEASON</Text>
             {!existing.length?<Note>No match history yet.</Note>:existing.slice().sort((a,b)=>b.season-a.season||b.clubName.localeCompare(a.clubName)).map((line,index)=>
               <View key={`${line.season}-${line.clubId}-${index}`} style={styles.historyRow}>
                 <Text style={styles.historySeason}>S{line.season}</Text><Text numberOfLines={1} style={styles.historyClub}>{line.clubName}</Text>
@@ -174,20 +193,27 @@ export function PlayerScreens({game,playerId,mode,onModeChange,onClose,act}:{
                 <Text style={styles.historyValue}>{line.assists}</Text><Text style={styles.historyValue}>{line.averageRating.toFixed(1)}</Text>
               </View>)}
             {!!existing.length&&<Text style={s.note}>Season · Club · Apps · Goals · Assists · Rating</Text>}
-          </Panel>
-          <Panel title="Contract">
-            <Line label="Weekly wage" value={`${money(player.contract.weeklyWage)}/wk`}/>
-            <Line label="Role" value={player.contract.role}/>
-            <Line label="Ends" value={player.contract.endSeason===game.season?'This season':`Season ${player.contract.endSeason}`}/>
-            <Line label="Estimated value" value={money(playerValue(player))}/>
+          </View>
+          <View style={s.panel}>
+            <Text style={styles.contractSummary}>
+              {money(player.contract.weeklyWage)}/wk · <Text style={player.contract.endSeason===game.season
+                ?styles.contractEnding:styles.contractRegular}>ends {player.contract.endSeason===game.season
+                  ?'this season':`S${player.contract.endSeason}`}</Text> · value {money(playerValue(player))}
+            </Text>
             {!!player.contract.leaveAtExpiry&&<Note>Leaving at the end of this season.</Note>}
-            <View style={s.row}>
+            <View style={styles.contractActions}>
+              <View style={styles.contractActionSlot}>
               <Button title="New contract" id="player-new-contract" disabled={!canOfferRenewal}
                 onPress={()=>onModeChange('renewal')}/>
+              </View>
+              <View style={styles.contractActionSlot}>
               <Button title={listed?'Take off list':'List'} secondary id="player-list-toggle"
                 disabled={!club||club.id!==game.ownClubId||(!listed&&!canSell(game,player))}
                 onPress={listedAction}/>
+              </View>
+              <View style={styles.contractActionSlot}>
               <Button title="More" secondary id="player-more-actions" onPress={()=>setMore(!more)}/>
+              </View>
             </View>
             {more&&<View style={styles.moreActions}>
               {canOfferRenewal&&<Button title="Quick sale" secondary id="player-more-quick-sale"
@@ -201,7 +227,7 @@ export function PlayerScreens({game,playerId,mode,onModeChange,onClose,act}:{
                 onPress={leaveAtExpiry}/>}
             </View>}
             {!!feedback&&<Text accessibilityLiveRegion="polite" style={styles.feedback}>{feedback}</Text>}
-          </Panel>
+          </View>
           <Button title="Close profile" secondary onPress={onClose}/>
         </ScrollView>}
     </View>;
@@ -237,11 +263,18 @@ const styles=StyleSheet.create({
   attributeTrack:{height:6,backgroundColor:c.secondary,borderRadius:colors.radiusPill,overflow:'hidden'},
   attributeFill:{height:'100%',backgroundColor:c.primary,borderRadius:colors.radiusPill},
   statGrid:{flexDirection:'row',flexWrap:'wrap',gap:colors.space[1]},
-  statCell:{width:'31%',minHeight:58,justifyContent:'center',padding:colors.space[1],backgroundColor:c.secondary,borderRadius:colors.radius},
+  statCell:{width:'32%',minHeight:58,justifyContent:'center',padding:colors.space[1],backgroundColor:c.secondary,borderRadius:colors.radius},
   statValue:{fontSize:colors.text.lg,fontWeight:'800',color:c.foreground},
   historyRow:{minHeight:34,flexDirection:'row',alignItems:'center',gap:colors.space[1],borderBottomWidth:1,borderColor:c.border},
   historySeason:{width:30,fontWeight:'700',color:c.foreground},
   historyClub:{flex:1,color:c.foreground},
   historyValue:{width:30,textAlign:'right',fontVariant:['tabular-nums'],color:c.foreground},
+  sectionLabel:{fontSize:colors.text.xs,fontWeight:'700',letterSpacing:colors.tracking.compact,color:c.mutedForeground},
+  renewalWarning:{fontSize:colors.text.sm,fontWeight:'700',color:c.destructive,paddingTop:2},
+  contractSummary:{fontSize:colors.text.md,fontWeight:'700',color:c.foreground},
+  contractEnding:{color:c.yellow},
+  contractRegular:{color:c.mutedForeground},
+  contractActions:{flexDirection:'row',alignItems:'stretch',gap:colors.space[1]},
+  contractActionSlot:{flex:1,minWidth:0},
   moreActions:{gap:colors.space[1],borderTopWidth:1,borderColor:c.border,paddingTop:colors.space[1]},
 });

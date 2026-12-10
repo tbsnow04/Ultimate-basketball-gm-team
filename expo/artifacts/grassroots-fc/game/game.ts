@@ -297,6 +297,7 @@ export function rolloverSeason(game:GameState):void {
           ?[...club.squad,...game.academy.players,...game.academy.candidates]
           :club.squad;
         const p=createPlayer(rng,game.nextId++,pos,true,occupied);
+        p.joinedSeason=game.season+1;
         p.contract=createPlayerContract(p,game.season+1,nextDivision);
         club.squad.push(p);
         if(club.id===game.ownClubId) game.ledger.push({season:game.season,round:14,description:`Free youth replacement: ${p.name}`,amount:0});
@@ -308,6 +309,7 @@ export function rolloverSeason(game:GameState):void {
         ?[...club.squad,...game.academy.players,...game.academy.candidates]
         :club.squad;
       const p=createPlayer(rng,game.nextId++,pos,true,occupied);
+      p.joinedSeason=game.season+1;
       p.contract=createPlayerContract(p,game.season+1,nextDivision);club.squad.push(p);
       if(club.id===game.ownClubId) game.ledger.push({season:game.season,round:14,description:`Free youth replacement: ${p.name}`,amount:0});
     }
@@ -326,6 +328,7 @@ export function rolloverSeason(game:GameState):void {
         while(own.squad.filter(p=>p.position===pos).length<minimum) {
           const occupied=[...own.squad,...game.academy.players,...game.academy.candidates];
           const player=createPlayer(rng,game.nextId++,pos,true,occupied);
+          player.joinedSeason=game.season+1;
           player.contract=createPlayerContract(player,game.season+1,newDivision);
           own.squad.push(player);
         }
@@ -333,6 +336,7 @@ export function rolloverSeason(game:GameState):void {
         while(own.squad.length<18) {
           const occupied=[...own.squad,...game.academy.players,...game.academy.candidates];
           const player=createPlayer(rng,game.nextId++,'MID',true,occupied);
+          player.joinedSeason=game.season+1;
           player.contract=createPlayerContract(player,game.season+1,newDivision);
           own.squad.push(player);
       }

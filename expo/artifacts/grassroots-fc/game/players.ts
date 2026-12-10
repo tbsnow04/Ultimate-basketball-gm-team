@@ -60,7 +60,7 @@ export function createPlayer(
   return {
     ...attributes, id, name, position, subPosition, age,
     overall, potential:clamp(overall + integer(rng,youth ? 15 : 3,youth ? 30 : 20),overall,96),
-    injury:0, ban:0, history:[],contract:createPlayerContract({overall,age},1,0),seasonStats:[],
+    injury:0, ban:0, history:[],joinedSeason:1,contract:createPlayerContract({overall,age},1,0),seasonStats:[],
   };
 }
 export function retirementProbability(age: number): number {

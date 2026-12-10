@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { buildFacility, createGame, ownClub, playRound, rolloverSeason } from '../game/game';
-import { createPlayerContract, defaultContractLength, renewalDemand, submitRenewalOffer, weeklyWageForOverall } from '../game/contracts';
+import { createPlayerContract, defaultContractLength, MATCHWEEKS_PER_SEASON, renewalDemand, seasonalWageCost,
+  submitRenewalOffer, weeklyWageForOverall } from '../game/contracts';
 import { recordPlayerSeasonStats, summarizePlayerStats } from '../game/playerStats';
 import { buyPlayer, quickSellPlayer } from '../game/transfers';
 import { promoteAcademyPlayer, signAcademyCandidate } from '../game/academy';
@@ -34,6 +35,12 @@ test('starting club contracts preserve the former division-scaled wage formula',
   }
 });
 
+test('seasonal wage estimates use the 14 matchweeks in a season',()=>{
+  assert.equal(MATCHWEEKS_PER_SEASON,14);
+  assert.equal(seasonalWageCost(346),4_844);
+  assert.equal(seasonalWageCost(-100),-1_400);
+});
+
 test('academy graduates receive three-year deals and purchases receive age-based defaults',()=>{
   const game=createGame(12006);
   game.cash=1_000_000;
@@ -45,6 +52,7 @@ test('academy graduates receive three-year deals and purchases receive age-based
   const promoted=promoteAcademyPlayer(game,youth.id);
   assert.equal(promoted.contract.endSeason,game.season+2);
   assert.equal(promoted.academyGraduate,true);
+  assert.equal(promoted.joinedSeason,game.season);
 
   const buyer=createGame(12007);
   buyer.cash=1_000_000;
@@ -54,6 +62,7 @@ test('academy graduates receive three-year deals and purchases receive age-based
   buyPlayer(buyer,marketPlayer.id);
   const signed=ownClub(buyer).squad.find(player=>player.id===marketPlayer.id)!;
   assert.equal(signed.contract.endSeason,buyer.season+expectedLength-1);
+  assert.equal(signed.joinedSeason,buyer.season);
   const fixed=createPlayerContract({age:19,overall:72},buyer.season,buyer.division,{length:3});
   assert.equal(fixed.endSeason,buyer.season+2);
 });
@@ -97,7 +106,7 @@ test('expiring player contracts become saved free agents and old saves gain cont
   old.version=4;
   delete (old as Partial<typeof old>).freeAgents;
   delete (old as Partial<typeof old>).shortlist;
-  const strip=(player:Record<string,unknown>)=>{delete player.contract;delete player.seasonStats;};
+  const strip=(player:Record<string,unknown>)=>{delete player.contract;delete player.seasonStats;delete player.joinedSeason;};
   for(const club of old.clubs)for(const player of club.squad)strip(player as unknown as Record<string,unknown>);
   for(const item of old.market)strip(item.player as unknown as Record<string,unknown>);
   for(const player of [...old.academy.players,...old.academy.candidates])strip(player as unknown as Record<string,unknown>);
@@ -158,4 +167,5 @@ test('season and career totals include substitutes, cards, clean sheets, POTM, a
   assert.equal(summarizePlayerStats(forward.seasonStats).appearances,2);
   assert.equal(forward.seasonStats[0]!.clubId,club.id);
   assert.equal(forward.seasonStats[1]!.clubId,newClub.id);
+  assert.equal(forward.joinedSeason,game.season);
 });

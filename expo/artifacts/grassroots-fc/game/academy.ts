@@ -173,7 +173,7 @@ export function promoteAcademyPlayer(game:GameState,id:number):Player {
     ...playerData
   }=player;
   const promoted:Player={...playerData,academyGraduate:true,onLoan:false,
-    contract:createPlayerContract(player,game.season,own.division,{length:3})};
+    joinedSeason:game.season,contract:createPlayerContract(player,game.season,own.division,{length:3})};
   own.squad.push(promoted);
   game.academy.players.splice(index,1);
   game.academy.offers=game.academy.offers.filter(set=>set.playerId!==id);

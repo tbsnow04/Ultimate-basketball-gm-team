@@ -3,6 +3,11 @@ import { DIVISIONS } from './league';
 import { clamp, gameRandom } from './random';
 
 export const PLAYER_ROLES:PlayerRole[]=['Key player','Starter','Rotation','Squad'];
+export const MATCHWEEKS_PER_SEASON=14;
+
+export function seasonalWageCost(weeklyWage:number):number {
+  return Math.round(weeklyWage*MATCHWEEKS_PER_SEASON);
+}
 
 export function weeklyWageForOverall(overall:number,division:number):number {
   const multiplier=DIVISIONS[clamp(Math.floor(division),0,DIVISIONS.length-1)]!.multiplier;

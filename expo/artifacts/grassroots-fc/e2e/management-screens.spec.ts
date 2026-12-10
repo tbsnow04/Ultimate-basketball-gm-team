@@ -138,13 +138,18 @@ test('Squad Hub opens its action sheet, player profile, and renewal at 390x664',
   const {context,page}=await openCareer(browser);
   await page.getByTestId('nav-transfers').click();
   await page.getByTestId('transfers-tab-squad-hub').click();
+  await expect(page.getByTestId('transfers-title')).toBeVisible();
+  await expect(page.getByRole('heading',{name:'Squad Hub'})).toHaveCount(0);
+  await page.screenshot({path:testInfo.outputPath('squad-hub-390x664.png')});
   const row=page.locator('[data-testid^="compact-hub-player-"]').first();
+  await expect(row).not.toContainText('OVR');
   const playerId=(await row.getAttribute('data-testid'))!.replace('compact-hub-player-','');
   await row.click();
   await expect(page.getByTestId('compact-action-sheet')).toBeVisible();
   await expect(page.getByTestId(`hub-profile-${playerId}`)).toBeVisible();
   await expect(page.getByTestId(`hub-contract-${playerId}`)).toBeVisible();
   await expect(page.getByTestId(`hub-quick-sale-${playerId}`)).toBeVisible();
+  await expect(page.getByText('60% ·',{exact:false})).toBeVisible();
   const sheetBounds=await page.getByTestId('compact-action-sheet').boundingBox();
   expect(sheetBounds).not.toBeNull();
   expect(sheetBounds!.height).toBeGreaterThan(300);
@@ -153,6 +158,9 @@ test('Squad Hub opens its action sheet, player profile, and renewal at 390x664',
   await page.getByTestId(`hub-profile-${playerId}`).click();
   await expect(page.getByTestId('player-profile-scroll')).toBeVisible();
   await expect(page.getByTestId('player-new-contract')).toBeVisible();
+  await expect(page.getByText(/at the club since season \d+/)).toBeVisible();
+  await expect(page.getByText('Avg rating',{exact:true})).toBeVisible();
+  await expect(page.getByText('–',{exact:true})).toBeVisible();
   const profileHeader=await page.getByTestId('player-screen-back').boundingBox();
   expect(profileHeader?.y).toBeLessThan(24);
   await page.screenshot({path:testInfo.outputPath('player-profile-390x664.png')});
@@ -160,6 +168,7 @@ test('Squad Hub opens its action sheet, player profile, and renewal at 390x664',
   await page.getByTestId('player-new-contract').click();
   await expect(page.getByTestId('offer-contract')).toBeVisible();
   await expect(page.getByText('Chance he signs')).toBeVisible();
+  await expect(page.getByText(/about £[\d,]+ a season/)).toBeVisible();
   const renewalHeader=await page.getByTestId('player-screen-back').boundingBox();
   expect(renewalHeader?.y).toBeLessThan(24);
   await page.screenshot({path:testInfo.outputPath('contract-renewal-390x664.png')});

@@ -49,6 +49,7 @@ export function recruitAiClub(game:GameState,club:Club,rng:Random,division:numbe
     const delta=rating-p.overall;
     ATTRIBUTES.forEach(key=>{p[key]=clamp(p[key]+delta,1,99);});
     p.overall=overallRating(p);p.potential=clamp(p.overall+integer(rng,5,13),p.overall,99);
+    p.joinedSeason=game.season+1;
     p.contract=createPlayerContract(p,game.season,division);
     club.squad.push(p);
     log.push({season:game.season,clubId:club.id,playerId:p.id,replacedId,reason:replacedId===undefined?'vacancy':'signing'});

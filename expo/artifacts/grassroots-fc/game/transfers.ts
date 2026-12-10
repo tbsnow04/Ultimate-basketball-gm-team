@@ -17,6 +17,7 @@ export function refreshMarket(game:GameState,rng:Random):void {
   while(game.market.length<6) {
     const occupied=[...own.squad,...game.academy.players,...game.academy.candidates,...game.market.map(item=>item.player)];
     const player=createPlayer(rng,game.nextId++,choose(rng,['GK','DEF','DEF','MID','MID','FWD'] as const),false,occupied);
+    delete player.joinedSeason;
     player.contract=createPlayerContract(player,game.season,game.division);
     game.market.push({player,price:Math.round(playerValue(player)*(.9+rng()*.35)/500)*500});
   }
@@ -28,7 +29,8 @@ export function buyPlayer(game:GameState,id:number):void {
   if(club.squad.length>=MAX_SQUAD_SIZE) throw new Error(`The squad is full (${MAX_SQUAD_SIZE} players).`);
   if(game.cash<0) throw new Error('The board has frozen player purchases while the club is in debt.');
   if(game.cash<item.price) throw new Error('Not enough cash to sign this player.');
-  item.player.contract=createPlayerContract(item.player,game.season,game.division);
+   item.player.joinedSeason=game.season;
+   item.player.contract=createPlayerContract(item.player,game.season,game.division);
   game.cash-=item.price; club.squad.push(item.player); game.market=game.market.filter(p=>p!==item);
   game.shortlist=game.shortlist.filter(playerId=>playerId!==id);
   recordYoungSigning(game,item.player.age);
@@ -45,7 +47,7 @@ export function transferPlayerToAi(game:GameState,playerId:number,cause:'quick'|
   const replaced=buyer.squad.filter(p=>p.position===player.position).sort((a,b)=>a.overall-b.overall)[0];
   if(!replaced)throw new Error(`${buyer.name} has no replaceable player in this position.`);
   const amount=Math.round(playerValue(player)*.6),playerName=player.name;
-  buyer.squad=buyer.squad.filter(p=>p.id!==replaced.id);buyer.squad.push(player);buyer.lineup=[];
+   buyer.squad=buyer.squad.filter(p=>p.id!==replaced.id);player.joinedSeason=game.season;buyer.squad.push(player);buyer.lineup=[];
   applyBestFitTactics(buyer);
   own.squad=own.squad.filter(p=>p.id!==player.id);own.lineup=own.lineup.map(slot=>slot===playerId?null:slot);
   game.market.push({player:replaced,price:playerValue(replaced)});
@@ -100,7 +102,7 @@ export function acceptOffer(game:GameState,playerId:number,offerId:number):void 
   // player in the same position. Club identity and all other players persist.
   const replaced=buyer.squad.filter(p=>p.position===player.position).sort((a,b)=>a.overall-b.overall)[0]!;
   buyer.squad=buyer.squad.filter(p=>p.id!==replaced.id);
-  buyer.squad.push(player); buyer.lineup=[];
+   player.joinedSeason=game.season;buyer.squad.push(player); buyer.lineup=[];
   applyBestFitTactics(buyer);
   game.market.push({player:replaced,price:playerValue(replaced)});
   own.squad=own.squad.filter(p=>p.id!==playerId); own.lineup=own.lineup.map(id=>id===playerId?null:id);
