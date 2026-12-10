@@ -34,10 +34,11 @@ export function SegmentedControl({id,options,value,onChange}:{
     </Pressable>)}
   </View>;
 }
-export function PillChip({id,title,selected,onPress}:{
-  id:string;title:string;selected:boolean;onPress:()=>void;
+export function PillChip({id,title,selected,onPress,hint}:{
+  id:string;title:string;selected:boolean;onPress:()=>void;hint?:string;
 }) {
-  return <Pressable testID={id} accessibilityRole="button" accessibilityState={{selected}} onPress={onPress}
+  return <Pressable testID={id} accessibilityRole="button" accessibilityState={{selected}}
+    accessibilityHint={hint} onPress={onPress}
     style={({pressed})=>[compactStyles.pillChip,selected&&compactStyles.pillChipSelected,
       pressed&&compactStyles.segmentPressed]}>
     <Text style={[compactStyles.pillText,selected&&compactStyles.pillTextSelected]}>{title}</Text>
@@ -80,6 +81,27 @@ export function CompactPlayerRow({id,name,position,age,overall,status,onPress,pr
         <Text style={compactStyles.playerOverall}>{overall} OVR</Text>
         <Text accessibilityElementsHidden style={compactStyles.chevron}>›</Text>
       </>}
+  </Pressable>;
+}
+export function MarketPlayerRow({id,name,position,age,club,overall,price,contract,onPress,statusTone='muted'}:{
+  id:string;name:string;position:string;age:number;club:string;overall:number;price:number;contract:string;
+  onPress:()=>void;statusTone?:'muted'|'amber';
+}) {
+  return <Pressable testID={id} accessibilityRole="button"
+    accessibilityLabel={`${name}, ${position}, age ${age}, ${club}, ${price?money(price):'free'}, ${contract}`}
+    accessibilityHint="Opens the player market profile" onPress={onPress}
+    style={({pressed})=>[compactStyles.marketRow,{opacity:pressed?.72:1}]}>
+    <RatingTile overall={overall} size="small"/>
+    <View style={compactStyles.playerCopy}>
+      <Text numberOfLines={1} style={compactStyles.playerName}>{name}</Text>
+      <Text numberOfLines={1} style={compactStyles.playerMeta}>{position} · {age} · {club}</Text>
+    </View>
+    <View style={compactStyles.hubRight}>
+      <Text style={compactStyles.hubValue}>{price?money(price):'Free'}</Text>
+      <Text numberOfLines={1} style={[compactStyles.hubStatus,{color:statusTone==='amber'?c.yellow:c.mutedForeground}]}>
+        {contract}
+      </Text>
+    </View>
   </Pressable>;
 }
 function RatingTile({overall,size='regular'}:{overall:number;size?:'small'|'regular'}) {
@@ -173,6 +195,8 @@ const compactStyles=StyleSheet.create({
     borderBottomWidth:1,borderColor:c.border,paddingHorizontal:colors.space[1],paddingVertical:colors.space[1],
   },
   hubPlayerRow:{minHeight:66,paddingHorizontal:0,gap:colors.space[1]},
+  marketRow:{minHeight:62,flexDirection:'row',alignItems:'center',gap:colors.space[1],
+    borderBottomWidth:1,borderColor:c.border,paddingHorizontal:colors.space[1],paddingVertical:colors.space[1]},
   playerCopy:{flex:1,minWidth:0,gap:2},
   playerName:{fontSize:colors.text.md,fontWeight:'700',color:c.foreground},
   playerMeta:{fontSize:colors.text.xs,color:c.mutedForeground},

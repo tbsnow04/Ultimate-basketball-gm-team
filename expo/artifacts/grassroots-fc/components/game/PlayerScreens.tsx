@@ -7,14 +7,18 @@ import { isRenewalOfferTooLow, PLAYER_ROLES, renewalDemand, renewalOfferChance, 
   setPlayerLeavingAtExpiry, submitRenewalOffer } from '@/game/contracts';
 import { createLoanOffers } from '@/game/academy';
 import { gameRandom } from '@/game/random';
-import { canSell, listPlayer, quickSellPlayer, withdrawListing } from '@/game/transfers';
+import { canSell, listPlayer, quickSellPlayer, toggleShortlist, withdrawListing } from '@/game/transfers';
+import { canSubmitTransferOffer, marketAskingPrice, signFreeAgent, submitPreContract,
+  submitTransferOffer } from '@/game/transferMarket';
 import type { GameState, Player, PlayerRole } from '@/game/types';
+import { MAX_SQUAD_SIZE } from '@/game/constants';
+import { academyScoutCost, scoutTransferPlayer } from '@/game/academy';
 import { duplicateSurnamePlayerIds, formatPlayerName, playerBadgeExplanations } from './playerBadges';
-import { Button, Line, money, Note, SegmentedControl, s } from './UI';
+import { Button, Line, money, Note, PillChip, SegmentedControl, s } from './UI';
 import { ratingBubbleColor } from './lineupUi';
 
 const c=colors.light;
-type ViewMode='profile'|'renewal';
+type ViewMode='profile'|'renewal'|'market';
 export function PlayerScreens({game,playerId,mode,onModeChange,onClose,act}:{
   game:GameState;playerId:number;mode:ViewMode;onModeChange:(mode:ViewMode)=>void;onClose:()=>void;
   act:(change:(game:GameState)=>void)=>boolean;
@@ -23,6 +27,7 @@ export function PlayerScreens({game,playerId,mode,onModeChange,onClose,act}:{
   const safeInsets=Platform.OS==='web'
     ?{paddingTop:'env(safe-area-inset-top, 0px)',paddingBottom:'env(safe-area-inset-bottom, 0px)'}
     :{paddingTop:insets.top,paddingBottom:insets.bottom};
+  const marketItem=game.market.find(item=>item.player.id===playerId);
   const player=game.clubs.flatMap(club=>club.squad).find(item=>item.id===playerId)
     ??game.market.find(item=>item.player.id===playerId)?.player
     ??game.freeAgents.find(item=>item.id===playerId)
@@ -32,6 +37,8 @@ export function PlayerScreens({game,playerId,mode,onModeChange,onClose,act}:{
   const [more,setMore]=useState(false);
   const [feedback,setFeedback]=useState('');
   const [wage,setWage]=useState(0),[length,setLength]=useState(3),[role,setRole]=useState<PlayerRole>('Squad');
+  const counterOffer=game.transferBids.find(item=>item.playerId===playerId&&item.status==='countered');
+  const [offerFee,setOfferFee]=useState(counterOffer?.counterAmount??marketItem?.price??0);
   const club=game.clubs.find(item=>item.squad.some(squadPlayer=>squadPlayer.id===playerId));
   const duplicateIds=useMemo(()=>duplicateSurnamePlayerIds([
     ...game.clubs.flatMap(item=>item.squad),...game.market.map(item=>item.player),...game.freeAgents,
@@ -39,10 +46,13 @@ export function PlayerScreens({game,playerId,mode,onModeChange,onClose,act}:{
   const demand=player?renewalDemand(player):null;
   useEffect(()=>{
     if(player&&demand) {
-      setWage(mode==='renewal'?demand.weeklyWage:player.contract.weeklyWage);
+      setWage(mode==='renewal'||mode==='market'?demand.weeklyWage:player.contract.weeklyWage);
       setLength(demand.length);setRole(demand.role);setFeedback('');
     }
   },[mode,player?.id]);
+  useEffect(()=>{
+    if(counterOffer?.counterAmount)setOfferFee(counterOffer.counterAmount);
+  },[counterOffer?.id,counterOffer?.counterAmount]);
   if(!player)return null;
   const name=formatPlayerName(player,duplicateIds);
   const existing=player.seasonStats;
@@ -63,6 +73,13 @@ export function PlayerScreens({game,playerId,mode,onModeChange,onClose,act}:{
   const joinedSeason=club?(player.joinedSeason??(tenureStats.length?Math.min(...tenureStats):1)):undefined;
   const listed=game.listings.find(item=>item.playerId===player.id);
   const canOfferRenewal=Boolean(club?.id===game.ownClubId);
+  const targetClub=marketItem?.clubId?game.clubs.find(item=>item.id===marketItem.clubId):undefined;
+  const marketPrice=marketItem?.price??(player?marketAskingPrice(player,game.season):0);
+  const freeAgent=Boolean(marketItem&&!marketItem.clubId);
+  const shortlistContains=game.shortlist.includes(playerId);
+  const ownSquadSize=game.clubs.find(item=>item.id===game.ownClubId)?.squad.length??0;
+  const scoutCost=academyScoutCost(game);
+  const existingPreContract=game.preContracts.find(item=>item.playerId===playerId);
   const renewalOffer={weeklyWage:wage,length,role};
   const offerChance=demand&&player.contract&&isRenewalOfferTooLow(player,renewalOffer)
     ?0:demand?renewalOfferChance(player,renewalOffer):0;
@@ -89,12 +106,119 @@ export function PlayerScreens({game,playerId,mode,onModeChange,onClose,act}:{
     act(state=>setPlayerLeavingAtExpiry(state,player.id,true));
     setFeedback(`${player.name} will leave when this contract expires.`);
   };
+  const sendMarketOffer=()=>{
+    if(!marketItem)return;
+    const ok=act(state=>{
+      if(freeAgent)signFreeAgent(state,player.id);
+      else submitTransferOffer(state,player.id,offerFee);
+    });
+    if(ok) {
+      if(freeAgent)onClose();
+      else setFeedback(`£${offerFee.toLocaleString('en-GB')} offer sent. The club replies after the next round.`);
+    }
+  };
+  const submitPreContractOffer=()=>{
+    const outcome:{value?:{accepted:boolean;chance:number}}={};
+    const ok=act(state=>{outcome.value=submitPreContract(state,player.id,game.ownClubId,renewalOffer);});
+    if(ok&&outcome.value)setFeedback(outcome.value.accepted
+      ?'Pre-contract agreed. The player joins next season.'
+      :`Pre-contract declined · ${outcome.value.chance}% chance.`);
+  };
 
   const screenContent=<View style={[styles.screen,safeInsets]}>
-      <View style={styles.header}>
-        <Button title="‹ Back" secondary id="player-screen-back" onPress={mode==='renewal'?()=>onModeChange('profile'):onClose}/>
-        <Text style={styles.title}>{mode==='renewal'?'Contract renewal':'Squad Hub'}</Text>
-      </View>
+      {mode==='market'
+        ?<View style={styles.header}>
+          <Button title="‹ Back" secondary id="player-screen-back" onPress={onClose}/>
+          <View style={{flex:1}}/>
+          <Button title={shortlistContains?'★ Shortlisted':'☆ Shortlist'} secondary id="market-shortlist"
+            onPress={()=>act(state=>toggleShortlist(state,player.id))}/>
+        </View>
+        :<View style={styles.header}>
+          <Button title="‹ Back" secondary id="player-screen-back" onPress={mode==='renewal'?()=>onModeChange('profile'):onClose}/>
+          <Text style={styles.title}>{mode==='renewal'?'Contract renewal':'Squad Hub'}</Text>
+        </View>}
+      {mode==='market'&&marketItem&&
+        <ScrollView contentContainerStyle={styles.content}>
+          <View style={s.panel}>
+            <View style={styles.profileHeader}>
+              <Text style={[styles.overall,{backgroundColor:ratingBubbleColor(player.overall)}]}>{player.overall}</Text>
+              <View style={{flex:1}}>
+                <Text style={styles.playerName}>{name}</Text>
+                <Text style={s.note}>{player.position} · {player.age} · {targetClub?.name??'Free agent'}</Text>
+                {player.potentialRange&&
+                  <Text style={styles.form}>Potential {player.potentialRange.min}–{player.potentialRange.max} (scouted)</Text>}
+              </View>
+            </View>
+            {!player.potentialRange&&<Button title={`Scout potential · ${money(scoutCost)}`}
+              secondary id="market-scout-potential" disabled={game.cash<0||game.cash<scoutCost}
+              onPress={()=>act(state=>scoutTransferPlayer(state,player.id))}/>}
+          </View>
+          <View style={s.panel}>
+            <View style={styles.attributeGrid}>{ATTRIBUTES.map(attribute=>{
+              const value=Math.round(player[attribute]);
+              return <View key={attribute} style={styles.attribute}>
+                <Line label={attribute[0]!.toUpperCase()+attribute.slice(1)} value={value}/>
+                <View style={styles.attributeTrack}><View style={[styles.attributeFill,{width:`${value}%`}]}/></View>
+              </View>;
+            })}</View>
+          </View>
+          <View style={s.panel}>
+            <Line label="Value" value={money(playerValue(player))}/>
+            {!freeAgent&&<Line label="Asking price" value={`about ${money(marketPrice)}`}/>}
+            <Line label="Contract" value={freeAgent?'Free agent':`Until ${player.contract.endSeason} · ${money(player.contract.weeklyWage)}/wk`}/>
+            <Line label="Wants" value={`${player.contract.role} · ${renewalDemand(player).length} years`}/>
+          </View>
+          {freeAgent
+            ?<View style={styles.marketOffer}>
+              <Text style={styles.sectionLabel}>FREE AGENT</Text>
+              <Text style={s.note}>No transfer fee. Agree a new contract when signing.</Text>
+              {!!feedback&&<Text accessibilityLiveRegion="polite" style={styles.feedback}>{feedback}</Text>}
+              <Button title="Sign free agent" id="market-sign-free-agent"
+                disabled={ownSquadSize>=MAX_SQUAD_SIZE||game.cash<0} onPress={sendMarketOffer}/>
+            </View>
+            :<View style={styles.marketOffer}>
+              <Text style={styles.sectionLabel}>YOUR OFFER TO {targetClub?.name.toUpperCase()??'THE CLUB'}</Text>
+              <View style={styles.offerRow}>
+                <Button title="−" secondary id="market-fee-minus" onPress={()=>setOfferFee(Math.max(500,offerFee-5_000))}/>
+                <Text style={styles.wageValue}>{money(offerFee)}</Text>
+                <Button title="+" secondary id="market-fee-plus" onPress={()=>setOfferFee(offerFee+5_000)}/>
+              </View>
+              <View style={styles.marketQuickOffers}>
+                <Button title="Value" secondary id="market-offer-value" onPress={()=>setOfferFee(playerValue(player))}/>
+                <Button title="Value +10%" secondary id="market-offer-value-plus" onPress={()=>
+                  setOfferFee(Math.round(playerValue(player)*1.1/500)*500)}/>
+                <Button title="Asking price" secondary id="market-offer-asking" onPress={()=>setOfferFee(marketPrice)}/>
+              </View>
+              <Text style={[s.note,offerFee<marketPrice&&offerFee>=marketPrice*.8&&styles.counterHint]}>
+                {offerFee>=marketPrice?'At or above asking price · likely accepted.'
+                  :offerFee>=marketPrice*.8?'Below asking price · likely to be countered.'
+                    :'Too far below asking price · likely rejected.'}
+              </Text>
+              {!!feedback&&<Text accessibilityLiveRegion="polite" style={styles.feedback}>{feedback}</Text>}
+              <Button title="Submit offer" id="market-submit-offer"
+                disabled={!canSubmitTransferOffer(game,player.id)||game.cash<0}
+                onPress={sendMarketOffer}/>
+              <Note>The club replies after the next round. If accepted, you then agree wages and contract length.</Note>
+            </View>}
+          {targetClub&&game.round>=8&&player.contract.endSeason===game.season&&!existingPreContract&&
+            <View style={styles.marketOffer}>
+              <Text style={styles.sectionLabel}>FREE TRANSFER NEXT SEASON</Text>
+              <Text style={s.note}>The contract ends this season. Offer wages and terms now; no fee is paid.</Text>
+              <View style={styles.offerRow}>
+                <Button title="−" secondary onPress={()=>setWage(Math.max(0,wage-100))}/>
+                <Text style={styles.wageValue}>{money(wage)}/wk</Text>
+                <Button title="+" secondary onPress={()=>setWage(wage+100)}/>
+              </View>
+              <View style={s.row}>{[1,2,3,4,5].map(years=><PillChip key={years} title={`${years} yr`}
+                selected={length===years} id={`precontract-length-${years}`} onPress={()=>setLength(years)}/>)}</View>
+              <View style={s.row}>{PLAYER_ROLES.map(item=><PillChip key={item} title={item}
+                selected={role===item} id={`precontract-role-${item.toLowerCase().replaceAll(' ','-')}`}
+                onPress={()=>setRole(item)}/>)}</View>
+              <Button title="Offer pre-contract" id="market-precontract-submit" onPress={submitPreContractOffer}/>
+            </View>}
+          {existingPreContract&&
+            <Note>Agreed to join {game.clubs.find(item=>item.id===existingPreContract.toClubId)?.name??'another club'} next season for free.</Note>}
+        </ScrollView>}
       {mode==='renewal'&&demand
         ?<ScrollView contentContainerStyle={styles.content}>
           <View style={s.panel}>
@@ -103,7 +227,7 @@ export function PlayerScreens({game,playerId,mode,onModeChange,onClose,act}:{
               <View style={{flex:1}}>
                 <Text style={styles.playerName}>{name}</Text>
                 <Text style={s.note}>{player.position} · {player.age} · {player.contract.role.toLowerCase()}</Text>
-                <Text style={styles.renewalWarning}>Contract ends {player.contract.endSeason===game.season
+                <Text style={player.contract.endSeason===game.season?styles.renewalWarning:s.note}>Contract ends {player.contract.endSeason===game.season
                   ?'this season':`in season ${player.contract.endSeason}`}</Text>
               </View>
             </View>
@@ -146,7 +270,7 @@ export function PlayerScreens({game,playerId,mode,onModeChange,onClose,act}:{
             <Note>Without a renewal, he leaves for free at the end of season {player.contract.endSeason}.</Note>
           </View>
         </ScrollView>
-        :<ScrollView contentContainerStyle={styles.content} testID="player-profile-scroll">
+        :mode==='profile'?<ScrollView contentContainerStyle={styles.content} testID="player-profile-scroll">
           <View style={s.panel}>
             <View style={styles.profileHeader}>
               <Text style={[styles.overall,{backgroundColor:ratingBubbleColor(player.overall)}]}>{player.overall}</Text>
@@ -228,8 +352,7 @@ export function PlayerScreens({game,playerId,mode,onModeChange,onClose,act}:{
             </View>}
             {!!feedback&&<Text accessibilityLiveRegion="polite" style={styles.feedback}>{feedback}</Text>}
           </View>
-          <Button title="Close profile" secondary onPress={onClose}/>
-        </ScrollView>}
+        </ScrollView>:null}
     </View>;
   return Platform.OS==='web'
     ?<View testID="player-screen-overlay" style={styles.webOverlay}>{screenContent}</View>
@@ -253,6 +376,10 @@ const styles=StyleSheet.create({
   meter:{height:8,borderRadius:colors.radiusPill,backgroundColor:c.secondary,overflow:'hidden'},
   meterFill:{height:'100%',backgroundColor:c.primary,borderRadius:colors.radiusPill},
   feedback:{fontSize:colors.text.sm,fontWeight:'600',color:c.primary},
+  counterHint:{color:c.yellow,fontWeight:'600'},
+  marketOffer:{padding:colors.space[2],gap:colors.space[1],borderWidth:2,borderColor:c.primary,
+    borderRadius:colors.radiusLarge,backgroundColor:c.card},
+  marketQuickOffers:{flexDirection:'row',flexWrap:'wrap',gap:colors.space[1]},
   profileHeader:{flexDirection:'row',alignItems:'center',gap:colors.space[2]},
   overall:{width:64,height:64,textAlign:'center',textAlignVertical:'center',overflow:'hidden',borderRadius:colors.radius,
     backgroundColor:c.primary,color:c.primaryForeground,fontSize:colors.text.xl,fontWeight:'800',paddingTop:14},

@@ -15,6 +15,9 @@ import { playerValue } from './players';
 import { assignSeasonObjectives, settleSeasonObjectives, updateSeasonObjectiveAfterRound } from './objectives';
 import { MAX_MATCH_SUBSTITUTIONS } from './constants';
 import { createPlayerContract, defaultContractLength, refreshSquadRoles, weeklyWageForOverall } from './contracts';
+import {
+  advanceTransferMarket, resolvePreContractsAtRollover, transferWindow,
+} from './transferMarket';
 import { recordPlayerSeasonStats } from './playerStats';
 import {
   assertAcademyAgeLimitResolved, createAcademyState, generateAcademyIntake,
@@ -32,6 +35,7 @@ export function createGame(seed=20261202):GameState {
   const game:GameState={
   version:5,rng:seed>>>0||1,nextId:1,ownClubId:'club-0',clubs:[],season:1,round:0,division:0,cash:STARTING_CASH,
     progressIndex:0,facilities:[],leagues:[],market:[],listings:[],freeAgents:[],shortlist:[],
+    transferBids:[],incomingBids:[],preContracts:[],
     ledger:[],lastMatch:null,lastRound:[],summaries:[],totals:emptyTotals(),
     debtWarning:false,academy:createAcademyState(),
     objectives:{
@@ -49,6 +53,7 @@ export function createGame(seed=20261202):GameState {
   game.aiTransfers=[];
   game.leagues=freshLeagues(game.clubs);
   refreshMarket(game,rng);
+  advanceTransferMarket(game,rng);
   game.objectives=assignSeasonObjectives(game);
   return game;
 }
@@ -191,6 +196,8 @@ export function finishHalfTimeRound(game:GameState,choices:HalfTimeChoices={}):v
   if(game.cash<0)game.debtWarning=true;
   refreshMarket(game,rng);tickOffers(game,rng);
   game.round++;
+  if(transferWindow(game))tickOffers(game,rng);
+  advanceTransferMarket(game,rng);
   if(game.round===14)rolloverSeason(game);
 }
 export function playRound(game:GameState,deferRollover=false):void {
@@ -222,6 +229,8 @@ export function playRound(game:GameState,deferRollover=false):void {
   if(game.cash<0) game.debtWarning=true;
   refreshMarket(game,rng); tickOffers(game,rng);
   game.round++;
+  if(transferWindow(game))tickOffers(game,rng);
+  advanceTransferMarket(game,rng);
   if(game.round===14&&!deferRollover) rolloverSeason(game);
 }
 export function rolloverSeason(game:GameState):void {
@@ -262,7 +271,8 @@ export function rolloverSeason(game:GameState):void {
     const nextDivision=moves.get(club.id)??club.division;
     const retained:typeof club.squad=[];
     for(const player of club.squad) {
-      if(player.contract.endSeason>game.season) {retained.push(player);continue;}
+      const preContracted=game.preContracts.some(entry=>entry.playerId===player.id&&entry.fromClubId===club.id&&entry.season===game.season);
+      if(player.contract.endSeason>game.season||preContracted) {retained.push(player);continue;}
       const goodAiPlayer=club.id!==game.ownClubId&&
         player.overall>=(game.aiQualityTargets?.[nextDivision]??player.overall)-3;
       const aiRenews=club.id!==game.ownClubId&&rng()<(goodAiPlayer ? .88 : .3);
@@ -315,6 +325,7 @@ export function rolloverSeason(game:GameState):void {
     }
     club.lineup=autoLineup(club);
   }
+  resolvePreContractsAtRollover(game,moves);
   let forcedSale:string|null=null,forcedSaleAmount=0;
   if(game.cash<0) {
     const own=ownClub(game),mostValuable=[...own.squad].sort((a,b)=>playerValue(b)-playerValue(a)||a.id-b.id)[0];
@@ -358,6 +369,7 @@ export function rolloverSeason(game:GameState):void {
   game.market=[];refreshMarket(game,rng);
   generateAcademyIntake(game,rng);
   game.objectives=assignSeasonObjectives(game);
+  advanceTransferMarket(game,rng);
 }
 
 /** Preserve the existing eight-club career; add only the missing world divisions.
@@ -373,6 +385,7 @@ export function migrateLegacyGame(old:LegacyGameState):GameState {
     return {totalIncome,totalWages};
   };
   const game:GameState={...rest,...development,version:5,clubs:[],leagues:[],freeAgents:[],shortlist:[],
+    transferBids:[],incomingBids:[],preContracts:[],
     market:market.map(item=>({...item,player:{
       ...item.player,contract:item.player.contract??createPlayerContract(item.player,old.season,old.division),
       seasonStats:item.player.seasonStats??[],

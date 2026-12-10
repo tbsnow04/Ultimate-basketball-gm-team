@@ -5,7 +5,7 @@ import { runDebug } from '../game/debug';
 import { matchdayBudget, STARTING_CASH } from '../game/finances';
 import { overallRating } from '../game/players';
 import { parseSave } from '../game/save';
-import { acceptOffer, buyPlayer, listPlayer } from '../game/transfers';
+import { acceptOffer, buyPlayer, listPlayer, refreshMarket } from '../game/transfers';
 import { gameRandom } from '../game/random';
 import { divisionState } from '../game/league';
 
@@ -55,25 +55,29 @@ test('save round-trip preserves RNG and the next round; invalid saves are reject
   const corrupt=JSON.parse(JSON.stringify(game));corrupt.clubs[1].squad[0].id=corrupt.clubs[0].squad[0].id;
   assert.throws(()=>parseSave(JSON.stringify(corrupt)));
 });
-test('purchases and sales affect cash and persistent squads',()=>{
+test('free-agent signings and sales preserve squad identities and update cash',()=>{
   const game=createGame();game.cash=10000000;ownClub(game).squad.pop();
-  const item=game.market[0]!,cash=game.cash;
-  buyPlayer(game,item.player.id);assert.equal(game.cash,cash-item.price);assert.ok(ownClub(game).squad.includes(item.player));
+  const source=game.clubs.find(club=>club.id!==game.ownClubId)!;
+  const player=source.squad.pop()!;
+  game.freeAgents.push(player);refreshMarket(game,gameRandom(game));
+  const cash=game.cash;
+  buyPlayer(game,player.id);assert.equal(game.cash,cash);assert.ok(ownClub(game).squad.includes(player));
   const p=ownClub(game).squad.find(p=>p.position==='DEF')!;
   p.academyGraduate=true;p.wonderkidGem=true;p.wonderkidDiscovered=true;
+  const buyer=game.clubs.find(club=>club.id!==game.ownClubId&&club.id!==source.id)!;
   listPlayer(game,p.id,gameRandom(game));
-  game.listings[0]!.offers.push({id:90000,clubId:game.clubs[1]!.id,amount:50000});
+  game.listings[0]!.offers.push({id:90000,clubId:buyer.id,amount:50000});
   const before=game.cash;acceptOffer(game,p.id,90000);
   assert.equal(game.cash,before+50000);assert.ok(!ownClub(game).squad.some(x=>x.id===p.id));
-  const moved=game.clubs[1]!.squad.find(x=>x.id===p.id);
-  assert.ok(moved);assert.equal(game.clubs[1]!.squad.length,18);
+  const moved=buyer.squad.find(x=>x.id===p.id);
+  assert.ok(moved);assert.equal(buyer.squad.length,18);
   assert.equal(moved.academyGraduate,true);assert.equal(moved.wonderkidGem,true);assert.equal(moved.wonderkidDiscovered,true);
 });
 test('academy candidates are never auto-signed and free replacements keep squads playable',()=>{
   const game=createGame(45);game.facilities=['academy'];game.academy.level=1;
   for(let n=0;n<14*10;n++) playRound(game);
   for(const club of game.clubs) {
-    assert.equal(club.squad.length,18);
+    assert.ok(club.squad.length>=16&&club.squad.length<=22);
     assert.ok(club.squad.filter(p=>p.position==='GK').length>=2);
     assert.ok(club.squad.every(p=>p.age<44));
   }

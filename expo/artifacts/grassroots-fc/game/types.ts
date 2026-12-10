@@ -120,9 +120,25 @@ export interface ObjectiveReview {
   mainCashReward:number;mainFanChange:number;sideCashReward:number;sideFanChange:number;
 }
 export interface LedgerEntry { season: number; round: number; description: string; amount: number }
-export interface MarketPlayer { player: Player; price: number }
+export interface MarketPlayer { player: Player; price: number; clubId?:string }
 export interface Offer { id: number; clubId: string; amount: number }
 export interface Listing { playerId: number; offers: Offer[]; maxOffers: number; askingPrice?:number }
+export type TransferWindow='summer'|'january';
+export type TransferBidStatus='waiting'|'countered'|'contract talks'|'rejected'|'completed'|'collapsed'|'expired';
+export interface TransferBid {
+  id:number;playerId:number;clubId:string;amount:number;season:number;window:TransferWindow;
+  submittedRound:number;attempt:number;status:TransferBidStatus;counterAmount?:number;
+  agreedAmount?:number;termsAttempts?:number;termsClosed?:boolean;
+}
+export type IncomingBidStatus='waiting'|'countered'|'accepted'|'rejected'|'expired';
+export interface IncomingBid {
+  id:number;playerId:number;clubId:string;amount:number;season:number;window:TransferWindow;
+  submittedRound:number;status:IncomingBidStatus;counterAmount?:number;
+}
+export interface PreContract {
+  playerId:number;fromClubId:string;toClubId:string;season:number;
+  weeklyWage:number;length:number;role:PlayerRole;source:'player'|'ai';
+}
 export interface SeasonSummary {
   season: number; division: number; position: number; cash: number; averageAge: number;
   goals: number; games: number; homeWins: number; draws: number; awayWins: number;
@@ -141,17 +157,18 @@ export interface GameState {
   version: 5; rng: number; nextId: number; ownClubId: string; clubs: Club[];
   season: number; round: number; division: number; cash: number; progressIndex: number; facilities:string[];
   leagues: DivisionState[]; market: MarketPlayer[]; listings: Listing[];freeAgents:Player[];shortlist:number[];
+  transferBids:TransferBid[];incomingBids:IncomingBid[];preContracts:PreContract[];
   ledger: LedgerEntry[]; lastMatch: MatchResult | null; lastRound: MatchResult[];
   pendingRound?:PendingRoundState;
   academy:YouthAcademy;
   objectives:SeasonObjectives;
   summaries: SeasonSummary[]; totals: SeasonTotals;
   aiQualityTargets?:number[];
-  aiTransfers?:{season:number;clubId:string;playerId:number;replacedId?:number;reason:'vacancy'|'signing'}[];
+  aiTransfers?:{season:number;clubId:string;playerId:number;replacedId?:number;reason:'vacancy'|'signing'|'market'}[];
   debtWarning?:boolean;
 }
 export type LegacyPlayer=Omit<Player,'contract'|'seasonStats'>&{contract?:PlayerContract;seasonStats?:PlayerSeasonStats[]};
-export type LegacyGameState = Omit<GameState,'version'|'facilities'|'leagues'|'clubs'|'totals'|'summaries'|'objectives'|'academy'|'freeAgents'|'shortlist'|'market'> & {
+export type LegacyGameState = Omit<GameState,'version'|'facilities'|'leagues'|'clubs'|'totals'|'summaries'|'objectives'|'academy'|'freeAgents'|'shortlist'|'market'|'transferBids'|'incomingBids'|'preContracts'> & {
   version: 2; clubs: (Omit<Club,'division'|'style'|'squad'> & {squad:LegacyPlayer[];tempo:LegacyTempo})[];
   market:{player:LegacyPlayer;price:number}[];
   table: TableRow[]; schedule: Fixture[][];

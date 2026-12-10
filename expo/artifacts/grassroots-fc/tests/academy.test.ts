@@ -289,7 +289,10 @@ test('promotion creates an academy graduate that still counts for the appearance
   generateAcademyIntake(game,seededRandom(400));
   const player=signAcademyCandidate(game,game.academy.candidates[0]!.id);
   player.age=19;
-  assert.throws(()=>promoteAcademyPlayer(game,player.id),/Make room in the 18-player first team/);
+  while(club.squad.length<MAX_SQUAD_SIZE) {
+    club.squad.push(createPlayer(seededRandom(5000+club.squad.length),game.nextId++,'MID',true,club.squad));
+  }
+  assert.throws(()=>promoteAcademyPlayer(game,player.id),/Make room in the 22-player first team/);
   club.squad.pop();
   const promoted=promoteAcademyPlayer(game,player.id);
   assert.equal(promoted.academyGraduate,true);

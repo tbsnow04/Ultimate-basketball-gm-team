@@ -5,6 +5,7 @@ import { createPlayerContract, defaultContractLength, MATCHWEEKS_PER_SEASON, ren
   submitRenewalOffer, weeklyWageForOverall } from '../game/contracts';
 import { recordPlayerSeasonStats, summarizePlayerStats } from '../game/playerStats';
 import { buyPlayer, quickSellPlayer } from '../game/transfers';
+import { rebuildTransferMarket } from '../game/transferMarket';
 import { promoteAcademyPlayer, signAcademyCandidate } from '../game/academy';
 import { ATTRIBUTES, overallRating } from '../game/players';
 import { parseSave } from '../game/save';
@@ -56,7 +57,9 @@ test('academy graduates receive three-year deals and purchases receive age-based
 
   const buyer=createGame(12007);
   buyer.cash=1_000_000;
-  const marketPlayer=buyer.market[0]!.player;
+  const source=buyer.clubs.find(club=>club.id!==buyer.ownClubId)!;
+  const marketPlayer=source.squad.pop()!;
+  buyer.freeAgents.push(marketPlayer);rebuildTransferMarket(buyer);
   const expectedLength=defaultContractLength(marketPlayer.age,marketPlayer.overall);
   ownClub(buyer).squad.pop();
   buyPlayer(buyer,marketPlayer.id);
@@ -90,20 +93,24 @@ test('renewal demands, attempts, and talks-closing rules are enforced',()=>{
   assert.throws(()=>submitRenewalOffer(refusedGame,refusedPlayer.id,refusedDemand),/all three renewal attempts/);
 });
 
-test('expiring player contracts become saved free agents and old saves gain contract defaults',()=>{
+test('expiring contracts leave the managed squad and old saves gain contract defaults',()=>{
   const game=createGame(12003);
   game.cash=10_000_000;
   const leaving=ownClub(game).squad.find(player=>player.age<31)!;
-  leaving.contract.endSeason=game.season;
+  leaving.contract.endSeason=game.season;leaving.contract.leaveAtExpiry=true;
   for(let round=0;round<14;round++)playRound(game,true);
+  game.preContracts=game.preContracts.filter(item=>item.playerId!==leaving.id);
   rolloverSeason(game);
-  assert.ok(game.freeAgents.some(player=>player.id===leaving.id));
   assert.ok(!ownClub(game).squad.some(player=>player.id===leaving.id));
+  assert.ok(game.freeAgents.some(player=>player.id===leaving.id)||
+    game.clubs.some(club=>club.id!==game.ownClubId&&club.squad.some(player=>player.id===leaving.id)));
   const saved=parseSave(JSON.stringify(game));
-  assert.ok(saved.freeAgents.some(player=>player.id===leaving.id));
+  assert.ok(saved.freeAgents.some(player=>player.id===leaving.id)||
+    saved.clubs.some(club=>club.id!==saved.ownClubId&&club.squad.some(player=>player.id===leaving.id)));
 
   const old=JSON.parse(JSON.stringify(createGame(12004))) as any;
   old.version=4;
+  old.aiTransfers=old.aiTransfers.filter((item:any)=>item.reason!=='market');
   delete (old as Partial<typeof old>).freeAgents;
   delete (old as Partial<typeof old>).shortlist;
   const strip=(player:Record<string,unknown>)=>{delete player.contract;delete player.seasonStats;delete player.joinedSeason;};
@@ -129,8 +136,8 @@ test('AI renews most good players whose contracts expire',()=>{
   });
   for(let round=0;round<14;round++)playRound(game,true);
   rolloverSeason(game);
-  const retained=goodPlayers.filter(({club,player})=>club.squad.some(item=>item.id===player.id)).length;
-  assert.ok(retained>=18,`${retained} of ${goodPlayers.length} good players stayed at their clubs`);
+  const retained=goodPlayers.filter(({player})=>game.clubs.some(club=>club.squad.some(item=>item.id===player.id))).length;
+  assert.ok(retained>=18,`${retained} of ${goodPlayers.length} good players stayed in the league`);
 });
 
 test('season and career totals include substitutes, cards, clean sheets, POTM, and transfers',()=>{

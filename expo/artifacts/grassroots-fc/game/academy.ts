@@ -11,6 +11,7 @@ import { DIVISIONS } from './league';
 import { hasFacility } from './progression';
 import { MAX_SQUAD_SIZE } from './constants';
 import { startingXI } from './lineup';
+import { transferWindow } from './transferMarket';
 import { createPlayerContract } from './contracts';
 
 export const ACADEMY_LEVELS = [
@@ -127,6 +128,20 @@ export function scoutAcademyCandidate(game:GameState,id:number):number {
   game.ledger.push({season:game.season,round:game.round+1,description:`Scouted academy candidate: ${candidate.name}`,amount:-cost});
   return cost;
 }
+export function scoutTransferPlayer(game:GameState,id:number):number {
+  const player=game.market.find(item=>item.player.id===id)?.player;
+  if(!player)throw new Error('This player is no longer available to scout.');
+  if(player.potentialRange)throw new Error('This player has already been scouted.');
+  if(game.cash<0)throw new Error('The board has frozen scouting spending while the club is in debt.');
+  const cost=academyScoutCost(game);
+  if(game.cash<cost)throw new Error('Not enough cash to scout this player.');
+  const broad=potentialRangeFor(player.potential,potentialRangeWidth(player.age,hasFacility(game,'scouting')),gameRandom(game));
+  player.potentialRange=narrowPotentialRange(player.potential,broad,
+    potentialRangeWidth(player.age,hasFacility(game,'scouting'),true),gameRandom(game));
+  game.cash-=cost;
+  game.ledger.push({season:game.season,round:game.round+1,description:`Scouted transfer target: ${player.name}`,amount:-cost});
+  return cost;
+}
 export function signAcademyCandidate(game:GameState,id:number):AcademyPlayer {
   const candidate=findCandidate(game,id);
   if(game.academy.players.length>=academyCapacity(game.academy.level))throw new Error('The academy is full. Promote, loan or release a player first.');
@@ -199,6 +214,7 @@ function loanPlayer(game:GameState,id:number,source:LoanSource):Player {
   return player;
 }
 export function createLoanOffers(game:GameState,id:number,source:LoanSource):string[] {
+  if(!transferWindow(game))throw new Error('Loans are available only during an open transfer window.');
   loanPlayer(game,id,source);
   if(game.academy.loans.some(loan=>loan.playerId===id))throw new Error('This player is already out on loan.');
   const own=game.clubs.find(club=>club.id===game.ownClubId)!;
@@ -222,6 +238,7 @@ export function createLoanOffers(game:GameState,id:number,source:LoanSource):str
   return offers.map(offer=>offer.clubId);
 }
 export function acceptLoanOffer(game:GameState,id:number,clubId:string):void {
+  if(!transferWindow(game))throw new Error('Loans are available only during an open transfer window.');
   const set=game.academy.offers.find(item=>item.playerId===id);
   const offer=set?.offers.find(item=>item.clubId===clubId);
   if(!set||!offer)throw new Error('This loan offer is no longer available.');

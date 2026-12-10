@@ -465,7 +465,7 @@ test('1× playback examples cover 0–0, 2–1 and high-scoring matches',()=>{
 });
 
 test('post-match injury reports are retained in the saved match result',()=>{
-  const game=createGame(1);playRound(game);
+  const game=createGame(1);game.rng=1;playRound(game);
   const injuries=game.lastMatch!.events.filter(event=>event.type==='injury');
   assert.ok(injuries.length>0);
   const duringMatch=injuries.filter(event=>event.minute<90);

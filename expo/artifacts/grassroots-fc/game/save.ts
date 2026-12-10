@@ -9,6 +9,7 @@ import { hasFacility, migrateLegacyDevelopment } from './progression';
 import { MAX_MATCH_SUBSTITUTIONS } from './constants';
 import { createPlayerContract } from './contracts';
 import { playerValue } from './players';
+import { rebuildTransferMarket } from './transferMarket';
 
 export const SAVE_KEY='grassroots-fc-expo-v2';
 export const BACKUP_KEY=`${SAVE_KEY}-backup`;
@@ -175,13 +176,32 @@ const worldV4Schema=worldV3Schema.extend({
 const worldSchema=worldV4Schema.extend({
   version:z.literal(5),
   clubs:currentClub.array().length(24),
-  market:z.object({player,price:nonnegative}).array(),
+  market:z.object({player,price:nonnegative,clubId:z.string().optional()}).array(),
   listings:z.object({playerId:nonnegative,maxOffers:nonnegative,askingPrice:nonnegative,offers:z.array(
     z.object({id:nonnegative,clubId:z.string(),amount:nonnegative}),
   )}).array(),
   academy:academy.optional(),
   freeAgents:player.array(),
   shortlist:nonnegative.array(),
+  aiTransfers:z.array(z.object({season:nonnegative,clubId:z.string(),playerId:nonnegative,replacedId:nonnegative.optional(),
+    reason:z.enum(['vacancy','signing','market'])})).optional(),
+  transferBids:z.object({
+    id:nonnegative,playerId:nonnegative,clubId:z.string(),amount:nonnegative,season:nonnegative,
+    window:z.enum(['summer','january']),submittedRound:nonnegative,attempt:z.number().int().positive(),
+    status:z.enum(['waiting','countered','contract talks','rejected','completed','collapsed','expired']),
+    counterAmount:nonnegative.optional(),agreedAmount:nonnegative.optional(),
+    termsAttempts:nonnegative.optional(),termsClosed:z.boolean().optional(),
+  }).array().default([]),
+  incomingBids:z.object({
+    id:nonnegative,playerId:nonnegative,clubId:z.string(),amount:nonnegative,season:nonnegative,
+    window:z.enum(['summer','january']),submittedRound:nonnegative,
+    status:z.enum(['waiting','countered','accepted','rejected','expired']),counterAmount:nonnegative.optional(),
+  }).array().default([]),
+  preContracts:z.object({
+    playerId:nonnegative,fromClubId:z.string(),toClubId:z.string(),season:nonnegative,
+    weeklyWage:nonnegative,length:z.number().int().min(1).max(5),role,
+    source:z.enum(['player','ai']),
+  }).array().default([]),
 });
 function upgradePlayer(playerData:LegacyPlayer,season:number,division:number):Player {
   return {
@@ -214,6 +234,17 @@ function upgradeV4Save(data:any):any {
 }
 export function parseSave(raw:string):GameState {
   let data=JSON.parse(raw);
+  if(data.version===5) {
+    data.transferBids??=[];data.incomingBids??=[];data.preContracts??=[];
+    const canonical=new Set<number>([
+      ...(data.clubs??[]).flatMap((club:any)=>club.squad.map((player:any)=>player.id)),
+      ...(data.freeAgents??[]).map((player:any)=>player.id),
+    ]);
+    const oldMarketPlayers=(data.market??[]).filter((item:any)=>
+      !item.clubId&&!canonical.has(item.player?.id)).map((item:any)=>item.player);
+    data.freeAgents=[...(data.freeAgents??[]),...oldMarketPlayers];
+    data.market=(data.market??[]).filter((item:any)=>item.clubId||canonical.has(item.player?.id));
+  }
   if(data.version===2) {
     const legacy=legacySchema.safeParse(data);
     if(!legacy.success) throw new Error('Legacy save is damaged. It has not been overwritten.');
@@ -255,19 +286,22 @@ export function parseSave(raw:string):GameState {
     data=upgradeV4Save(versionFour.data);
   }
   const parsed=worldSchema.safeParse(data);
-  if(!parsed.success) throw new Error('This save is damaged or belongs to an unsupported version. It has not been overwritten.');
+  if(!parsed.success) {
+    const fields=parsed.error.issues.slice(0,6).map(issue=>issue.path.join('.')||'root').join(', ');
+    throw new Error(`This save is damaged or belongs to an unsupported version. It has not been overwritten. Invalid fields: ${fields}.`);
+  }
   const game=parsed.data;
   if(!game.academy)game.academy=createAcademyState(hasFacility(game as GameState,'academy')?1:0);
   if(!game.objectives)game.objectives=assignSeasonObjectives(game as GameState);
   if(game.objectives.season!==game.season)throw new Error('Save contains objectives for a different season. It has not been overwritten.');
+  rebuildTransferMarket(game as GameState);
   const clubIds=new Set(game.clubs.map(c=>c.id));
   const nonLeagueIds=new Set<string>(NON_LEAGUE_CLUBS.map(club=>club.id));
   const loanDestinationIds=new Set([...clubIds,...nonLeagueIds]);
   const playerIds=game.clubs.flatMap(c=>c.squad.map(p=>p.id));
   const academyIds=[...game.academy.candidates,...game.academy.players].map(player=>player.id);
-  const allIds=[...playerIds,...game.market.map(m=>m.player.id),...academyIds,...game.freeAgents.map(player=>player.id)];
-  const allPlayers=[...game.clubs.flatMap(c=>c.squad),...game.market.map(m=>m.player),
-    ...game.academy.candidates,...game.academy.players,...game.freeAgents];
+  const allIds=[...playerIds,...academyIds,...game.freeAgents.map(player=>player.id)];
+  const allPlayers=[...game.clubs.flatMap(c=>c.squad),...game.academy.candidates,...game.academy.players,...game.freeAgents];
   const rangesValid=allPlayers.every(player=>!player.potentialRange||
     player.potential>=player.potentialRange.min&&player.potential<=player.potentialRange.max&&
     player.potentialRange.min<=player.potentialRange.max);
@@ -278,6 +312,19 @@ export function parseSave(raw:string):GameState {
     game.facilities.every(id=>['trainingPitch','medical','academy','scouting','megastore','clubOffices','indoorTraining'].includes(id));
   const shortlistValid=new Set(game.shortlist).size===game.shortlist.length&&
     game.shortlist.every(id=>game.market.some(item=>item.player.id===id));
+  const squadSizesValid=game.clubs.every(club=>club.squad.length>=16&&club.squad.length<=22);
+  const transferDealIds=[...game.transferBids.map(item=>item.id),...game.incomingBids.map(item=>item.id)];
+  const transferDealsValid=new Set(transferDealIds).size===transferDealIds.length&&
+    transferDealIds.every(id=>id<game.nextId)&&
+    game.transferBids.every(bid=>clubIds.has(bid.clubId)&&bid.clubId!==game.ownClubId&&
+      allIds.includes(bid.playerId))&&
+    game.incomingBids.every(bid=>clubIds.has(bid.clubId)&&bid.clubId!==game.ownClubId&&
+      (allIds.includes(bid.playerId)||bid.status==='accepted'))&&
+    new Set(game.preContracts.map(item=>item.playerId)).size===game.preContracts.length&&
+    game.preContracts.every(item=>{
+      const source=game.clubs.find(club=>club.id===item.fromClubId),target=game.clubs.find(club=>club.id===item.toClubId);
+      return Boolean(source&&target&&source.id!==target.id&&source.squad.some(player=>player.id===item.playerId));
+    });
   const managedPlayers=[...game.academy.players,...game.clubs.find(club=>club.id===game.ownClubId)!.squad];
   const loanedIds=new Set(game.academy.loans.map(loan=>loan.playerId));
   const academyReferencesValid=game.academy.players.length<=academyCapacity(game.academy.level)&&
@@ -344,7 +391,8 @@ export function parseSave(raw:string):GameState {
       l.totals.games===game.round*4;
   });
   if(clubIds.size!==24||!clubIds.has(game.ownClubId)||new Set(allIds).size!==allIds.length||
-     allIds.some(id=>id>=game.nextId)||!leaguesValid||!facilitiesValid||!rangesValid||!wonderkidFlagsValid||
+     allIds.some(id=>id>=game.nextId)||!squadSizesValid||!transferDealsValid||
+     !leaguesValid||!facilitiesValid||!rangesValid||!wonderkidFlagsValid||
     game.clubs.find(c=>c.id===game.ownClubId)?.division!==game.division||
     game.totals.games!==game.leagues.reduce((s,l)=>s+l.totals.games,0)||
      game.totals.totalIncome-game.totals.totalWages!==game.totals.operatingNet||

@@ -43,6 +43,7 @@ test('debt and insufficient cash block facilities and stadium upgrades',()=>{
 test('version-3 saves retain stadium progress and every facility already built',()=>{
   const game=createGame(72503),legacy=JSON.parse(JSON.stringify(game));
   legacy.version=3;
+  legacy.aiTransfers=legacy.aiTransfers.filter((item:{reason:string})=>item.reason!=='market');
   legacy.progressIndex=23;
   delete legacy.facilities;
   delete legacy.academy;

@@ -343,6 +343,7 @@ test('new chance data survives save/load and old v3 results without it still loa
   });
   delete legacyV3.debtWarning;
   legacyV3.version=3;
+  legacyV3.aiTransfers=legacyV3.aiTransfers.filter((item:{reason:string})=>item.reason!=='market');
   delete legacyV3.facilities;
   for(const s of legacyV3.summaries) {
     delete s.prizeMoney;delete s.promotionBonus;delete s.debtWarning;delete s.forcedSale;delete s.forcedSaleAmount;

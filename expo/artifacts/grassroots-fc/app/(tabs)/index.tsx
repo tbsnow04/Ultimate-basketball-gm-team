@@ -20,7 +20,7 @@ export default function GameScreen() {
   const {game,ready,error,saveStatus,act,retryLoad,retrySave,newGame,restoreBackup,clearError}=useGame();
   const [section,setSection]=useState<Section>('Club'),[lineupReturnSection,setLineupReturnSection]=useState<Section>('Club');
   const [squadView,setSquadView]=useState<'squad'|'injuries'>('squad');
-  const [playerScreen,setPlayerScreen]=useState<{playerId:number;mode:'profile'|'renewal'}|null>(null);
+  const [playerScreen,setPlayerScreen]=useState<{playerId:number;mode:'profile'|'renewal'|'market'}|null>(null);
   const [confirmReset,setConfirmReset]=useState(false),[showPlayback,setShowPlayback]=useState(false),[playbackAtFullTime,setPlaybackAtFullTime]=useState(false);
   const insets=useSafeAreaInsets();
   const pageInsets=Platform.OS==='web'
@@ -33,6 +33,7 @@ export default function GameScreen() {
   };
   const openInjuries=()=>{setSquadView('injuries');setSection('Squad');};
   const openPlayer=(playerId:number)=>setPlayerScreen({playerId,mode:'profile'});
+  const openMarketPlayer=(playerId:number)=>setPlayerScreen({playerId,mode:'market'});
   const openContract=(playerId:number)=>setPlayerScreen({playerId,mode:'renewal'});
   const playerOverlay=game&&playerScreen
     ?<PlayerScreens key={`${playerScreen.playerId}-${playerScreen.mode}`} game={game} playerId={playerScreen.playerId}
@@ -66,7 +67,7 @@ export default function GameScreen() {
     <ScrollView key={section} testID="whole-screen-scroll" style={styles.screenScroll} contentContainerStyle={styles.screenScrollContent} keyboardShouldPersistTaps="handled">
       <View style={styles.container}>
         <View style={styles.header}>
-          <View><Text style={styles.title}>Grassroots FC</Text><Note>Football management prototype</Note></View>
+          <View><Text style={styles.title}>Grassroots FC</Text></View>
           {game&&<Text style={s.value}>{money(game.cash)}</Text>}
         </View>
         {ready&&<ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.navigation} contentContainerStyle={styles.navContent}>
@@ -91,7 +92,8 @@ export default function GameScreen() {
         {ready&&game&&<>
             {section==='Club'&&<ClubPanel onPlayMatch={()=>{if(act(beginRoundToHalfTime)){setPlaybackAtFullTime(false);setSection('Club');setShowPlayback(true);}}} onViewLatestMatch={()=>{setPlaybackAtFullTime(true);setShowPlayback(true);}} onOpenAcademy={()=>setSection('Academy')} onOpenInjuries={openInjuries}/>}
           {section==='Squad'&&<SquadPanel view={squadView} onViewChange={setSquadView} onOpenPlayer={openPlayer}/>}
-          {section==='Transfers'&&<TransfersPanel onOpenPlayer={openPlayer} onOpenContract={openContract}/>}
+          {section==='Transfers'&&<TransfersPanel onOpenPlayer={openPlayer} onOpenMarketPlayer={openMarketPlayer}
+            onOpenContract={openContract}/>}
             {section==='Academy'&&<AcademyPanel/>}
           {section==='League'&&<LeaguePanel/>}
           {section==='Finances'&&<FinancesPanel/>}
