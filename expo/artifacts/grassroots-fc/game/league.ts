@@ -13,8 +13,8 @@ export function countMatch(totals:MatchTotals,result:MatchResult):void {
 }
 export const DIVISIONS = [
   {name:'Division Two', multiplier:1, incomeMultiplier:1},
-  {name:'Division One', multiplier:1.4, incomeMultiplier:1.12},
-  {name:'Premier Division', multiplier:2, incomeMultiplier:1.8},
+  {name:'Division One', multiplier:1.4, incomeMultiplier:1.4},
+  {name:'Premier Division', multiplier:2, incomeMultiplier:2},
 ];
 export const POSITION_PRIZES=[15000,12000,9500,7000,1500,1300,900,500] as const;
 export function prizeMoney(division:number,position:number):number {
@@ -23,7 +23,7 @@ export function prizeMoney(division:number,position:number):number {
 }
 export function promotionBonus(newDivision:number):number {
   if(newDivision<=0||newDivision>=DIVISIONS.length)return 0;
-  return Math.round(12000*DIVISIONS[newDivision]!.multiplier);
+  return Math.round(9000*DIVISIONS[newDivision]!.multiplier);
 }
 export function createTable(clubIds: string[]): TableRow[] {
   return clubIds.map(clubId=>({clubId,p:0,w:0,d:0,l:0,gf:0,ga:0,pts:0}));

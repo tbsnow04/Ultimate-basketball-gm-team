@@ -280,7 +280,7 @@ export function TransfersPanel({onOpenPlayer,onOpenMarketPlayer,onOpenContract,i
                 :bid.status==='expired'?'Offer expired':'Offer rejected'}</Text>
           {bid.status==='countered'&&player&&<Button title={`Make offer · ${money(bid.counterAmount??0)}`}
             id={`resubmit-transfer-${bid.id}`} onPress={()=>onOpenMarketPlayer(player.id)}/>}
-          {bid.status==='contract talks'&&player&&<TransferTermsForm bid={bid} player={player} act={act}/>}
+          {bid.status==='contract talks'&&player&&<TransferTermsForm bid={bid} player={player} division={game.division} act={act}/>}
         </View>;
       })}
       {game.preContracts.filter(item=>item.fromClubId===game.ownClubId).map(entry=>{
@@ -345,8 +345,8 @@ export function TransfersPanel({onOpenPlayer,onOpenMarketPlayer,onOpenContract,i
     </Modal>
   </>;
 }
-function TransferTermsForm({bid,player,act}:{bid:TransferBid;player:Player;act:(change:(game:GameState)=>void)=>boolean}) {
-  const demand=renewalDemand(player);
+function TransferTermsForm({bid,player,division,act}:{bid:TransferBid;player:Player;division:number;act:(change:(game:GameState)=>void)=>boolean}) {
+  const demand=renewalDemand(player,division);
   const [wage,setWage]=useState(demand.weeklyWage),[length,setLength]=useState(demand.length);
   const [role,setRole]=useState<PlayerRole>(demand.role),[feedback,setFeedback]=useState('');
   const submit=()=>{
@@ -358,6 +358,7 @@ function TransferTermsForm({bid,player,act}:{bid:TransferBid;player:Player;act:(
   return <View style={styles.termsForm}>
     <Text style={styles.offerSectionLabel}>CONTRACT TALKS</Text>
     <Text style={s.note}>Player wants {money(demand.weeklyWage)}/wk · {demand.length} years · {demand.role}</Text>
+    <Text style={s.note}>25% relegation clause</Text>
     <View style={s.row}>
       <Button title="− £100" secondary onPress={()=>setWage(Math.max(0,wage-100))}/>
       <Text style={styles.termsWage}>{money(wage)}/wk</Text>

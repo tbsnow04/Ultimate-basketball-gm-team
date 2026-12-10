@@ -143,14 +143,14 @@ test('academy graduates receive three-year deals and purchases receive age-based
 
 test('renewal demands, attempts, and talks-closing rules are enforced',()=>{
   const game=createGame(12002),player=ownClub(game).squad[0]!;
-  const demand=renewalDemand(player);
+  const demand=renewalDemand(player,game.division);
   game.rng=1;
   const accepted=submitRenewalOffer(game,player.id,{...demand,weeklyWage:Math.round(demand.weeklyWage*1.1)});
   assert.equal(accepted.accepted,true);
   assert.equal(player.contract.weeklyWage,Math.round(demand.weeklyWage*1.1));
 
   const refusedGame=createGame(12008),refusedPlayer=ownClub(refusedGame).squad[0]!;
-  const refusedDemand=renewalDemand(refusedPlayer);
+  const refusedDemand=renewalDemand(refusedPlayer,refusedGame.division);
   const low={...refusedDemand,weeklyWage:Math.floor(refusedDemand.weeklyWage*.5)};
   const refused=submitRenewalOffer(refusedGame,refusedPlayer.id,low);
   assert.deepEqual(refused,{accepted:false,chance:0,talksClosed:true});
@@ -162,6 +162,21 @@ test('renewal demands, attempts, and talks-closing rules are enforced',()=>{
   refusedPlayer.contract.attempts=3;
   refusedPlayer.contract.attemptsSeason=refusedGame.season;
   assert.throws(()=>submitRenewalOffer(refusedGame,refusedPlayer.id,refusedDemand),/all three renewal attempts/);
+});
+
+test('renewal asks use current-division fair wages with a capped premium',()=>{
+  const game=createGame(12010),player=ownClub(game).squad[0]!;
+  player.age=22;player.overall=70;player.potential=90;player.contract.role='Key player';
+  player.contract.weeklyWage=20_000;
+  const base=weeklyWageForOverall(player.overall,game.division);
+  const demand=renewalDemand(player,game.division);
+  assert.equal(demand.weeklyWage,Math.round(base*1.15/50)*50);
+  assert.equal(demand.weeklyWage,renewalDemand(player,game.division).weeklyWage);
+
+  const olderDeclining={...player,age:36,overall:52,potential:50,
+    contract:{...player.contract,role:'Squad' as const,weeklyWage:3_000}};
+  assert.ok(renewalDemand(olderDeclining,game.division).weeklyWage<olderDeclining.contract.weeklyWage);
+  assert.ok(renewalDemand(player,1).weeklyWage>renewalDemand(player,0).weeklyWage);
 });
 
 test('expiring contracts leave the managed squad and old saves gain contract defaults',()=>{

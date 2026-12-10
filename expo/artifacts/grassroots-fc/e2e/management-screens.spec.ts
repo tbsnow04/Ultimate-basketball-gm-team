@@ -163,6 +163,7 @@ test('Squad Hub opens its action sheet, player profile, and renewal at 390x664',
   await expect(page.getByTestId('player-profile-scroll')).toBeVisible();
   await expect(page.getByTestId('player-new-contract')).toBeVisible();
   await expect(page.getByText(/at the club since season \d+/)).toBeVisible();
+  await expect(page.getByText('25% relegation clause',{exact:true})).toBeVisible();
   await expect(page.getByText('Avg rating',{exact:true})).toBeVisible();
   await expect(page.getByText('–',{exact:true})).toBeVisible();
   const profileHeader=await page.getByTestId('player-screen-back').boundingBox();
@@ -172,6 +173,7 @@ test('Squad Hub opens its action sheet, player profile, and renewal at 390x664',
   await page.getByTestId('player-new-contract').click();
   await expect(page.getByTestId('offer-contract')).toBeVisible();
   await expect(page.getByText('Chance he signs')).toBeVisible();
+  await expect(page.getByText('25% relegation clause',{exact:true})).toBeVisible();
   await expect(page.getByText(/about £[\d,]+ a season/)).toBeVisible();
   const renewalHeader=await page.getByTestId('player-screen-back').boundingBox();
   expect(renewalHeader?.y).toBeLessThan(24);

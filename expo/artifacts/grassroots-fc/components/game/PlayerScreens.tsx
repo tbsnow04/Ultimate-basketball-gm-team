@@ -43,7 +43,7 @@ export function PlayerScreens({game,playerId,mode,onModeChange,onClose,act}:{
   const duplicateIds=useMemo(()=>duplicateSurnamePlayerIds([
     ...game.clubs.flatMap(item=>item.squad),...game.market.map(item=>item.player),...game.freeAgents,
   ]),[game.clubs,game.market,game.freeAgents]);
-  const demand=player?renewalDemand(player):null;
+  const demand=player?renewalDemand(player,game.division):null;
   useEffect(()=>{
     if(player&&demand) {
       setWage(mode==='renewal'||mode==='market'?demand.weeklyWage:player.contract.weeklyWage);
@@ -81,8 +81,8 @@ export function PlayerScreens({game,playerId,mode,onModeChange,onClose,act}:{
   const scoutCost=academyScoutCost(game);
   const existingPreContract=game.preContracts.find(item=>item.playerId===playerId);
   const renewalOffer={weeklyWage:wage,length,role};
-  const offerChance=demand&&player.contract&&isRenewalOfferTooLow(player,renewalOffer)
-    ?0:demand?renewalOfferChance(player,renewalOffer):0;
+  const offerChance=demand&&player.contract&&isRenewalOfferTooLow(player,renewalOffer,game.division)
+    ?0:demand?renewalOfferChance(player,renewalOffer,game.division):0;
   const attempts=player.contract.attemptsSeason===game.season?player.contract.attempts:0;
   const talksClosed=(player.contract.talksClosedUntilSeason??0)>game.season;
   const finishOffer=()=>{
@@ -166,7 +166,8 @@ export function PlayerScreens({game,playerId,mode,onModeChange,onClose,act}:{
             <Line label="Value" value={money(playerValue(player))}/>
             {!freeAgent&&<Line label="Asking price" value={`about ${money(marketPrice)}`}/>}
             <Line label="Contract" value={freeAgent?'Free agent':`Until ${player.contract.endSeason} · ${money(player.contract.weeklyWage)}/wk`}/>
-            <Line label="Wants" value={`${player.contract.role} · ${renewalDemand(player).length} years`}/>
+            <Line label="Wants" value={`${player.contract.role} · ${renewalDemand(player,game.division).length} years`}/>
+            <Note>25% relegation clause</Note>
           </View>
           {freeAgent
             ?<View style={styles.marketOffer}>
@@ -236,6 +237,7 @@ export function PlayerScreens({game,playerId,mode,onModeChange,onClose,act}:{
               <View style={styles.summaryCell}><Text style={s.note}>HE WANTS</Text><Text style={s.value}>{money(demand.weeklyWage)}/wk</Text></View>
               <View style={styles.summaryCell}><Text style={s.note}>FOR</Text><Text style={s.value}>{demand.length} yrs · {demand.role}</Text></View>
             </View>
+            <Note>25% relegation clause</Note>
           </View>
           <View style={s.panel}>
             <Text style={styles.sectionLabel}>YOUR OFFER</Text>
@@ -324,6 +326,7 @@ export function PlayerScreens({game,playerId,mode,onModeChange,onClose,act}:{
                 ?styles.contractEnding:styles.contractRegular}>ends {player.contract.endSeason===game.season
                   ?'this season':`S${player.contract.endSeason}`}</Text> · value {money(playerValue(player))}
             </Text>
+            <Note>25% relegation clause</Note>
             {!!player.contract.leaveAtExpiry&&<Note>Leaving at the end of this season.</Note>}
             <View style={styles.contractActions}>
               <View style={styles.contractActionSlot}>

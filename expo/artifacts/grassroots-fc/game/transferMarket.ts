@@ -131,7 +131,8 @@ export function submitTransferTerms(
   const attempts=bid.termsAttempts??0;
   if(attempts>=3)throw new Error('You have used all three personal-terms attempts.');
   bid.termsAttempts=attempts+1;
-  const closed=isRenewalOfferTooLow(player,offer),chance=closed?0:renewalOfferChance(player,offer);
+  const closed=isRenewalOfferTooLow(player,offer,game.division),
+    chance=closed?0:renewalOfferChance(player,offer,game.division);
   const accepted=!closed&&gameRandom(game)()*100<chance;
   if(closed)bid.termsClosed=true;
   if(accepted)completePurchase(game,bid,player,offer);
@@ -276,9 +277,9 @@ export function submitPreContract(
   if(buyer.squad.length+game.preContracts.filter(item=>item.toClubId===buyer.id&&item.season===game.season).length>=MAX_SQUAD_SIZE) {
     throw new Error(`The squad would exceed ${MAX_SQUAD_SIZE} players next season.`);
   }
-  const demand=renewalDemand(player);
+  const demand=renewalDemand(player,buyer.division);
   if(terms.weeklyWage<demand.weeklyWage*.62)throw new Error('The offer is below the player’s minimum wage demand.');
-  const chance=renewalOfferChance(player,terms),accepted=gameRandom(game)()*100<chance;
+  const chance=renewalOfferChance(player,terms,buyer.division),accepted=gameRandom(game)()*100<chance;
   if(accepted)game.preContracts.push({
     playerId,fromClubId:seller.id,toClubId:buyer.id,season:game.season,
     weeklyWage:terms.weeklyWage,length:terms.length,role:terms.role,source:'player',
@@ -297,7 +298,7 @@ export function makeAiPreContracts(game:GameState,rng:()=>number):void {
     const buyers=game.clubs.filter(club=>club.id!==own.id&&club.division===own.division&&
       club.squad.length+game.preContracts.filter(item=>item.toClubId===club.id&&item.season===game.season).length<MAX_SQUAD_SIZE);
     if(!buyers.length)continue;
-    const buyer=buyers[Math.floor(rng()*buyers.length)]!,demand=renewalDemand(player);
+    const buyer=buyers[Math.floor(rng()*buyers.length)]!,demand=renewalDemand(player,buyer.division);
     game.preContracts.push({
       playerId:player.id,fromClubId:own.id,toClubId:buyer.id,season:game.season,
       weeklyWage:demand.weeklyWage,length:defaultContractLength(player.age,player.overall),

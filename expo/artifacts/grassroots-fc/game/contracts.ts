@@ -4,6 +4,7 @@ import { clamp, gameRandom } from './random';
 
 export const PLAYER_ROLES:PlayerRole[]=['Key player','Starter','Rotation','Squad'];
 export const MATCHWEEKS_PER_SEASON=14;
+export const RELEGATION_WAGE_FACTOR=.75;
 
 export function seasonalWageCost(weeklyWage:number):number {
   return Math.round(weeklyWage*MATCHWEEKS_PER_SEASON);
@@ -39,6 +40,17 @@ export function createPlayerContract(
   };
 }
 
+export function applyRelegationClause(club:Club):void {
+  for(const player of club.squad)player.contract.weeklyWage=Math.round(player.contract.weeklyWage*RELEGATION_WAGE_FACTOR);
+}
+
+export function scaleContractWagesForPromotion(club:Club,fromDivision:number,toDivision:number):void {
+  const from=DIVISIONS[clamp(Math.floor(fromDivision),0,DIVISIONS.length-1)]!;
+  const to=DIVISIONS[clamp(Math.floor(toDivision),0,DIVISIONS.length-1)]!;
+  const factor=to.multiplier/from.multiplier;
+  for(const player of club.squad)player.contract.weeklyWage=Math.round(player.contract.weeklyWage*factor);
+}
+
 export function assignInitialContracts(club:Club,season:number):void {
   const roleById=new Map([...club.squad].sort((a,b)=>b.overall-a.overall||a.id-b.id).map((player,index)=>[
     player.id,index<2?'Key player':index<6?'Starter':index<12?'Rotation':'Squad',
@@ -69,26 +81,28 @@ export function refreshSquadRoles(club:Club):void {
 
 export interface RenewalDemand {weeklyWage:number;length:number;role:PlayerRole}
 
-export function renewalDemand(player:Player):RenewalDemand {
+export function renewalDemand(player:Player,division:number):RenewalDemand {
   const contract=player.contract;
-  const potentialUpside=Math.min(.18,Math.max(0,player.potential-player.overall)*.006);
-  const ageFactor=player.age<=23?.10:player.age>=32?-.10:0;
-  const roleFactor=contract.role==='Key player'?.12:contract.role==='Starter'?.07:0;
-  const wage=Math.max(100,Math.round(contract.weeklyWage*(1.08+potentialUpside+ageFactor+roleFactor)/50)*50);
+  const rolePremium=contract.role==='Key player'?.08:contract.role==='Starter'?.05:contract.role==='Rotation'?.02:0;
+  const youthPremium=player.age<=23?.04:0;
+  const potentialPremium=Math.min(.03,Math.max(0,player.potential-player.overall)*.0015);
+  const premium=Math.min(.15,rolePremium+youthPremium+potentialPremium);
+  const fairWage=weeklyWageForOverall(player.overall,division);
+  const wage=Math.round(fairWage*(1+premium)/50)*50;
   return {weeklyWage:wage,length:defaultContractLength(player.age,player.overall),role:contract.role};
 }
 
 const roleWeight:Record<PlayerRole,number>={'Key player':4,Starter:3,Rotation:2,Squad:1};
-export function renewalOfferChance(player:Player,offer:RenewalDemand):number {
-  const demand=renewalDemand(player);
+export function renewalOfferChance(player:Player,offer:RenewalDemand,division:number):number {
+  const demand=renewalDemand(player,division);
   const wageScore=clamp(offer.weeklyWage/demand.weeklyWage,0,1.2)/1.2;
   const roleScore=1-Math.min(1,Math.abs(roleWeight[offer.role]-roleWeight[demand.role])*.16);
   const lengthScore=1-Math.min(.4,Math.abs(offer.length-demand.length)*.08);
   return Math.round(clamp(wageScore*.76+roleScore*.17+lengthScore*.07,.05,.98)*100);
 }
 
-export function isRenewalOfferTooLow(player:Player,offer:RenewalDemand):boolean {
-  return offer.weeklyWage<renewalDemand(player).weeklyWage*.62;
+export function isRenewalOfferTooLow(player:Player,offer:RenewalDemand,division:number):boolean {
+  return offer.weeklyWage<renewalDemand(player,division).weeklyWage*.62;
 }
 
 export function submitRenewalOffer(
@@ -107,8 +121,8 @@ export function submitRenewalOffer(
   }
   if(contract.attempts>=3)throw new Error('You have used all three renewal attempts this season.');
   contract.attempts++;
-  const talksClosed=isRenewalOfferTooLow(player,offer);
-  const chance=talksClosed?0:renewalOfferChance(player,offer);
+  const talksClosed=isRenewalOfferTooLow(player,offer,club.division);
+  const chance=talksClosed?0:renewalOfferChance(player,offer,club.division);
   const accepted=!talksClosed&&gameRandom(game)()*100<chance;
   if(talksClosed)contract.talksClosedUntilSeason=game.season+1;
   if(accepted) {

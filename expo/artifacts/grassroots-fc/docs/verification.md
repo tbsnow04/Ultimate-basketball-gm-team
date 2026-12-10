@@ -4,13 +4,13 @@ These are actual outputs from the current local implementation, not hand-entered
 
 ## Current task verification
 
-The current implementation passed app typecheck and the full local suite (**154 tests, 0 failed**) from a fresh clone. The Playwright suite passed **9/9** at mobile-sized viewports, including the round-8 contract link and the final-three-round departure notice.
+The current implementation passed app typecheck and the full local suite (**157 tests, 0 failed**). The Playwright suite passed **9/9** at mobile-sized viewports, including the contract clause on profile and renewal screens.
 
 Starting contract assignment was checked across 50 new worlds: remaining-season buckets were **4,800 / 4,800 / 4,800 / 3,600 / 3,600** across the five lengths, with a maximum of **5/18 players (27.8%)** expiring together. Players aged 30+ averaged **1.31 years** remaining; high-rated players aged 23 or younger averaged **4.43 years**.
 
 ### Ten-season no-action career
 
-Seed `20261202`, starting cash £80,000. Average squad age stayed **25.56–27.50**; final cash was **£68,096** (change **−£11,904**).
+Seed `20261202`, starting cash £80,000. Average squad age stayed **25.56–27.50**; final cash was **£87,140** (change **+£7,140**).
 
 | Season | Division | Pos | Avg age | Cash | Income | Wages | Net |
 | ---: | --- | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -19,30 +19,34 @@ Seed `20261202`, starting cash £80,000. Average squad age stayed **25.56–27.5
 | 3 | Division Two | 6 | 25.94 | 85,806 | 304,924 | 310,744 | -5,820 |
 | 4 | Division Two | 4 | 26.06 | 88,978 | 301,868 | 311,696 | -9,828 |
 | 5 | Division Two | 5 | 25.72 | 86,144 | 302,258 | 312,592 | -10,334 |
-| 6 | Division Two | 2 | 26.50 | 116,656 | 308,920 | 313,208 | -4,288 |
-| 7 | Division One | 7 | 27.06 | 125,725 | 342,927 | 342,118 | 809 |
-| 8 | Division Two | 5 | 27.22 | 87,963 | 302,464 | 341,726 | -39,262 |
-| 9 | Division Two | 8 | 27.28 | 46,169 | 299,600 | 341,894 | -42,294 |
-| 10 | Division Two | 2 | 27.50 | 68,096 | 300,055 | 312,928 | -12,873 |
+| 6 | Division Two | 2 | 26.50 | 112,456 | 308,920 | 313,208 | -4,288 |
+| 7 | Division One | 7 | 27.06 | 110,917 | 428,661 | 439,460 | -10,799 |
+| 8 | Division Two | 5 | 27.22 | 89,129 | 302,464 | 325,752 | -23,288 |
+| 9 | Division Two | 8 | 27.28 | 69,413 | 299,600 | 319,816 | -20,216 |
+| 10 | Division Two | 2 | 27.50 | 87,140 | 300,055 | 312,928 | -12,873 |
 
 ### Ten-season auto-manager career
 
-The auto-manager renewed **27** expiring players at their requested terms when their OVR was at least the current division average. Final cash was **£23,059** (change **−£56,941**); average annual operating net was **−£28,196**.
+The auto-manager renewed **28** expiring players at their requested terms when their OVR was at least the current division average. Final cash was **£130,858** (change **+£50,858**); the lowest season-end balance was **£64,595**.
 
 | Season | Division | Pos | Renewals | Avg age | Cash | Income | Wages | Net |
 | ---: | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | 1 | Division Two | 8 | 0 | 25.56 | 78,559 | 299,779 | 307,720 | -7,941 |
 | 2 | Division Two | 4 | 0 | 25.83 | 90,326 | 298,663 | 308,896 | -10,233 |
 | 3 | Division Two | 6 | 2 | 26.17 | 85,806 | 304,924 | 310,744 | -5,820 |
-| 4 | Division Two | 5 | 2 | 26.17 | 72,489 | 301,723 | 316,540 | -14,817 |
-| 5 | Division Two | 6 | 10 | 26.33 | 57,595 | 301,242 | 317,436 | -16,194 |
-| 6 | Division Two | 1 | 4 | 26.89 | 82,029 | 308,566 | 337,932 | -29,366 |
-| 7 | Division One | 6 | 1 | 26.72 | 125,671 | 351,442 | 350,420 | 1,022 |
-| 8 | Division One | 8 | 1 | 27.11 | 75,240 | 343,137 | 394,268 | -51,131 |
-| 9 | Division Two | 7 | 3 | 27.28 | 70,194 | 300,266 | 385,112 | -84,846 |
-| 10 | Division Two | 3 | 4 | 27.56 | 23,059 | 302,415 | 365,050 | -62,635 |
+| 4 | Division Two | 5 | 2 | 26.17 | 75,989 | 301,723 | 313,040 | -11,317 |
+| 5 | Division Two | 6 | 10 | 26.33 | 64,595 | 301,242 | 313,936 | -12,694 |
+| 6 | Division Two | 1 | 4 | 26.89 | 103,029 | 308,566 | 319,732 | -11,166 |
+| 7 | Division One | 6 | 1 | 26.72 | 139,407 | 439,300 | 447,342 | -8,042 |
+| 8 | Division One | 8 | 1 | 27.11 | 123,282 | 428,921 | 445,746 | -16,825 |
+| 9 | Division Two | 7 | 3 | 27.67 | 100,824 | 300,266 | 323,624 | -23,358 |
+| 10 | Division Two | 1 | 5 | 27.78 | 130,858 | 306,810 | 320,376 | -13,566 |
 
-The three-seed, 20-season division-strength regression passed for both AI-only and full-division averages, each within **2 OVR** of its initial division anchor. In seed `20261202`, the simulation recorded **1,002 AI signings** and **775 retiree vacancies**.
+Division income multipliers match wage multipliers at **1.0 / 1.4 / 2.0**. All **100/100** mid-table samples per division stayed within ±£10,000 before objectives: Division Two mean −£114 (range −£4,954 to £3,026), Division One mean −£158 (−£6,958 to £4,256), and Premier mean −£226 (−£9,922 to £6,066). All 100 first-season promotion samples remained positive: Division Two → Division One mean £12,442 (range £5,642–£16,856), Division One → Premier mean £17,774 (£8,078–£24,066).
+
+Existing contract wages step up with the destination division multiplier on promotion. The promotion bonus was reduced from £12,000 to £9,000 per division multiplier so the no-action and auto-manager decade targets hold without changing income scaling; promotion samples remain positive.
+
+The three-seed, 20-season division-strength regression passed for both AI-only and full-division averages. Maximum AI/full-division deviations were **1.631/1.907** (seed `20261202`), **1.756/1.915** (seed `42`), and **1.875/1.486** (seed `9182`). Seed `20261202` recorded **1,002 AI signings** and **775 retiree vacancies**.
 
 ## Wonderkid gem validation
 
@@ -59,7 +63,7 @@ pnpm --filter @workspace/grassroots-fc run debug:seasons -- --save
 pnpm --filter @workspace/grassroots-fc exec expo export --platform ios --platform android --output-dir ../../generated-artifacts/native-check
 ```
 
-Typecheck and all 154 tests passed. The debug command does not mutate the live career; its seeded JSON snapshot is saved under ignored `generated-artifacts/verification/engine-checks.json`.
+Typecheck and all 157 tests passed. The debug command does not mutate the live career; its seeded JSON snapshot is saved under ignored `generated-artifacts/verification/engine-checks.json`.
 
 ## Previous ten-season baseline (superseded above)
 

@@ -270,7 +270,7 @@ export function runWellRunClubTimeline(seeds=[20261241,20261242,20261243],season
       setScenarioPosition(game,targetPosition);
       let renewals=0;
       for(const player of ownClub(game).squad) if(player.contract.endSeason<=game.season) {
-        const demand=renewalDemand(player);
+        const demand=renewalDemand(player,game.division);
         player.contract=createPlayerContract(player,game.season+1,game.division,demand);
         renewals++;
       }
@@ -296,7 +296,7 @@ export function runObjectiveCalibration(seeds=[20261221,20261222,20261223],seaso
     for(let season=0;season<seasons;season++) {
       for(let round=0;round<14;round++)playRound(game,round===13);
       for(const player of ownClub(game).squad) if(player.contract.endSeason<=game.season) {
-        const demand=renewalDemand(player);
+        const demand=renewalDemand(player,game.division);
         player.contract.weeklyWage=Math.max(player.contract.weeklyWage,demand.weeklyWage);
         player.contract.endSeason=game.season+3;
         player.contract.attempts=0;
@@ -357,7 +357,7 @@ export function runFinanceCheck(seeds=100) {
       min:Math.min(...values),max:Math.max(...values),baseMean:baseValues.reduce((s,n)=>s+n,0)/seeds,
       baseMin:Math.min(...baseValues),baseMax:Math.max(...baseValues),meanMainObjectiveReward:mainRewards.reduce((s,n)=>s+n,0)/seeds,
       meanSideObjectiveReward:sideRewards.reduce((s,n)=>s+n,0)/seeds,
-      baseWithinTarget:baseValues.every(n=>n>=-100000&&n<=100000)};
+      baseWithinTenThousand:baseValues.every(n=>Math.abs(n)<=10_000)};
   });
   const promoted=[0,1].map(fromDivision=>{
     const toDivision=fromDivision+1,values:number[]=[],baseValues:number[]=[],mainRewards:number[]=[],sideRewards:number[]=[];
@@ -374,9 +374,10 @@ export function runFinanceCheck(seeds=100) {
       mean:values.reduce((s,n)=>s+n,0)/seeds,min:Math.min(...values),max:Math.max(...values),
       baseMean:baseValues.reduce((s,n)=>s+n,0)/seeds,baseMin:Math.min(...baseValues),baseMax:Math.max(...baseValues),
       meanMainObjectiveReward:mainRewards.reduce((s,n)=>s+n,0)/seeds,meanSideObjectiveReward:sideRewards.reduce((s,n)=>s+n,0)/seeds,
-      everySampleWithinTarget:baseValues.every(n=>n>=-100000&&n<=100000)};
+      firstSeasonNeverNegative:baseValues.every(n=>n>=0)};
   });
-  return {position5Midtable:divisions,promotedPosition5:promoted};
+  return {incomeMatchesWageMultiplier:DIVISIONS.every(item=>item.incomeMultiplier===item.multiplier),
+    position5Midtable:divisions,promotedPosition5:promoted};
 }
 
 export function runAcademyDevelopment(

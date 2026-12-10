@@ -199,7 +199,7 @@ test('ten-season mixed-strength career scores between 2.6 and 2.8 goals per matc
   const report=runDebug(10,20261202);console.info('TEN_SEASON_GOAL_RATE',report.goalsPerMatch);
   assert.ok(report.goalsPerMatch>=2.6&&report.goalsPerMatch<=2.8);
 });
-test('unmanaged and auto-manager career finances remain balanced over ten seasons',()=>{
+test('unmanaged and auto-manager careers meet their ten-season cash targets',()=>{
   const unmanaged=runDebug(10,20261202),autoManager=runAutoManagerDebug(10,20261202);
   const table=(report:typeof unmanaged)=>report.rows.map(row=>({
     season:row.season,division:row.division,position:row.position,age:+row.averageAge.toFixed(2),
@@ -214,15 +214,18 @@ test('unmanaged and auto-manager career finances remain balanced over ten season
     `unmanaged ages ${unmanaged.rows.map(row=>row.averageAge.toFixed(2)).join(', ')}`);
   const unmanagedCashChange=unmanaged.rows.at(-1)!.cash-STARTING_CASH;
   assert.ok(Math.abs(unmanagedCashChange)<=100000,`unmanaged cash change £${unmanagedCashChange}`);
-  const managerAverageNet=autoManager.rows.reduce((sum,row)=>sum+row.operatingNet,0)/autoManager.rows.length;
-  assert.ok(Math.abs(managerAverageNet)<=40000,`auto-manager average operating net £${managerAverageNet}`);
+  const managerCashChange=autoManager.rows.at(-1)!.cash-STARTING_CASH;
+  assert.ok(Math.abs(managerCashChange)<=60000,`auto-manager cash change £${managerCashChange}`);
+  assert.ok(autoManager.rows.every(row=>row.cash>=0),
+    `auto-manager season-end cash ${autoManager.rows.map(row=>row.cash).join(', ')}`);
   assert.ok(autoManager.renewals>0);
 });
-test('mid-table and newly promoted clubs stay within £100k before objective rewards',()=>{
+test('division finance matches wage multipliers, mid-table stays within £10k, and promotion pays',()=>{
   const r=runFinanceCheck(100);console.info('FINANCE_CHECK',JSON.stringify(r));
-  assert.ok(r.position5Midtable.every(d=>d.baseWithinTarget));
+  assert.equal(r.incomeMatchesWageMultiplier,true);
+  assert.ok(r.position5Midtable.every(d=>d.baseWithinTenThousand));
   assert.ok(r.position5Midtable.every(d=>Math.abs(d.mean-d.baseMean-d.meanMainObjectiveReward-d.meanSideObjectiveReward)<.01));
-  assert.ok(r.promotedPosition5.every(d=>d.everySampleWithinTarget));
+  assert.ok(r.promotedPosition5.every(d=>d.firstSeasonNeverNegative));
   assert.ok(r.promotedPosition5.every(d=>Math.abs(d.mean-d.baseMean-d.meanMainObjectiveReward-d.meanSideObjectiveReward)<.01));
 });
 test('Academy cohorts scout, accept their best loan offers and resolve age-19 players',()=>{

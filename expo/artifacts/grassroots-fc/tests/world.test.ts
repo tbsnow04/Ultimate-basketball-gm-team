@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createGame, ownClub, playRound, rolloverSeason } from '../game/game';
+import { freshLeagues } from '../game/world';
 import { divisionState, sortedTable } from '../game/league';
 import { parseSave } from '../game/save';
 import { runDebug, runMismatch } from '../game/debug';
@@ -37,6 +38,68 @@ test('promotion and relegation swap actual clubs at both boundaries without casc
   assert.ok(game.clubs.every(c=>Math.abs(c.division-before.get(c.id)!)<=1));
   assert.ok(game.leagues.every(l=>l.table.length===8));
   assert.equal(ownClub(game).division,game.division);
+});
+test('relegation cuts every retained player contract by 25% for the next season',()=>{
+  const game=createGame(2027),own=ownClub(game);
+  const divisionOneClub=game.clubs.find(club=>club.division===1&&club.id!==own.id)!;
+  own.division=1;divisionOneClub.division=0;game.division=1;
+  game.leagues=freshLeagues(game.clubs);
+  const relegatedAi=game.clubs.find(club=>club.division===1&&club.id!==own.id)!;
+  for(const club of [own,relegatedAi])for(const player of club.squad) {
+    player.age=25;
+    player.contract.endSeason=game.season+3;
+  }
+  const expectedWages=new Map([own,relegatedAi].flatMap(club=>club.squad.map(player=>[
+    player.id,Math.round(player.contract.weeklyWage*.75),
+  ] as const)));
+  game.cash=1_000_000;game.round=14;
+  for(const league of game.leagues) {
+    const clubs=game.clubs.filter(club=>club.division===league.division).sort((a,b)=>a.id.localeCompare(b.id));
+    const ranked=league.division===1
+      ?[...clubs.filter(club=>club.id!==own.id&&club.id!==relegatedAi.id),relegatedAi,own]
+      :clubs;
+    league.table.forEach(row=>{
+      const position=ranked.findIndex(club=>club.id===row.clubId);
+      Object.assign(row,{p:14,w:14,d:0,l:0,pts:8-position,gf:20-position,ga:8});
+    });
+  }
+  rolloverSeason(game);
+  assert.equal(own.division,0);
+  assert.equal(relegatedAi.division,0);
+  let checked=0;
+  for(const [playerId,expectedWage] of expectedWages) {
+    const player=game.clubs.flatMap(club=>club.squad).find(item=>item.id===playerId);
+    if(player) {
+      checked++;
+      assert.equal(player.contract.weeklyWage,expectedWage,player.name);
+    }
+  }
+  assert.ok(checked>=expectedWages.size-3,`${checked} of ${expectedWages.size} players remained after normal AI recruitment`);
+});
+test('promotion updates existing contracts to the new division wage multiplier',()=>{
+  const game=createGame(2028),own=ownClub(game),before=new Map(own.squad.map(player=>[
+    player.id,Math.round(player.contract.weeklyWage*1.4),
+  ]));
+  for(const player of own.squad) {
+    player.age=25;
+    player.contract.endSeason=game.season+3;
+  }
+  game.cash=1_000_000;game.round=14;
+  for(const league of game.leagues) {
+    const clubs=game.clubs.filter(club=>club.division===league.division).sort((a,b)=>a.id.localeCompare(b.id));
+    const ranked=league.division===0?[own,...clubs.filter(club=>club.id!==own.id)]:clubs;
+    league.table.forEach(row=>{
+      const position=ranked.findIndex(club=>club.id===row.clubId);
+      Object.assign(row,{p:14,w:14,d:0,l:0,pts:8-position,gf:20-position,ga:8});
+    });
+  }
+  rolloverSeason(game);
+  assert.equal(own.division,1);
+  for(const [playerId,expectedWage] of before) {
+    const player=own.squad.find(item=>item.id===playerId);
+    assert.ok(player,`promoted player ${playerId} remains at the club`);
+    assert.equal(player.contract.weeklyWage,expectedWage,player.name);
+  }
 });
 test('season income and wage totals reconcile with cash and division match counts',()=>{
   const report=runDebug(3);

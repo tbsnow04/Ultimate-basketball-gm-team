@@ -14,7 +14,7 @@ import { CLUB_NAMES, clubSnapshot, fillClubFromFreeAgents, freshLeagues, generat
 import { playerValue } from './players';
 import { assignSeasonObjectives, settleSeasonObjectives, updateSeasonObjectiveAfterRound } from './objectives';
 import { MAX_MATCH_SUBSTITUTIONS } from './constants';
-import { createPlayerContract, defaultContractLength, refreshSquadRoles, weeklyWageForOverall } from './contracts';
+import { applyRelegationClause, createPlayerContract, refreshSquadRoles, renewalDemand, scaleContractWagesForPromotion } from './contracts';
 import {
   advanceTransferMarket, resolvePreContractsAtRollover, transferWindow,
 } from './transferMarket';
@@ -249,6 +249,7 @@ export function rolloverSeason(game:GameState):void {
     rankings[lower]!.slice(0,2).forEach(row=>moves.set(row.clubId,lower+1));
     rankings[lower+1]!.slice(-2).forEach(row=>moves.set(row.clubId,lower));
   }
+  const previousDivisions=new Map(game.clubs.map(club=>[club.id,club.division]));
   const newDivision=moves.get(game.ownClubId)??oldDivision;
   const seasonDebtWarning=Boolean(game.debtWarning)||game.cash<0;
   const prize=prizeMoney(oldDivision,position),promotion=promotionBonus(newDivision);
@@ -268,7 +269,8 @@ export function rolloverSeason(game:GameState):void {
     ));
     retired+=retirees.length;
     club.squad=club.squad.filter(p=>!retirees.includes(p));
-    const nextDivision=moves.get(club.id)??club.division;
+    const currentDivision=previousDivisions.get(club.id)!;
+    const nextDivision=moves.get(club.id)??currentDivision;
     club.division=nextDivision;
     const retained:typeof club.squad=[];
     for(const player of club.squad) {
@@ -278,11 +280,8 @@ export function rolloverSeason(game:GameState):void {
         player.overall>=(game.aiQualityTargets?.[nextDivision]??player.overall)-3;
       const aiRenews=club.id!==game.ownClubId&&rng()<(goodAiPlayer ? .88 : .3);
       if(aiRenews) {
-        const length=defaultContractLength(player.age,player.overall);
-        player.contract=createPlayerContract(player,game.season+1,nextDivision,{
-          weeklyWage:Math.round(Math.max(player.contract.weeklyWage,weeklyWageForOverall(player.overall,nextDivision))*1.03),
-          role:player.contract.role,length,
-        });
+        const demand=renewalDemand(player,currentDivision);
+        player.contract=createPlayerContract(player,game.season+1,nextDivision,demand);
         retained.push(player);
       } else {
         player.onLoan=false;
@@ -297,6 +296,11 @@ export function rolloverSeason(game:GameState):void {
     }
   }
   resolvePreContractsAtRollover(game,moves);
+  for(const club of game.clubs) {
+    const previousDivision=previousDivisions.get(club.id)!,nextDivision=club.division;
+    if(nextDivision<previousDivision)applyRelegationClause(club);
+    else if(nextDivision>previousDivision)scaleContractWagesForPromotion(club,previousDivision,nextDivision);
+  }
   const divisionAverages=[0,1,2].map(division=>{
     const players=game.clubs.filter(club=>club.division===division).flatMap(club=>club.squad);
     return players.reduce((sum,player)=>sum+player.overall,0)/Math.max(1,players.length);

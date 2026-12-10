@@ -119,7 +119,7 @@ test('transfer bids accept, counter, cap attempts, and charge only after terms a
   assert.equal(next.agreedAmount,asking);
   const seller=game.clubs.find(club=>club.id===next.clubId)!;
   const own=ownClub(game),beforeCash=game.cash,previousSquad=own.squad.length;
-  const demand=renewalDemand(seller.squad.find(player=>player.id===next.playerId)!);
+  const demand=renewalDemand(seller.squad.find(player=>player.id===next.playerId)!,game.division);
   game.rng=1;
   const terms=submitTransferTerms(game,next.id,{
     weeklyWage:demand.weeklyWage*2,length:demand.length,role:demand.role,
@@ -152,7 +152,7 @@ test('very low offers are rejected and failed personal terms do not spend the fe
   const player=seller.squad.find(item=>item.id===acceptedBid.playerId)!;
   const cash=game.cash,ownSize=ownClub(game).squad.length;
   const result=submitTransferTerms(game,acceptedBid.id,{
-    weeklyWage:Math.max(0,renewalDemand(player).weeklyWage*.5),length:1,role:'Squad',
+    weeklyWage:Math.max(0,renewalDemand(player,game.division).weeklyWage*.5),length:1,role:'Squad',
   });
   assert.equal(result.accepted,false);
   assert.equal(result.closed,true);
@@ -200,7 +200,7 @@ test('pre-contracts move eligible expiring players for free at rollover',()=>{
   game.round=8;
   const target=game.market.find(item=>item.clubId)!.player;
   target.contract.endSeason=game.season;
-  const terms={...renewalDemand(target),weeklyWage:renewalDemand(target).weeklyWage*2};
+  const terms={...renewalDemand(target,ownClub(game).division),weeklyWage:renewalDemand(target,ownClub(game).division).weeklyWage*2};
   game.rng=1;
   const result=submitPreContract(game,target.id,game.ownClubId,terms);
   assert.equal(result.accepted,true);

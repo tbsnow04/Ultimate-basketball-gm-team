@@ -61,7 +61,7 @@ export function runAutoManagerDebug(seasons=10,seed=20261202):DebugReport&{renew
     let renewedThisSeason=0;
     for(const player of ownClub(game).squad) {
       if(player.contract.endSeason>game.season||player.overall<divisionAverage)continue;
-      const demand=renewalDemand(player);
+      const demand=renewalDemand(player,game.division);
       player.contract=createPlayerContract(player,game.season,game.division,demand);
       renewals++;renewedThisSeason++;
     }
